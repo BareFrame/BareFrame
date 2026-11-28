@@ -183,7 +183,7 @@ function moveNavPill(btn, immediate = false) {
   else navPillY.animateTo(targetY);
 }
 
-const TAB_ORDER = ['overview', 'tweaks', 'throttle', 'telemetry', 'boost'];
+const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'throttle', 'telemetry', 'boost'];
 let currentTabId = 'overview';
 
 function switchTab(tabId) {
@@ -211,6 +211,7 @@ function switchTab(tabId) {
   });
   mainContent.scrollTop = 0;
   mainContent.classList.remove('is-scrolled');
+  if (tabId === 'gpu3d') loadGpu3d();
   if (tabId === 'telemetry' && !state.telemetry) loadTelemetry();
   if (tabId === 'boost') loadHogs();
 }
@@ -1075,6 +1076,210 @@ $('btn-reboot-bios').onclick = async () => {
   }
 };
 
+// ---------------- 3D GRAPHICS (NVIDIA / AMD / INTEL) ----------------
+const gpu3dState = {
+  detected: null,
+  activeVendor: 'nvidia',
+  selectedPreset: 'ultra_low',
+  scope: 'game',
+  catalog: null,
+};
+
+async function loadGpu3d(forceRefresh = false) {
+  try {
+    if (!gpu3dState.detected || forceRefresh) {
+      gpu3dState.detected = await window.frameforge.detectGpuDriver();
+      gpu3dState.activeVendor = gpu3dState.detected.detectedVendor || 'nvidia';
+      const savedForVendor = gpu3dState.detected.savedState?.[gpu3dState.activeVendor];
+      if (savedForVendor?.presetId) {
+        gpu3dState.selectedPreset = savedForVendor.presetId;
+      }
+    }
+    gpu3dState.catalog = await window.frameforge.getGpu3dCatalog(gpu3dState.activeVendor);
+    renderGpu3d();
+  } catch (err) {
+    showToast(`3D graphics detection failed: ${err.message}`);
+  }
+}
+
+function renderGpu3d() {
+  const det = gpu3dState.detected;
+  const cat = gpu3dState.catalog;
+  if (!det || !cat) return;
+
+  const activeGame = getActiveGame();
+  const isDetectedVendor = det.gpus.some((g) => g.vendor === gpu3dState.activeVendor) || det.detectedVendor === gpu3dState.activeVendor;
+  const matchingGpu = det.gpus.find((g) => g.vendor === gpu3dState.activeVendor) || det.primary;
+
+  // Update vendor switcher tabs
+  document.querySelectorAll('#gpu3d-vendor-tabs .vendor-tab').forEach((btn) => {
+    const v = btn.dataset.vendor;
+    const hasGpu = det.gpus.some((g) => g.vendor === v);
+    btn.classList.toggle('active', v === gpu3dState.activeVendor);
+    const baseLabel = v === 'nvidia' ? 'NVIDIA' : v === 'amd' ? 'AMD' : 'Intel';
+    btn.textContent = hasGpu ? `${baseLabel} •` : baseLabel;
+  });
+
+  // Update detected status card
+  $('gpu3d-gpu-name').textContent = isDetectedVendor
+    ? matchingGpu.name
+    : `${cat.label} (preview — ${det.primary.name} detected)`;
+
+  const badge = $('gpu3d-detected-badge');
+  badge.textContent = isDetectedVendor ? 'Detected' : 'Not installed';
+  badge.className = isDetectedVendor ? 'pill-blue' : 'pill-neutral';
+
+  const saved = det.savedState?.[gpu3dState.activeVendor];
+  const activePill = $('gpu3d-active-pill');
+  if (saved?.presetId) {
+    const presetObj = cat.presets.find((p) => p.id === saved.presetId);
+    activePill.textContent = `Active: ${presetObj ? presetObj.name : saved.presetId}`;
+    activePill.className = saved.presetId === 'ultra_low' ? 'pill-red' : 'pill-blue';
+  } else {
+    activePill.textContent = 'Driver default';
+    activePill.className = 'pill-neutral';
+  }
+
+  $('gpu3d-driver-meta').textContent = isDetectedVendor
+    ? `${cat.driverName} · Driver ${matchingGpu.driverVersion || 'unknown'} · HAGS ${det.hagsEnabled ? 'on' : 'off'}`
+    : `${cat.driverName} · Switch back to ${det.detectedVendor.toUpperCase()} to apply settings on this PC.`;
+
+  // Scope toggle (NVIDIA supports per-game DRS profiles cleanly; AMD/Intel apply adapter-wide + game GPU pref)
+  const scopeWrap = $('gpu3d-scope-wrap');
+  const gameBtn = $('btn-gpu3d-scope-game');
+  const globalBtn = $('btn-gpu3d-scope-global');
+  if (activeGame.id === 'all') {
+    gpu3dState.scope = 'global';
+    gameBtn.textContent = 'Selected game';
+    gameBtn.disabled = true;
+  } else {
+    gameBtn.disabled = false;
+    gameBtn.textContent = activeGame.shortName;
+  }
+  scopeWrap.classList.toggle('hidden', gpu3dState.activeVendor !== 'nvidia');
+  gameBtn.classList.toggle('active', gpu3dState.scope === 'game');
+  globalBtn.classList.toggle('active', gpu3dState.scope === 'global');
+
+  // Render 4 preset cards
+  const grid = $('gpu3d-presets-grid');
+  grid.innerHTML = cat.presets
+    .map((p) => {
+      const selected = p.id === gpu3dState.selectedPreset;
+      const isApplied = saved?.presetId === p.id;
+      return `
+      <button type="button" class="preset-card ${selected ? 'selected' : ''}" data-preset="${p.id}">
+        <div>
+          <div class="preset-card-top">
+            <span class="preset-card-name">${p.name}</span>
+            <span class="${p.badgeClass}">${p.tag}</span>
+          </div>
+          <div class="preset-card-desc" style="margin-top:8px;">${p.summary}</div>
+        </div>
+        <div class="preset-card-foot">
+          <span>${p.settings.length} settings</span>
+          <span>${isApplied ? 'Applied' : selected ? 'Selected' : ''}</span>
+        </div>
+      </button>`;
+    })
+    .join('');
+
+  grid.querySelectorAll('.preset-card').forEach((card) => {
+    card.addEventListener('pointerdown', () => {
+      gpu3dState.selectedPreset = card.dataset.preset;
+      renderGpu3d();
+    });
+  });
+
+  // Render selected preset settings table
+  const preset = cat.presets.find((p) => p.id === gpu3dState.selectedPreset) || cat.presets[0];
+  const scopeDesc = gpu3dState.activeVendor === 'nvidia' && gpu3dState.scope === 'game' && activeGame.id !== 'all'
+    ? `${activeGame.shortName} profile`
+    : 'Global driver profile';
+  $('gpu3d-manifest-title').textContent = `${preset.name} — ${cat.label} 3D settings`;
+  $('gpu3d-manifest-sub').textContent = `Target: ${scopeDesc} · ${preset.tag}`;
+
+  $('gpu3d-settings-grid').innerHTML = preset.settings
+    .map(
+      (s) => `
+      <div class="gpu3d-setting-row">
+        <span class="gpu3d-setting-key">${s.label}</span>
+        <span class="gpu3d-setting-val">${s.value}</span>
+      </div>`
+    )
+    .join('');
+
+  const applyBtn = $('btn-gpu3d-apply');
+  const resetBtn = $('btn-gpu3d-reset');
+  applyBtn.disabled = !isDetectedVendor;
+  resetBtn.disabled = !isDetectedVendor;
+  applyBtn.textContent = isDetectedVendor ? `Apply ${preset.name}` : `Requires ${cat.label}`;
+}
+
+document.querySelectorAll('#gpu3d-vendor-tabs .vendor-tab').forEach((btn) => {
+  btn.addEventListener('pointerdown', async () => {
+    gpu3dState.activeVendor = btn.dataset.vendor;
+    const saved = gpu3dState.detected?.savedState?.[gpu3dState.activeVendor];
+    if (saved?.presetId) gpu3dState.selectedPreset = saved.presetId;
+    gpu3dState.catalog = await window.frameforge.getGpu3dCatalog(gpu3dState.activeVendor);
+    renderGpu3d();
+  });
+});
+
+$('btn-gpu3d-scope-game').onclick = () => {
+  gpu3dState.scope = 'game';
+  renderGpu3d();
+};
+
+$('btn-gpu3d-scope-global').onclick = () => {
+  gpu3dState.scope = 'global';
+  renderGpu3d();
+};
+
+async function applySelectedGpu3d(presetOverride = null) {
+  const vendor = gpu3dState.activeVendor;
+  const presetId = presetOverride || gpu3dState.selectedPreset;
+  const activeGame = getActiveGame();
+
+  // AMD and Intel write HKLM driver registry keys and require Administrator privileges
+  if (vendor !== 'nvidia') {
+    if (!(await ensureAdmin(`Apply ${vendor.toUpperCase()} 3D settings`))) return;
+  }
+
+  const applyBtn = $('btn-gpu3d-apply');
+  const resetBtn = $('btn-gpu3d-reset');
+  const statusEl = $('gpu3d-status-msg');
+  applyBtn.disabled = true;
+  resetBtn.disabled = true;
+  applyBtn.textContent = 'Applying…';
+  statusEl.classList.add('hidden');
+
+  try {
+    const res = await window.frameforge.applyGpu3dPreset({
+      vendor,
+      presetId,
+      gameId: activeGame.id,
+      scope: gpu3dState.scope,
+    });
+    gpu3dState.selectedPreset = presetId;
+    await loadGpu3d(true);
+    const msg = `Applied ${res.applied} 3D settings to ${res.targetLabel}.${res.requiresRestart ? ' Restart Windows for full AMD/Intel driver reload.' : ' Active immediately on next game launch.'}`;
+    statusEl.textContent = msg;
+    statusEl.classList.remove('hidden');
+    showToast(`3D preset applied (${res.applied} settings).`);
+  } catch (err) {
+    statusEl.textContent = `Could not apply 3D settings: ${err.message}`;
+    statusEl.classList.remove('hidden');
+    showToast(`3D graphics error: ${err.message}`);
+  } finally {
+    applyBtn.disabled = false;
+    resetBtn.disabled = false;
+    renderGpu3d();
+  }
+}
+
+$('btn-gpu3d-apply').onclick = () => applySelectedGpu3d();
+$('btn-gpu3d-reset').onclick = () => applySelectedGpu3d('stock');
+
 // ---------------- MATCH LOGS ----------------
 async function loadTelemetry() {
   try {
@@ -1622,6 +1827,7 @@ async function confirmGameSelection() {
   await initTweaks();
   await loadAudit();
   if ($('tab-boost').classList.contains('active')) loadHogs();
+  if ($('tab-gpu3d').classList.contains('active')) renderGpu3d();
   if (changed) showToast(`Profile switched to ${getActiveGame().name}.`);
 }
 

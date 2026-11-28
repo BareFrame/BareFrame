@@ -44,6 +44,10 @@ contextBridge.exposeInMainWorld('frameforge', {
     ipcRenderer.on('stress:latencySample', handler);
     return () => ipcRenderer.removeListener('stress:latencySample', handler);
   },
+
+  detectGpuDriver: () => ipcRenderer.invoke('gpu3d:detect'),
+  getGpu3dCatalog: (vendor) => ipcRenderer.invoke('gpu3d:catalog', vendor),
+  applyGpu3dPreset: (opts) => ipcRenderer.invoke('gpu3d:apply', opts),
   getBiosGuide: (vendor, model) => ipcRenderer.invoke('bios:guide', vendor, model),
   rebootToBios: () => ipcRenderer.invoke('bios:reboot'),
   rebootWindows: () => ipcRenderer.invoke('system:reboot'),

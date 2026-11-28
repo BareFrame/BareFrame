@@ -9,6 +9,7 @@ const { getGameList, detectInstalledGames } = require('./engine/games');
 const { getValorantTelemetry } = require('./engine/telemetry');
 const { runThrottleTest, getBiosGuide, rebootToBios } = require('./engine/throttle');
 const { runRamStressTest, sampleGpuSensors, runLatencyStressTest } = require('./engine/stress');
+const { detectGpuDriver, getGpu3dCatalog, applyGpu3dPreset } = require('./engine/gpu3d');
 const { scanBackgroundHogs, purgeBackgroundHogs, launchGame } = require('./engine/boost');
 const { checkForUpdate, downloadUpdate, downloadAndApplyPatch } = require('./engine/updater');
 const { runPS } = require('./engine/ps');
@@ -125,6 +126,18 @@ ipcMain.handle('stress:latency', async () => {
   return runLatencyStressTest((sample) => {
     mainWindow?.webContents.send('stress:latencySample', sample);
   });
+});
+
+ipcMain.handle('gpu3d:detect', async () => {
+  return detectGpuDriver();
+});
+
+ipcMain.handle('gpu3d:catalog', async (_evt, vendor) => {
+  return getGpu3dCatalog(vendor);
+});
+
+ipcMain.handle('gpu3d:apply', async (_evt, opts) => {
+  return applyGpu3dPreset(opts);
 });
 
 ipcMain.handle('bios:guide', async (_evt, vendor, model) => {
