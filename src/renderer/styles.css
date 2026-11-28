@@ -1223,11 +1223,7 @@ label:active > .apple-switch input:checked + .switch-track .switch-thumb,
 .tweaks-list {
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--separator);
-  border-radius: var(--r-card);
-  box-shadow: inset 0 1px 0 var(--specular), 0 2px 8px rgba(0, 0, 0, 0.2);
-  overflow: hidden;
+  gap: 16px;
 }
 
 .tweak-card {
@@ -1757,24 +1753,19 @@ details[open] > summary .expand-symbol { color: var(--blue-text); }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 12px;
-}
-
-.tweak-group:last-child {
-  margin-bottom: 0;
 }
 
 .tweak-group-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px;
+  padding: 0 4px;
 }
 
 .tweak-group-title {
-  font-size: 12.2px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--label-secondary);
 }
@@ -1787,7 +1778,121 @@ details[open] > summary .expand-symbol { color: var(--blue-text); }
 .tweak-group-items {
   display: flex;
   flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-card);
+  box-shadow: inset 0 1px 0 var(--specular), 0 2px 8px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+}
+
+/* Cleaner & Network Toolkit Section */
+.toolkit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 980px) {
+  .toolkit-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.toolkit-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toolkit-card .card-header-row {
+  margin-bottom: 0;
+  align-items: flex-start;
+}
+
+.toolkit-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.toolkit-stat {
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--bg-inset);
+  border: 1px solid var(--separator);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.toolkit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dns-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dns-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--bg-inset);
+  border: 1px solid var(--separator);
+  transition: border-color 140ms ease;
+}
+
+.dns-row.is-fastest {
+  border-color: var(--blue-border);
+  background: rgba(27, 86, 184, 0.12);
+}
+
+.dns-row-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.dns-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-primary);
+}
+
+.dns-ip {
+  font-family: var(--mono);
+  font-size: 11.2px;
+  color: var(--label-tertiary);
+}
+
+.dns-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dns-ms {
+  font-family: var(--mono);
+  font-size: 11.8px;
+  font-weight: 600;
+  color: var(--label-secondary);
+}
+
+.dns-row.is-fastest .dns-ms {
+  color: var(--blue-text);
 }
 
 .bios-perf-card {

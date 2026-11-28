@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BareFrame Beta — Windows frame-pacing utility for competitive PC games</title>
-  <meta name="description" content="Free, MIT open-source Windows 10 and 11 utility that applies 12 reversible scheduler, power, USB, network, and game config adjustments with automatic backups." />
+  <meta name="description" content="Free, MIT open-source Native Rust Windows 10 and 11 utility that applies 24 reversible CPU, input, network, GPU, and game config adjustments with automatic backups." />
   <link rel="icon" type="image/png" href="assets/bareframe-pfp.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,7 +22,7 @@
             <span class="brand-name">BareFrame</span>
             <span class="brand-badges">
               <span class="beta-label">Beta</span>
-              <span class="version-label">v0.2.0</span>
+              <span class="version-label">v0.2.1</span>
             </span>
           </div>
         </a>
@@ -58,7 +58,7 @@
               <circle cx="13" cy="14" r="2" fill="#171e2a" />
             </svg>
             <span>Performance</span>
-            <span class="side-count mono">12</span>
+            <span class="side-count mono">24</span>
           </button>
 
           <button type="button" class="side-tab" role="tab" aria-selected="false" data-tab="download">
@@ -104,11 +104,11 @@
       <section id="overview" class="tab-view active" role="tabpanel" aria-label="Overview">
         <div class="view-inner hero-layout">
           <div class="hero-copy">
-            <div class="hero-beta-note">Public beta (v0.2.0 · Native Rust)</div>
+            <div class="hero-beta-note">Public beta (v0.2.1 · Native Rust)</div>
             <h1 class="hero-title">Steady frames on stock Windows.</h1>
 
             <p class="hero-lead">
-              BareFrame configures 12 documented Windows, power, USB, Ethernet, GPU, and program settings in one pass. It creates a Windows System Restore Point and exports registry backups first, skips settings that do not apply to your hardware, and restores Windows defaults cleanly whenever you want.
+              BareFrame configures 24 documented Windows, CPU, 1:1 mouse input, TCP/Wi-Fi network, NVMe, GPU, and game settings in one pass — plus built-in Standby RAM &amp; shader cache cleaning, Global 3D graphics presets, and live DNS benchmarking. Every change is backed up first and 100% reversible.
             </p>
 
             <div class="hero-actions">
@@ -119,7 +119,7 @@
                 Download portable
               </a>
               <button type="button" class="plain-link" data-tab-link="changes">
-                Inspect all 12 settings
+                Inspect all 24 settings
               </button>
             </div>
 
@@ -286,18 +286,18 @@
         <div class="view-inner">
           <div class="section-intro">
             <div>
-              <h2>All 12 Windows &amp; GPU settings, inspectable before you download</h2>
+              <h2>All 24 Windows, input, network &amp; GPU settings, inspectable before you download</h2>
               <p class="section-lead">
                 Every setting uses documented Windows APIs and adapts to the program profile you select on first launch. Open any row to read the exact registry keys, commands, and Restore Defaults behavior from <code>src-tauri/src/tweaks.rs</code>.
               </p>
             </div>
             <div class="filter-group" id="tweak-filters" role="group" aria-label="Filter settings">
               <div class="filter-pill" id="filter-pill" aria-hidden="true"></div>
-              <button type="button" class="filter-chip active" data-cat="all">All (12)</button>
-              <button type="button" class="filter-chip" data-cat="Kernel & CPU">System &amp; CPU</button>
-              <button type="button" class="filter-chip" data-cat="Power & Hardware">Power &amp; hardware</button>
-              <button type="button" class="filter-chip" data-cat="Network & Memory">Network &amp; memory</button>
-              <button type="button" class="filter-chip" data-cat="Gaming & Opt-In">Program &amp; security</button>
+              <button type="button" class="filter-chip active" data-cat="all">All (24)</button>
+              <button type="button" class="filter-chip" data-cat="Kernel & CPU">CPU &amp; input</button>
+              <button type="button" class="filter-chip" data-cat="Power & Hardware">Hardware &amp; GPU</button>
+              <button type="button" class="filter-chip" data-cat="Network & Memory">Network &amp; storage</button>
+              <button type="button" class="filter-chip" data-cat="Gaming & Opt-In">Debloat &amp; security</button>
             </div>
           </div>
 
@@ -320,7 +320,7 @@
       <section id="download" class="tab-view" role="tabpanel" aria-label="Download">
         <div class="view-inner download-layout">
           <div class="download-main">
-            <h2>Download BareFrame Beta (v0.2.0)</h2>
+            <h2>Download BareFrame Beta (v0.2.1)</h2>
             <p class="section-lead">
               Built in Native Rust for instant startup and tiny footprint. Use the Windows installer for Start Menu shortcuts and automatic in-app updates, or grab the standalone portable binary.
             </p>
@@ -336,7 +336,7 @@
 
             <div class="download-details">
               <span>Windows 10 and 11 (64-bit)</span>
-              <span>~4 MB Native Rust installer (zero Electron bloat)</span>
+              <span>2.7 MB Native Rust installer (zero Electron bloat)</span>
               <span>MIT open-source</span>
               <a href="https://github.com/BareFrame/BareFrame/releases" target="_blank" rel="noopener">All releases</a>
               <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener">Source repository</a>

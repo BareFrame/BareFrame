@@ -211,6 +211,10 @@ function switchTab(tabId) {
   });
   mainContent.scrollTop = 0;
   mainContent.classList.remove('is-scrolled');
+  if (tabId === 'tweaks') {
+    loadCleanerStatus();
+    if (!dnsState.loaded) runDnsBench(true);
+  }
   if (tabId === 'gpu3d') loadGpu3d();
   if (tabId === 'telemetry' && !state.telemetry) loadTelemetry();
   if (tabId === 'boost') loadHogs();
@@ -346,7 +350,14 @@ function renderTweaks() {
   const statusMap = state.audit?.status || {};
 
   const impactLabel = { 'VERY HIGH': 'Very high', HIGH: 'High', MED: 'Medium', LOW: 'Low' };
-  const GROUP_ORDER = ['CPU & power', 'Hardware & network', 'Memory & security', 'Game & graphics'];
+  const GROUP_ORDER = [
+    'CPU & power',
+    'Input & USB',
+    'Hardware & network',
+    'Game & graphics',
+    'Windows debloat',
+    'Memory & security',
+  ];
   const grouped = new Map(GROUP_ORDER.map((g) => [g, []]));
 
   for (const t of state.tweaks) {
@@ -522,7 +533,9 @@ async function ensureAdmin(actionLabel) {
 $('btn-hero-optimize').onclick = async () => {
   if (!(await ensureAdmin('Apply recommended settings'))) return;
   const includeVbs = $('chk-hero-vbs').checked;
-  const ids = state.tweaks.filter((t) => includeVbs || !t.optIn).map((t) => t.id);
+  const ids = state.tweaks
+    .filter((t) => !t.optIn || (t.id === 'baremetal_vbs' ? includeVbs : state.selectedTweaks.has(t.id)))
+    .map((t) => t.id);
 
   if (includeVbs) {
     const ok = await confirmModal(
@@ -633,6 +646,139 @@ $('btn-reboot-now').onclick = async (e) => {
     showToast('Restarting in 8 seconds…');
   }
 };
+
+// ---------------- STANDBY RAM CLEANER & GAMING DNS BENCHMARK ----------------
+const dnsState = {
+  loaded: false,
+  data: null,
+};
+
+async function loadCleanerStatus() {
+  try {
+    const st = await window.frameforge.getCleanerStatus();
+    $('cleaner-ram-val').textContent = `${st.freeRamGB} / ${st.totalRamGB} GB`;
+    $('cleaner-cache-val').textContent = `${st.shaderTempMB} MB (${st.shaderTempFiles} files)`;
+  } catch {}
+}
+
+async function executeCleaner(purgeStandby, cleanCaches) {
+  if (purgeStandby && !(await ensureAdmin('Purge Windows Standby RAM'))) return;
+  const btnStandby = $('btn-purge-standby');
+  const btnAll = $('btn-clean-all');
+  const btnBoost = $('btn-boost-standby');
+  const msgEl = $('cleaner-status-msg');
+  const pill = $('cleaner-ram-pill');
+
+  btnStandby.disabled = true;
+  btnAll.disabled = true;
+  if (btnBoost) btnBoost.disabled = true;
+  pill.textContent = 'Cleaning…';
+
+  try {
+    const res = await window.frameforge.runCleaner({ purgeStandby, cleanCaches });
+    await loadCleanerStatus();
+    if ($('tab-boost').classList.contains('active')) await loadHogs();
+
+    const parts = [];
+    if (res.purgedStandby) {
+      parts.push(
+        res.standbyFreedMB > 0
+          ? `Purged ${res.standbyFreedMB} MB cached standby RAM (${res.freeRamAfterGB} GB available)`
+          : `Standby list flushed (${res.freeRamAfterGB} GB available)`
+      );
+    }
+    if (cleanCaches) {
+      parts.push(`removed ${res.filesRemoved} stale cache/temp files (${res.cacheFreedMB} MB)`);
+    }
+    const summary = parts.join(' · ') + '.';
+    msgEl.textContent = summary;
+    msgEl.classList.remove('hidden');
+    pill.textContent = 'Cleaned';
+    showToast(summary);
+  } catch (err) {
+    pill.textContent = 'Ready';
+    showToast(`Cleaner error: ${err.message}`);
+  } finally {
+    btnStandby.disabled = false;
+    btnAll.disabled = false;
+    if (btnBoost) btnBoost.disabled = false;
+  }
+}
+
+$('btn-purge-standby').onclick = () => executeCleaner(true, false);
+$('btn-clean-all').onclick = () => executeCleaner(true, true);
+$('btn-boost-standby').onclick = () => executeCleaner(true, false);
+
+function renderDnsBenchmark() {
+  const d = dnsState.data;
+  if (!d) return;
+  const pill = $('dns-active-pill');
+  const activeProv = d.providers.find((p) => p.id === d.activeProviderId);
+  pill.textContent = activeProv
+    ? `${d.adapterName}: ${activeProv.name}`
+    : `${d.adapterName}: ISP default`;
+  pill.className = activeProv ? 'pill-blue' : 'pill-neutral';
+
+  $('dns-list').innerHTML = d.providers
+    .map((p) => {
+      const isAct = p.id === d.activeProviderId;
+      const msTxt = p.reachable && p.medianMs != null
+        ? `${p.medianMs} ms${p.jitterMs != null ? ` (±${p.jitterMs})` : ''}`
+        : 'Unreachable';
+      return `
+      <div class="dns-row ${p.isFastest ? 'is-fastest' : ''}">
+        <div class="dns-row-left">
+          <span class="dns-name">${p.name}</span>
+          <span class="dns-ip">${p.primary}</span>
+          ${p.isFastest ? '<span class="pill-blue">Fastest</span>' : ''}
+          ${isAct ? '<span class="pill-opt">Active</span>' : ''}
+        </div>
+        <div class="dns-row-right">
+          <span class="dns-ms tabular">${msTxt}</span>
+          <button type="button" class="btn-secondary btn-sm btn-apply-dns" data-dns="${p.id}" ${isAct ? 'disabled' : ''}>${isAct ? 'Applied' : 'Use'}</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  $('dns-list').querySelectorAll('.btn-apply-dns').forEach((btn) => {
+    btn.onclick = () => applyDnsChoice(btn.dataset.dns);
+  });
+}
+
+async function runDnsBench(silent = false) {
+  const btn = $('btn-dns-bench');
+  btn.disabled = true;
+  btn.textContent = 'Testing…';
+  try {
+    dnsState.data = await window.frameforge.benchmarkDns();
+    dnsState.loaded = true;
+    renderDnsBenchmark();
+    if (!silent) showToast('DNS latency benchmark updated.');
+  } catch (err) {
+    if (!silent) showToast(`DNS benchmark error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Test DNS';
+  }
+}
+
+async function applyDnsChoice(providerId) {
+  if (!(await ensureAdmin('Change network DNS server'))) return;
+  const msgEl = $('dns-status-msg');
+  try {
+    const res = await window.frameforge.applyDns(providerId);
+    msgEl.textContent = `${res.adapterName}: ${res.detail}`;
+    msgEl.classList.remove('hidden');
+    showToast(res.detail);
+    await runDnsBench(true);
+  } catch (err) {
+    showToast(`DNS error: ${err.message}`);
+  }
+}
+
+$('btn-dns-bench').onclick = () => runDnsBench(false);
+$('btn-dns-dhcp').onclick = () => applyDnsChoice('dhcp');
 
 // ---------------- HARDWARE & UEFI ----------------
 async function loadBiosGuide(vendor, model) {
@@ -1746,9 +1892,9 @@ function applyGameUi() {
   $('sidebar-game-name').textContent = g.shortName;
   $('overview-title').textContent = g.id === 'all' ? 'Overview' : g.name;
   $('overview-subtitle').textContent =
-    `${g.antiCheat} compatible, automatic System Restore Point, and 12 reversible Windows and GPU settings`;
+    `${g.antiCheat} compatible, automatic System Restore Point, and 24 reversible Windows, input, network, and GPU settings`;
   $('hero-cta-desc').textContent =
-    `Configured for ${g.name}. Creates a Windows System Restore Point and backups first, then configures processor scheduling, system timers, power mode, USB/Ethernet power management, GPU MSI-X, Memory Compression, NVIDIA Instant Replay, and ${g.shortName} program settings (${g.tweakSummary}).`;
+    `Configured for ${g.name}. Creates a Windows System Restore Point and backups first, then configures thread scheduling, 1:1 linear mouse curves, 32-packet HID queues, TCP NoDelay, NVMe/GPU MSI-X, HAGS Flip Model, Windows 11 debloat, and ${g.shortName} settings (${g.tweakSummary}).`;
   $('hero-vbs-sub').textContent = g.vbsNote;
 
   const launchBtn = $('btn-launch-val');
@@ -1811,7 +1957,7 @@ function updateGamePickerSelection(animateStagger = false) {
   if (chosen) {
     confirmBtn.disabled = false;
     confirmBtn.textContent = `Continue with ${chosen.shortName}`;
-    note.textContent = `${chosen.name} selected (12 Windows & GPU settings ready)`;
+    note.textContent = `${chosen.name} selected (24 Windows, input, network & GPU settings ready)`;
   } else {
     confirmBtn.disabled = true;
     confirmBtn.textContent = 'Continue';

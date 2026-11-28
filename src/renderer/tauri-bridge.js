@@ -95,6 +95,11 @@
     launchGame: (gameId) => call('boost_launch_game', { gameId: gameId || 'valorant' }),
     launchValorant: () => call('boost_launch_game', { gameId: 'valorant' }),
 
+    getCleanerStatus: () => call('cleaner_status'),
+    runCleaner: (opts) => call('cleaner_run', { opts: opts || {} }),
+    benchmarkDns: () => call('dns_benchmark'),
+    applyDns: (providerId) => call('dns_apply', { providerId: providerId || 'cloudflare' }),
+
     openBackups: () => call('backups_open'),
     getSupportConfig: () => call('support_config'),
     openExternal: (url) => call('external_open', { url }),

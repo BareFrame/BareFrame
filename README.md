@@ -7,9 +7,10 @@
 - **Support / Optional Tips (0% fee):** https://ko-fi.com/bareframe
 
 ## Core Capabilities
-- **Native Rust Engine (`~4 MB` installer, zero Electron bloat):** Direct Win32 token/display/registry APIs, `sysinfo` process & memory scanner, multi-threaded hardware stress tests, and direct FFI into `nvapi64.dll`.
+- **Native Rust Engine (`2.7 MB` installer, zero Electron bloat):** Direct Win32 token/display/registry APIs, `ntdll` Standby RAM list purger, `sysinfo` process & memory scanner, UDP port-53 DNS benchmark, multi-threaded hardware stress tests, and direct FFI into `nvapi64.dll`.
 - **1-Click System Configuration:** Automatically creates a Windows System Restore Point and timestamped registry/config backups first, displays live step-by-step progress, and includes 1-click Restore Defaults.
-- **12 Categorized Optimizations:** Grouped into `CPU & power`, `Hardware & network`, `Memory & security`, and `Game & graphics` (MMCSS Games High Priority, Global Timer & Static Desktop Tick, Ultimate Hybrid P-Core Power Plan, USB/HID Power-Saving OFF, GPU MSI-X & High Interrupt Priority, Wired Ethernet Low-Latency Mode, Memory Compression & Telemetry OFF, Windows Security Exclusions, Game Mode & High Priority IFEO, NVIDIA Instant Replay Cleanup, Game Display Configs, and Optional Memory Integrity / VBS OFF while keeping TPM 2.0 & Secure Boot ON).
+- **24 Categorized Optimizations:** Grouped into `CPU & power`, `Input & USB`, `Hardware & network`, `Game & graphics`, `Windows debloat`, and `Memory & security` (20 safe defaults + 4 clearly badged optional toggles).
+- **Standby RAM, Shader Cache Cleaner & Gaming DNS Benchmark:** Purges Windows Standby RAM via `NtSetSystemInformation`, cleans unlocked DirectX/NVIDIA/AMD/Temp shader caches, and benchmarks Cloudflare, Google, Quad9, and OpenDNS in parallel.
 - **Global 3D Graphics Presets (Auto-Detected NVIDIA / AMD / Intel):** `Ultra low`, `Low`, `Stock`, and `Native` presets applied directly to your Global 3D Control Panel (`nvapi64.dll` DRS on NVIDIA, Adrenalin UMD on AMD, Intel 3D) with engine-aware adjustments for your active game.
 - **4 Hardware Stress Tests:** 35s sustained CPU clock test (catches PL1/thermal throttling), 20s WebGL2 GPU shader & thermal sensor test, 12s native 6-pass RAM copy bandwidth & bit-verification test, and 10s OS timer wake jitter + ping test.
 - **Local VALORANT Statistics & Background Apps:** Parses local `ShooterGame*.log` files in ~1.5 ms and closes background memory/CPU hogs safely before matches.

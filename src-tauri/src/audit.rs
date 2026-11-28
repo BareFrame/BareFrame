@@ -41,17 +41,35 @@ pub struct HardwareInfo {
 
 #[derive(Serialize, Clone, Debug)]
 pub struct AuditStatus {
+    // 1. CPU & power
     pub mmcss_scheduler: bool,
     pub kernel_timer: bool,
     pub power_plan: bool,
-    pub memory_services: bool,
+    // 2. Input & USB
+    pub raw_mouse_input: bool,
+    pub hid_queue_size: bool,
+    pub accessibility_hotkeys: bool,
     pub usb_power: bool,
-    pub gpu_msi: bool,
+    // 3. Hardware & network
     pub ethernet_latency: bool,
-    pub defender_exclusions: bool,
+    pub tcp_nodelay: bool,
+    pub wifi_antispike: bool,
+    pub nvme_storage: bool,
+    // 4. Game & graphics
+    pub gpu_msi: bool,
+    pub hags_flip_model: bool,
     pub user_gaming: bool,
     pub game_config: bool,
     pub nvidia_shadowplay: bool,
+    pub mpo_toggle: bool,
+    pub nvidia_pstate: bool,
+    // 5. Windows debloat
+    pub edge_webview_bloat: bool,
+    pub win11_ai_widgets: bool,
+    pub extra_services: bool,
+    // 6. Memory & security
+    pub memory_services: bool,
+    pub defender_exclusions: bool,
     pub baremetal_vbs: bool,
 }
 
@@ -107,6 +125,8 @@ struct WmiProbe {
     #[serde(default)]
     nic_enabled_count: usize,
     #[serde(default)]
+    wifi_spike_count: usize,
+    #[serde(default)]
     vbs_status: i32,
     #[serde(default)]
     hvci_running: bool,
@@ -121,7 +141,6 @@ fn detect_laptop_native() -> bool {
     unsafe {
         let mut sps: SYSTEM_POWER_STATUS = std::mem::zeroed();
         if GetSystemPowerStatus(&mut sps) != 0 {
-            // 128 = No system battery, 255 = Unknown
             sps.BatteryFlag != 128 && sps.BatteryFlag != 255
         } else {
             false
@@ -160,7 +179,9 @@ fn service_start_label(hklm: &RegKey, svc_name: &str) -> String {
 
 fn check_game_config_native(game_id: &str) -> (bool, bool, String) {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    let layers_key = hkcu.open_subkey(r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers").ok();
+    let layers_key = hkcu
+        .open_subkey(r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers")
+        .ok();
 
     let has_layer_matching = |needle: &str| -> bool {
         if let Some(ref k) = layers_key {
@@ -308,10 +329,14 @@ fn check_game_config_native(game_id: &str) -> (bool, bool, String) {
     }
 }
 
-/// Parallelized Native Rust + Win32 audit (runs registry, sysinfo, nvidia-smi, powercfg, and SMBIOS concurrently).
+/// Parallelized Native Rust + Win32 audit across all 24 settings.
 pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
     let profile = get_game_profile(game_id);
-    let primary_exe = profile.executables.first().cloned().unwrap_or_else(|| "VALORANT-Win64-Shipping.exe".into());
+    let primary_exe = profile
+        .executables
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "VALORANT-Win64-Shipping.exe".into());
     let is_admin = is_elevated();
 
     let def_match = match profile.id.as_str() {
@@ -323,7 +348,6 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         _ => "Riot Games|VALORANT",
     };
 
-    // Run external queries (nvidia-smi, powercfg, SMBIOS/WMI) concurrently with native Rust registry & process scan!
     let (nvsmi_res, power_res, wmi_probe) = std::thread::scope(|s| {
         let h_nv = s.spawn(|| {
             let temp = run_cmd("nvidia-smi", &["--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"]);
@@ -354,6 +378,14 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
                     $_.DisplayName -match 'Energy Efficient|Advanced EEE|Green Ethernet|Flow Control|Interrupt Moderation' -and $_.DisplayValue -notmatch 'Disabled'
                   }}).Count
                 }}
+                $wifiSpikeCount = 0
+                $wNic = Get-NetAdapter | Where-Object {{ $_.Status -eq 'Up' -and $_.PhysicalMediaType -match '802\.11|Wireless' }} | Select-Object -First 1
+                if ($wNic) {{
+                  if (-not $nic) {{ $nicName = "$($wNic.Name) (Wi-Fi)" }}
+                  $wifiSpikeCount = @(Get-NetAdapterAdvancedProperty -Name $wNic.Name | Where-Object {{
+                    $_.DisplayName -eq 'Packet Coalescing' -and $_.DisplayValue -notmatch 'Disabled'
+                  }}).Count
+                }}
                 $dg = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\DeviceGuard
                 $vbs = if ($dg) {{ [int]$dg.VirtualizationBasedSecurityStatus }} else {{ 0 }}
                 $hvci = [bool]($dg -and ($dg.SecurityServicesRunning -contains 2))
@@ -371,6 +403,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
                   usbSavingCount = $usbCount
                   nicName = $nicName
                   nicEnabledCount = $nicCount
+                  wifiSpikeCount = $wifiSpikeCount
                   vbsStatus = $vbs
                   hvciRunning = $hvci
                   defOk = $defOk
@@ -387,7 +420,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         (h_nv.join().unwrap(), h_pwr.join().unwrap(), h_wmi.join().unwrap())
     });
 
-    // Native Rust sysinfo + Win32 + Registry hardware checks (<2 ms!)
+    // Native Rust sysinfo + Win32 + Registry hardware & 24-setting checks (<2 ms!)
     let is_laptop = detect_laptop_native();
     let (resolution, refresh_rate) = detect_display_native();
     let gpu_det = crate::gpu3d::detect_gpu_driver();
@@ -464,6 +497,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
     }
     let mem_comp_off = !mem_comp_proc_running;
 
+    // 1. CPU & power checks
     let mmcss_ok = (|| -> bool {
         let Ok(mmcss) = hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile") else { return false };
         let Ok(games) = hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games") else { return false };
@@ -487,11 +521,97 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         gtr == 1 && pth == 1 && (is_laptop || !is_admin || wmi_probe.dyn_tick_off)
     };
 
-    let sys_main = service_start_label(&hklm, "SysMain");
-    let diag_track = service_start_label(&hklm, "DiagTrack");
-    let services_ok = sys_main == "Disabled" && diag_track == "Disabled" && (ram_total_gb < 16.0 || mem_comp_off);
+    let active_power_plan = Regex::new(r"\(([^)]+)\)")
+        .ok()
+        .and_then(|re| re.captures(&power_res.0.stdout))
+        .map(|c| c[1].to_string())
+        .unwrap_or_else(|| "Balanced".into());
+    let usb_suspend_off = power_res.1.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
+    let pcie_off = power_res.2.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
+    let power_plan_ok = (active_power_plan.to_ascii_lowercase().contains("ultimate")
+        || active_power_plan.to_ascii_lowercase().contains("high performance"))
+        && usb_suspend_off
+        && pcie_off;
 
-    // GPU MSI-X & High Interrupt Priority via native registry
+    // 2. Input & USB checks
+    let raw_mouse_ok = {
+        if let Ok(mk) = hkcu.open_subkey(r"Control Panel\Mouse") {
+            let ms: String = mk.get_value("MouseSpeed").unwrap_or_else(|_| "1".into());
+            let t1: String = mk.get_value("MouseThreshold1").unwrap_or_else(|_| "6".into());
+            let t2: String = mk.get_value("MouseThreshold2").unwrap_or_else(|_| "10".into());
+            ms == "0" && t1 == "0" && t2 == "0"
+        } else {
+            false
+        }
+    };
+
+    let hid_queue_ok = {
+        let mq = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Services\mouclass\Parameters")
+            .and_then(|k| k.get_value::<u32, _>("MouseDataQueueSize"))
+            .unwrap_or(100);
+        let kq = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Services\kbdclass\Parameters")
+            .and_then(|k| k.get_value::<u32, _>("KeyboardDataQueueSize"))
+            .unwrap_or(100);
+        (16..=50).contains(&mq) && (16..=50).contains(&kq)
+    };
+
+    let access_hotkeys_ok = {
+        let sk = hkcu
+            .open_subkey(r"Control Panel\Accessibility\StickyKeys")
+            .and_then(|k| k.get_value::<String, _>("Flags"))
+            .unwrap_or_default();
+        let fk = hkcu
+            .open_subkey(r"Control Panel\Accessibility\Keyboard Response")
+            .and_then(|k| k.get_value::<String, _>("Flags"))
+            .unwrap_or_default();
+        sk == "506" && fk == "122"
+    };
+
+    // 3. Hardware & network checks
+    let tcp_nodelay_ok = {
+        let qos = hklm
+            .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\Psched")
+            .and_then(|k| k.get_value::<u32, _>("NonBestEffortLimit"))
+            .ok();
+        let mut any_if = false;
+        if let Ok(ifs) = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces") {
+            for sub in ifs.enum_keys().flatten() {
+                if let Ok(ik) = ifs.open_subkey(&sub) {
+                    let nd: u32 = ik.get_value("TCPNoDelay").unwrap_or(0);
+                    let af: u32 = ik.get_value("TcpAckFrequency").unwrap_or(0);
+                    if nd == 1 && af == 1 {
+                        any_if = true;
+                        break;
+                    }
+                }
+            }
+        }
+        qos == Some(0) && any_if
+    };
+
+    let wifi_marker = hklm
+        .open_subkey(r"SOFTWARE\BareFrame")
+        .and_then(|k| k.get_value::<u32, _>("WifiAntiSpike"))
+        .unwrap_or(0)
+        == 1;
+    let wifi_antispike_ok = wifi_marker || (wmi_probe.wifi_spike_count == 0 && !wmi_probe.nic_name.contains("(Wi-Fi)"));
+
+    let nvme_storage_ok = {
+        let fs_key = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Control\FileSystem").ok();
+        let n83 = fs_key
+            .as_ref()
+            .and_then(|k| k.get_value::<u32, _>("NtfsDisable8dot3NameCreation").ok())
+            .unwrap_or(2);
+        let nenc = fs_key
+            .as_ref()
+            .and_then(|k| k.get_value::<u32, _>("NtfsDisableEncryption").ok())
+            .unwrap_or(0);
+        n83 == 1 && nenc == 1
+    };
+
+    // 4. Game & graphics checks
     let mut gpu_msi_ok = false;
     let mut gpu_high_prio = false;
     if let Ok(pci) = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Enum\PCI") {
@@ -518,7 +638,18 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         }
     }
 
-    // User gaming & IFEO
+    let hags_flip_ok = {
+        let hags = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers")
+            .and_then(|k| k.get_value::<u32, _>("HwSchMode"))
+            .unwrap_or(0);
+        let dx_str = hkcu
+            .open_subkey(r"Software\Microsoft\DirectX\UserGpuPreferences")
+            .and_then(|k| k.get_value::<String, _>("DirectXUserGlobalSettings"))
+            .unwrap_or_default();
+        hags == 2 && dx_str.contains("SwapEffectUpgradeEnable=1")
+    };
+
     let gm: Option<u32> = hkcu.open_subkey(r"Software\Microsoft\GameBar").ok().and_then(|k| k.get_value("AutoGameModeEnabled").ok());
     let gdvr: Option<u32> = hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\GameDVR").ok().and_then(|k| k.get_value("AppCaptureEnabled").ok());
     let bg_off: u32 = hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications").ok().and_then(|k| k.get_value("GlobalUserDisabled").ok()).unwrap_or(0);
@@ -526,7 +657,6 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
     let ifeo: u32 = hklm.open_subkey(&ifeo_path).ok().and_then(|k| k.get_value("CpuPriorityClass").ok()).unwrap_or(0);
     let user_gaming_ok = gm.unwrap_or(1) == 1 && gdvr.unwrap_or(0) == 0 && bg_off == 1 && ifeo == 3;
 
-    // ShadowPlay RecEnabled
     let sp_rec_off = hkcu
         .open_subkey(r"Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS")
         .ok()
@@ -534,20 +664,60 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         .map(|v| v.bytes.first().copied().unwrap_or(0) == 0)
         .unwrap_or(true);
 
-    // Parse powercfg outputs
-    let active_power_plan = Regex::new(r"\(([^)]+)\)")
-        .ok()
-        .and_then(|re| re.captures(&power_res.0.stdout))
-        .map(|c| c[1].to_string())
-        .unwrap_or_else(|| "Balanced".into());
-    let usb_suspend_off = power_res.1.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
-    let pcie_off = power_res.2.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
-    let power_plan_ok = (active_power_plan.to_ascii_lowercase().contains("ultimate")
-        || active_power_plan.to_ascii_lowercase().contains("high performance"))
-        && usb_suspend_off
-        && pcie_off;
+    let mpo_off = hklm
+        .open_subkey(r"SOFTWARE\Microsoft\Windows\Dwm")
+        .and_then(|k| k.get_value::<u32, _>("OverlayTestMode"))
+        .map(|v| v == 5)
+        .unwrap_or(false);
 
-    // Parse nvidia-smi temp & ReBAR
+    let nvidia_pstate_locked = {
+        let mut locked = false;
+        if let Ok(cls) = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}") {
+            for sub in cls.enum_keys().flatten() {
+                if sub.len() == 4 && sub.chars().all(|c| c.is_ascii_digit()) {
+                    if let Ok(ak) = cls.open_subkey(&sub) {
+                        let pnp: String = ak.get_value("MatchingDeviceId").unwrap_or_default();
+                        if pnp.to_ascii_uppercase().contains("VEN_10DE")
+                            && ak.get_value::<u32, _>("DisableDynamicPstate").unwrap_or(0) == 1
+                        {
+                            locked = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        locked
+    };
+
+    // 5. Windows debloat checks
+    let edge_bloat_ok = {
+        let ek = hklm.open_subkey(r"SOFTWARE\Policies\Microsoft\Edge").ok();
+        let sb = ek.as_ref().and_then(|k| k.get_value::<u32, _>("StartupBoostEnabled").ok());
+        let bm = ek.as_ref().and_then(|k| k.get_value::<u32, _>("BackgroundModeEnabled").ok());
+        sb == Some(0) && bm == Some(0)
+    };
+
+    let win11_debloat_ok = {
+        let w = hklm
+            .open_subkey(r"SOFTWARE\Policies\Microsoft\Dsh")
+            .and_then(|k| k.get_value::<u32, _>("AllowNewsAndInterests"))
+            .ok();
+        let bs = hkcu
+            .open_subkey(r"Software\Policies\Microsoft\Windows\Explorer")
+            .and_then(|k| k.get_value::<u32, _>("DisableSearchBoxSuggestions"))
+            .ok();
+        w == Some(0) && bs == Some(1)
+    };
+
+    let extra_services_ok = service_start_label(&hklm, "MapsBroker") == "Disabled"
+        && service_start_label(&hklm, "wisvc") == "Disabled";
+
+    // 6. Memory & security checks
+    let sys_main = service_start_label(&hklm, "SysMain");
+    let diag_track = service_start_label(&hklm, "DiagTrack");
+    let services_ok = sys_main == "Disabled" && diag_track == "Disabled" && (ram_total_gb < 16.0 || mem_comp_off);
+
     let gpu_temp_c = nvsmi_res.0.stdout.lines().next().and_then(|s| s.trim().parse::<i64>().ok());
     let rebar_mb = Regex::new(r"BAR1 Memory Usage[\s\S]{0,120}?Total\s*:\s*(\d+)\s*MiB")
         .ok()
@@ -562,32 +732,74 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         mmcss_scheduler: mmcss_ok,
         kernel_timer: kernel_ok,
         power_plan: power_plan_ok,
-        memory_services: services_ok,
+        raw_mouse_input: raw_mouse_ok,
+        hid_queue_size: hid_queue_ok,
+        accessibility_hotkeys: access_hotkeys_ok,
         usb_power: wmi_probe.usb_saving_count == 0,
-        gpu_msi: gpu_msi_ok && gpu_high_prio,
         ethernet_latency: wmi_probe.nic_enabled_count == 0,
-        defender_exclusions: def_ok,
+        tcp_nodelay: tcp_nodelay_ok,
+        wifi_antispike: wifi_antispike_ok,
+        nvme_storage: nvme_storage_ok,
+        gpu_msi: gpu_msi_ok && gpu_high_prio,
+        hags_flip_model: hags_flip_ok,
         user_gaming: user_gaming_ok,
         game_config: game_config_ok,
         nvidia_shadowplay: sp_rec_off && !nv_overlay_running,
+        mpo_toggle: mpo_off,
+        nvidia_pstate: nvidia_pstate_locked,
+        edge_webview_bloat: edge_bloat_ok,
+        win11_ai_widgets: win11_debloat_ok,
+        extra_services: extra_services_ok,
+        memory_services: services_ok,
+        defender_exclusions: def_ok,
         baremetal_vbs: wmi_probe.vbs_status == 0,
     };
 
+    // 20 Safe Recommended settings = 90 pts (10 HIGH * 5 + 10 MED * 4), VBS = +10 pts, Enthusiast = +2 bonus capped at 100
     let mut score: i32 = 0;
-    if status.mmcss_scheduler { score += 9; }
-    if status.kernel_timer { score += 9; }
-    if status.power_plan { score += 9; }
-    if status.memory_services { score += 9; }
-    if status.usb_power { score += 7; }
-    if status.gpu_msi { score += 7; }
-    if status.ethernet_latency { score += 6; }
-    if status.defender_exclusions { score += 6; }
-    if status.user_gaming { score += 7; }
-    if status.game_config { score += 7; }
-    if status.nvidia_shadowplay { score += 9; }
-    if status.baremetal_vbs { score += 15; }
+    for b in [
+        status.mmcss_scheduler,
+        status.kernel_timer,
+        status.power_plan,
+        status.raw_mouse_input,
+        status.hid_queue_size,
+        status.tcp_nodelay,
+        status.gpu_msi,
+        status.hags_flip_model,
+        status.memory_services,
+        status.nvidia_shadowplay,
+    ] {
+        if b {
+            score += 5;
+        }
+    }
+    for b in [
+        status.accessibility_hotkeys,
+        status.usb_power,
+        status.ethernet_latency,
+        status.wifi_antispike,
+        status.nvme_storage,
+        status.user_gaming,
+        status.game_config,
+        status.edge_webview_bloat,
+        status.win11_ai_widgets,
+        status.defender_exclusions,
+    ] {
+        if b {
+            score += 4;
+        }
+    }
+    if status.baremetal_vbs {
+        score += 10;
+    }
+    for opt in [status.mpo_toggle, status.nvidia_pstate, status.extra_services] {
+        if opt {
+            score += 2;
+        }
+    }
+    score = score.min(100);
     if nv_overlay_running {
-        score = (score - 10).max(0);
+        score = (score - 8).max(0);
     }
 
     let mut bottlenecks = Vec::new();
@@ -612,11 +824,39 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
             ),
         });
     }
+    if !status.raw_mouse_input || !status.hid_queue_size {
+        bottlenecks.push(Bottleneck {
+            severity: "HIGH".into(),
+            title: "Windows pointer acceleration or 100-packet HID queue active".into(),
+            detail: "Apply Input & USB settings for 1:1 linear mouse curves and a low-latency 32-packet mouse/keyboard ring buffer.".into(),
+        });
+    }
     if !status.mmcss_scheduler || !status.kernel_timer {
         bottlenecks.push(Bottleneck {
             severity: "MED".into(),
             title: "Default Windows thread scheduling & timers".into(),
             detail: "Windows reserves 20% multimedia CPU headroom and uses variable dynamic tick timers. Apply Performance settings.".into(),
+        });
+    }
+    if !status.tcp_nodelay {
+        bottlenecks.push(Bottleneck {
+            severity: "MED".into(),
+            title: "Nagle's TCP delayed-ACK bundling enabled".into(),
+            detail: "Windows bundles small outbound packets by default. Apply TCP Nagle's algorithm & QoS reserve for immediate packet dispatch.".into(),
+        });
+    }
+    if !status.hags_flip_model {
+        bottlenecks.push(Bottleneck {
+            severity: "MED".into(),
+            title: "DirectX Windowed Flip Model or HAGS not enabled".into(),
+            detail: "Enabling HAGS and SwapEffectUpgradeEnable=1 reduces borderless render queue latency.".into(),
+        });
+    }
+    if !status.edge_webview_bloat || !status.win11_ai_widgets {
+        bottlenecks.push(Bottleneck {
+            severity: "LOW".into(),
+            title: "Edge Startup Boost, Widgets, or Copilot background policies active".into(),
+            detail: "Turning off Edge background respawn, Widgets WebView2, and Bing Start Search frees RAM and background CPU.".into(),
         });
     }
     if !status.memory_services {
@@ -634,13 +874,6 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
             severity: "MED".into(),
             title: format!("{} USB/HID devices allow power saving", wmi_probe.usb_saving_count),
             detail: "Windows can suspend USB hubs, mice, and keyboards, causing high-polling micro-stutters.".into(),
-        });
-    }
-    if wmi_probe.nic_enabled_count > 0 {
-        bottlenecks.push(Bottleneck {
-            severity: "LOW".into(),
-            title: format!("{} Ethernet power-saving features enabled", wmi_probe.nic_enabled_count),
-            detail: "EEE, Green Ethernet, or Interrupt Moderation adds packet jitter on your wired adapter.".into(),
         });
     }
     if !status.game_config && !game_config_note.is_empty() {

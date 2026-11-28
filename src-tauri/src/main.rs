@@ -6,6 +6,7 @@ mod games;
 mod gpu3d;
 mod stress;
 mod telemetry;
+mod toolkit;
 mod tweaks;
 mod updater;
 mod util;
@@ -185,6 +186,37 @@ async fn boost_launch_game(game_id: Option<String>) -> Result<CmdResult, String>
 }
 
 #[tauri::command]
+async fn cleaner_status() -> Result<toolkit::CleanStatusResponse, String> {
+    tokio::task::spawn_blocking(toolkit::get_cleaner_status)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn cleaner_run(
+    opts: Option<toolkit::CleanRunInput>,
+) -> Result<toolkit::CleanRunResponse, String> {
+    let input = opts.unwrap_or_default();
+    tokio::task::spawn_blocking(move || toolkit::run_cleaner(input))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn dns_benchmark() -> Result<toolkit::DnsBenchmarkResponse, String> {
+    tokio::task::spawn_blocking(toolkit::benchmark_dns)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn dns_apply(provider_id: String) -> Result<toolkit::ApplyDnsResponse, String> {
+    tokio::task::spawn_blocking(move || toolkit::apply_dns_provider(&provider_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn backups_open() -> Result<String, String> {
     tokio::task::spawn_blocking(|| {
         let bk = backup_root();
@@ -301,6 +333,10 @@ fn main() {
             boost_scan,
             boost_purge,
             boost_launch_game,
+            cleaner_status,
+            cleaner_run,
+            dns_benchmark,
+            dns_apply,
             backups_open,
             support_config,
             external_open,
@@ -331,10 +367,19 @@ mod tests {
     fn test_game_profiles_and_tweaks_groups() {
         let games_list = games::get_game_list();
         assert_eq!(games_list.len(), 6);
-        let valid_groups = ["CPU & power", "Hardware & network", "Memory & security", "Game & graphics"];
+        let valid_groups = [
+            "CPU & power",
+            "Input & USB",
+            "Hardware & network",
+            "Game & graphics",
+            "Windows debloat",
+            "Memory & security",
+        ];
         for g in &games_list {
             let tw = tweaks::get_tweak_list(&g.id);
-            assert_eq!(tw.len(), 12);
+            assert_eq!(tw.len(), 24);
+            let safe_count = tw.iter().filter(|t| !t.opt_in).count();
+            assert_eq!(safe_count, 20);
             for t in tw {
                 assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
             }
@@ -425,5 +470,11 @@ mod tests {
         for t in tweaks::get_tweak_list("valorant") {
             assert!(status.get(&t.id).is_some(), "Missing status key for tweak: {}", t.id);
         }
+
+        let clean_st = toolkit::get_cleaner_status();
+        assert!(clean_st.total_ram_gb > 1.0);
+
+        let dns_res = toolkit::benchmark_dns();
+        assert_eq!(dns_res.providers.len(), 4);
     }
 }

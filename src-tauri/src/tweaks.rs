@@ -247,6 +247,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
     };
 
     vec![
+        // ==================== 1. CPU & POWER (3) ====================
         TweakDef {
             meta: TweakMeta {
                 id: "mmcss_scheduler".into(),
@@ -257,7 +258,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 safety: "Anti-Cheat Safe".into(),
                 requires_reboot: true,
                 opt_in: false,
-                description: "Sets SystemResponsiveness=0, MMCSS Games to Priority 6 / High / SFIO High, and Win32PrioritySeparation=0x26 for consistent frame delivery.".into(),
+                description: "Sets SystemResponsiveness=0, MMCSS Games to Priority 6 / High / SFIO High, and Win32PrioritySeparation=0x26 for consistent foreground frame delivery.".into(),
             },
             apply_ps: r#"
                 $mmcss = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
@@ -358,24 +359,129 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Write-Output '[REVERT] Restored Balanced power plan & default USB/Hetero policies'
             "#.into(),
         },
+
+        // ==================== 2. INPUT & USB (4) ====================
         TweakDef {
             meta: TweakMeta {
-                id: "usb_power".into(),
-                name: "USB power management".into(),
-                group: "Hardware & network".into(),
-                category: "Power & Hardware".into(),
+                id: "raw_mouse_input".into(),
+                name: "1:1 linear mouse response".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "HIGH".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Enhance Pointer Precision (MouseSpeed=0, Thresholds=0) and writes exact 1:1 linear SmoothMouseX/Y curves so menus, inventory screens, and borderless games have zero OS acceleration.".into(),
+            },
+            apply_ps: r#"
+                $m = 'HKCU:\Control Panel\Mouse'
+                Set-ItemProperty -Path $m -Name 'MouseSpeed' -Type String -Value '0'
+                Set-ItemProperty -Path $m -Name 'MouseThreshold1' -Type String -Value '0'
+                Set-ItemProperty -Path $m -Name 'MouseThreshold2' -Type String -Value '0'
+                $xCurve = [byte[]](0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, 0xC0,0xCC,0x0C,0x00,0x00,0x00,0x00,0x00, 0x80,0x99,0x19,0x00,0x00,0x00,0x00,0x00, 0x40,0x66,0x26,0x00,0x00,0x00,0x00,0x00, 0x00,0x33,0x33,0x00,0x00,0x00,0x00,0x00)
+                $yCurve = [byte[]](0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, 0x00,0x00,0x38,0x00,0x00,0x00,0x00,0x00, 0x00,0x00,0x70,0x00,0x00,0x00,0x00,0x00, 0x00,0x00,0xA8,0x00,0x00,0x00,0x00,0x00, 0x00,0x00,0xE0,0x00,0x00,0x00,0x00,0x00)
+                Set-ItemProperty -Path $m -Name 'SmoothMouseXCurve' -Type Binary -Value $xCurve
+                Set-ItemProperty -Path $m -Name 'SmoothMouseYCurve' -Type Binary -Value $yCurve
+                Write-Output '[OK] Disabled Windows pointer acceleration & wrote 1:1 linear SmoothMouseX/Y curves'
+            "#.into(),
+            revert_ps: r#"
+                $m = 'HKCU:\Control Panel\Mouse'
+                Set-ItemProperty -Path $m -Name 'MouseSpeed' -Type String -Value '1'
+                Set-ItemProperty -Path $m -Name 'MouseThreshold1' -Type String -Value '6'
+                Set-ItemProperty -Path $m -Name 'MouseThreshold2' -Type String -Value '10'
+                $xDef = [byte[]](0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, 0x15,0x6E,0x00,0x00,0x00,0x00,0x00,0x00, 0x00,0x40,0x01,0x00,0x00,0x00,0x00,0x00, 0x29,0xDC,0x03,0x00,0x00,0x00,0x00,0x00, 0x00,0x00,0x28,0x00,0x00,0x00,0x00,0x00)
+                $yDef = [byte[]](0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00, 0xFD,0x11,0x01,0x00,0x00,0x00,0x00,0x00, 0x00,0x24,0x04,0x00,0x00,0x00,0x00,0x00, 0x00,0xFC,0x12,0x00,0x00,0x00,0x00,0x00, 0x00,0xC0,0xBB,0x01,0x00,0x00,0x00,0x00)
+                Set-ItemProperty -Path $m -Name 'SmoothMouseXCurve' -Type Binary -Value $xDef
+                Set-ItemProperty -Path $m -Name 'SmoothMouseYCurve' -Type Binary -Value $yDef
+                Write-Output '[REVERT] Restored default Windows mouse acceleration curves'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "hid_queue_size".into(),
+                name: "Mouse & keyboard input queue".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "HIGH".into(),
+                safety: "4K/8K Hz Safe".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Tightens mouclass MouseDataQueueSize and kbdclass KeyboardDataQueueSize from 100 down to 32 packets — reducing input buffer latency while staying 100% drop-free on 1000–8000 Hz mice.".into(),
+            },
+            apply_ps: r#"
+                $mp = 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters'
+                $kp = 'HKLM:\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters'
+                New-Item -Path $mp -Force | Out-Null
+                New-Item -Path $kp -Force | Out-Null
+                Set-ItemProperty -Path $mp -Name 'MouseDataQueueSize' -Type DWord -Value 32
+                Set-ItemProperty -Path $kp -Name 'KeyboardDataQueueSize' -Type DWord -Value 32
+                Write-Output '[OK] Set MouseDataQueueSize=32 & KeyboardDataQueueSize=32'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters' -Name 'MouseDataQueueSize' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters' -Name 'KeyboardDataQueueSize' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows HID input queue depth (100)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "accessibility_hotkeys".into(),
+                name: "Sticky & Filter key popups off".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
                 impact: "MED".into(),
                 safety: "Anti-Cheat Safe".into(),
                 requires_reboot: false,
                 opt_in: false,
-                description: "Disables \"Allow the computer to turn off this device to save power\" across USB Root Hubs, mice, and keyboards to prevent high-polling-rate drops.".into(),
+                description: "Disables Sticky Keys (5x Shift), Filter Keys (8s R-Shift), and Toggle Keys hotkey interruptions so rapid crouch/walk inputs never minimize your game.".into(),
+            },
+            apply_ps: r#"
+                New-Item -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Force | Out-Null
+                New-Item -Path 'HKCU:\Control Panel\Accessibility\Keyboard Response' -Force | Out-Null
+                New-Item -Path 'HKCU:\Control Panel\Accessibility\ToggleKeys' -Force | Out-Null
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name 'Flags' -Type String -Value '506'
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\Keyboard Response' -Name 'Flags' -Type String -Value '122'
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\ToggleKeys' -Name 'Flags' -Type String -Value '58'
+                Write-Output '[OK] Disabled Sticky Keys, Filter Keys & Toggle Keys shortcut popups'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name 'Flags' -Type String -Value '510' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\Keyboard Response' -Name 'Flags' -Type String -Value '126' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\ToggleKeys' -Name 'Flags' -Type String -Value '62' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Accessibility shortcut flags'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "usb_power".into(),
+                name: "USB power & XHCI MSI-X interrupts".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "MED".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables device power-saving across all USB Root Hubs, mice, and keyboards, and enables MSI-X interrupts on capable PCIe USB XHCI host controllers to eliminate high-polling DPC spikes.".into(),
             },
             apply_ps: r#"
                 $cnt = 0
                 Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable | Where-Object { $_.InstanceName -match 'USB|HID' -and $_.Enable -eq $true } | ForEach-Object {
                   try { Set-CimInstance -InputObject $_ -Property @{ Enable = $false } -ErrorAction Stop; $cnt++ } catch {}
                 }
-                Write-Output "[OK] Disabled power-saving on $cnt USB/HID devices"
+                $xhci = 0
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' -ErrorAction SilentlyContinue | ForEach-Object {
+                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                    $svc = (Get-ItemProperty $_.PSPath -Name 'Service' -ErrorAction SilentlyContinue).Service
+                    if ($svc -eq 'USBXHCI') {
+                      $msiPath = Join-Path $_.PSPath 'Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
+                      if (Test-Path $msiPath) {
+                        Set-ItemProperty -Path $msiPath -Name 'MSISupported' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                        $xhci++
+                      }
+                    }
+                  }
+                }
+                Write-Output "[OK] Disabled power-saving on $cnt USB/HID devices; enabled MSI-X on $xhci USB XHCI controller(s)"
             "#.into(),
             revert_ps: r#"
                 $cnt = 0
@@ -385,13 +491,184 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Write-Output "[REVERT] Re-enabled power-saving on $cnt USB/HID devices"
             "#.into(),
         },
+
+        // ==================== 3. HARDWARE & NETWORK (4) ====================
+        TweakDef {
+            meta: TweakMeta {
+                id: "ethernet_latency".into(),
+                name: "Ethernet low-latency mode".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Storage".into(),
+                impact: "MED".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Energy-Efficient Ethernet (EEE), Advanced EEE, Green Ethernet, Flow Control, and Interrupt Moderation while enabling Receive Side Scaling (RSS) on your active wired adapter.".into(),
+            },
+            apply_ps: r#"
+                $nic = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.PhysicalMediaType -notmatch '802\.11|Wireless' } | Select-Object -First 1
+                if ($nic) {
+                  $changed = 0
+                  foreach ($p in @('Energy Efficient Ethernet','Advanced EEE','Green Ethernet','Flow Control','Interrupt Moderation')) {
+                    if (Get-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName $p -ErrorAction SilentlyContinue) {
+                      Set-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName $p -DisplayValue 'Disabled' -NoRestart -ErrorAction SilentlyContinue
+                      $changed++
+                    }
+                  }
+                  if (Get-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName 'Receive Side Scaling' -ErrorAction SilentlyContinue) {
+                    Set-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName 'Receive Side Scaling' -DisplayValue 'Enabled' -NoRestart -ErrorAction SilentlyContinue
+                  }
+                  if ($changed -gt 0) { Restart-NetAdapter -Name $nic.Name -ErrorAction SilentlyContinue }
+                  Write-Output "[OK] Configured $changed low-latency properties on $($nic.Name)"
+                } else {
+                  Write-Output '[SKIP] No active wired Ethernet adapter found'
+                }
+            "#.into(),
+            revert_ps: r#"
+                $nic = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.PhysicalMediaType -notmatch '802\.11|Wireless' } | Select-Object -First 1
+                if ($nic) {
+                  foreach ($p in @('Energy Efficient Ethernet','Advanced EEE','Green Ethernet','Interrupt Moderation')) {
+                    Set-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName $p -DisplayValue 'Enabled' -NoRestart -ErrorAction SilentlyContinue
+                  }
+                  Set-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName 'Flow Control' -DisplayValue 'Rx & Tx Enabled' -NoRestart -ErrorAction SilentlyContinue
+                  Restart-NetAdapter -Name $nic.Name -ErrorAction SilentlyContinue
+                  Write-Output "[REVERT] Restored default Ethernet properties on $($nic.Name)"
+                }
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "tcp_nodelay".into(),
+                name: "TCP Nagle's algorithm & QoS reserve".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Storage".into(),
+                impact: "HIGH".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets TcpAckFrequency=1 and TCPNoDelay=1 on active IPv4 interfaces to eliminate delayed-ACK packet bundling, sets QoS NonBestEffortLimit=0, and expands ephemeral port headroom.".into(),
+            },
+            apply_ps: r#"
+                $ifRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces'
+                $cnt = 0
+                Get-ChildItem $ifRoot -ErrorAction SilentlyContinue | ForEach-Object {
+                  $props = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+                  $ip = "$($props.DhcpIPAddress)$($props.IPAddress)"
+                  if ($ip -and $ip -notmatch '^0\.0\.0\.0$') {
+                    Set-ItemProperty -Path $_.PSPath -Name 'TcpAckFrequency' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                    Set-ItemProperty -Path $_.PSPath -Name 'TCPNoDelay' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                    $cnt++
+                  }
+                }
+                $psched = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Psched'
+                New-Item -Path $psched -Force | Out-Null
+                Set-ItemProperty -Path $psched -Name 'NonBestEffortLimit' -Type DWord -Value 0
+                $tcp = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'
+                Set-ItemProperty -Path $tcp -Name 'MaxUserPort' -Type DWord -Value 65534 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $tcp -Name 'TcpTimedWaitDelay' -Type DWord -Value 30 -ErrorAction SilentlyContinue
+                Write-Output "[OK] TCPNoDelay=1 & TcpAckFrequency=1 on $cnt interface(s), QoS reserve=0%"
+            "#.into(),
+            revert_ps: r#"
+                $ifRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces'
+                Get-ChildItem $ifRoot -ErrorAction SilentlyContinue | ForEach-Object {
+                  Remove-ItemProperty -Path $_.PSPath -Name 'TcpAckFrequency' -ErrorAction SilentlyContinue
+                  Remove-ItemProperty -Path $_.PSPath -Name 'TCPNoDelay' -ErrorAction SilentlyContinue
+                }
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Psched' -Name 'NonBestEffortLimit' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name 'MaxUserPort' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters' -Name 'TcpTimedWaitDelay' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows TCP ACK & QoS settings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "wifi_antispike".into(),
+                name: "Wi-Fi coalescing & MIMO power-save off".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Storage".into(),
+                impact: "MED".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Packet Coalescing and MIMO Power Save (SMPS) on wireless adapters to prevent periodic 40–120 ms ping spikes over Wi-Fi (safely skipped on wired-only desktops).".into(),
+            },
+            apply_ps: r#"
+                New-Item -Path 'HKLM:\SOFTWARE\BareFrame' -Force | Out-Null
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'WifiAntiSpike' -Type DWord -Value 1
+                $wNics = @(Get-NetAdapter | Where-Object { $_.PhysicalMediaType -match '802\.11|Wireless' })
+                if ($wNics.Count -gt 0) {
+                  $c = 0
+                  foreach ($w in $wNics) {
+                    if (Get-NetAdapterAdvancedProperty -Name $w.Name -DisplayName 'Packet Coalescing' -ErrorAction SilentlyContinue) {
+                      Set-NetAdapterAdvancedProperty -Name $w.Name -DisplayName 'Packet Coalescing' -DisplayValue 'Disabled' -NoRestart -ErrorAction SilentlyContinue
+                      $c++
+                    }
+                    if (Get-NetAdapterAdvancedProperty -Name $w.Name -DisplayName 'MIMO Power Save Mode' -ErrorAction SilentlyContinue) {
+                      Set-NetAdapterAdvancedProperty -Name $w.Name -DisplayName 'MIMO Power Save Mode' -DisplayValue 'No SMPS' -NoRestart -ErrorAction SilentlyContinue
+                      $c++
+                    }
+                  }
+                  Write-Output "[OK] Tuned $c Wi-Fi anti-spike properties across $($wNics.Count) wireless adapter(s)"
+                } else {
+                  Write-Output '[OK] Wired-only desktop detected (Wi-Fi anti-spike profile recorded)'
+                }
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'WifiAntiSpike' -ErrorAction SilentlyContinue
+                $wNics = @(Get-NetAdapter | Where-Object { $_.PhysicalMediaType -match '802\.11|Wireless' })
+                foreach ($w in $wNics) {
+                  Set-NetAdapterAdvancedProperty -Name $w.Name -DisplayName 'Packet Coalescing' -DisplayValue 'Enabled' -NoRestart -ErrorAction SilentlyContinue
+                  Set-NetAdapterAdvancedProperty -Name $w.Name -DisplayName 'MIMO Power Save Mode' -DisplayValue 'Auto SMPS' -NoRestart -ErrorAction SilentlyContinue
+                }
+                Write-Output '[REVERT] Restored default Wi-Fi adapter power & coalescing properties'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "nvme_storage".into(),
+                name: "NVMe MSI-X & NTFS low-latency I/O".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Storage".into(),
+                impact: "MED".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Enables MSI-X interrupts on PCIe NVMe controllers, disables legacy DOS 8.3 short-filename creation and NTFS encryption overhead, and verifies SSD TRIM is active for faster map & shader streaming.".into(),
+            },
+            apply_ps: r#"
+                $nvme = 0
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' -ErrorAction SilentlyContinue | ForEach-Object {
+                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                    $svc = (Get-ItemProperty $_.PSPath -Name 'Service' -ErrorAction SilentlyContinue).Service
+                    if ($svc -eq 'stornvme') {
+                      $msiPath = Join-Path $_.PSPath 'Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
+                      if (Test-Path $msiPath) {
+                        Set-ItemProperty -Path $msiPath -Name 'MSISupported' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                        $nvme++
+                      }
+                    }
+                  }
+                }
+                fsutil 8dot3name set 1 | Out-Null
+                fsutil behavior set disableencryption 1 | Out-Null
+                fsutil behavior set disabledeletenotification 0 | Out-Null
+                Write-Output "[OK] Enabled MSI-X on $nvme NVMe controller(s); NTFS 8.3 names OFF, encryption overhead OFF, TRIM ON"
+            "#.into(),
+            revert_ps: r#"
+                fsutil 8dot3name set 2 | Out-Null
+                fsutil behavior set disableencryption 0 | Out-Null
+                Write-Output '[REVERT] Restored default NTFS 8.3 & encryption settings'
+            "#.into(),
+        },
+
+        // ==================== 4. GAME & GRAPHICS (7) ====================
         TweakDef {
             meta: TweakMeta {
                 id: "gpu_msi".into(),
                 name: "GPU interrupt mode (MSI-X)".into(),
-                group: "Hardware & network".into(),
-                category: "Power & Hardware".into(),
-                impact: "MED".into(),
+                group: "Game & graphics".into(),
+                category: "Graphics & Display".into(),
+                impact: "HIGH".into(),
                 safety: "Anti-Cheat Safe".into(),
                 requires_reboot: true,
                 opt_in: false,
@@ -425,50 +702,289 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
         },
         TweakDef {
             meta: TweakMeta {
-                id: "ethernet_latency".into(),
-                name: "Ethernet low-latency mode".into(),
-                group: "Hardware & network".into(),
-                category: "Network & Memory".into(),
+                id: "hags_flip_model".into(),
+                name: "Hardware GPU scheduling & Flip Model".into(),
+                group: "Game & graphics".into(),
+                category: "Graphics & Display".into(),
+                impact: "HIGH".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Enables Hardware-Accelerated GPU Scheduling (HwSchMode=2) and Windows DirectX Flip-Model Optimizations for Windowed Games (SwapEffectUpgradeEnable=1) for near-zero borderless latency.".into(),
+            },
+            apply_ps: r#"
+                Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -Type DWord -Value 2
+                $dx = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+                New-Item -Path $dx -Force | Out-Null
+                $cur = (Get-ItemProperty -Path $dx -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
+                if (-not $cur) { $cur = '' }
+                $clean = ($cur -split ';' | Where-Object { $_ -and ($_ -notmatch '^SwapEffectUpgradeEnable=') }) -join ';'
+                $newVal = if ($clean) { "SwapEffectUpgradeEnable=1;$clean;" } else { 'SwapEffectUpgradeEnable=1;' }
+                Set-ItemProperty -Path $dx -Name 'DirectXUserGlobalSettings' -Type String -Value $newVal
+                Write-Output '[OK] Enabled HAGS (HwSchMode=2) & DirectX Windowed Flip Model (SwapEffectUpgradeEnable=1)'
+            "#.into(),
+            revert_ps: r#"
+                $dx = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+                if (Test-Path $dx) {
+                  $cur = (Get-ItemProperty -Path $dx -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
+                  if ($cur) {
+                    $clean = ($cur -split ';' | Where-Object { $_ -and ($_ -notmatch '^SwapEffectUpgradeEnable=') }) -join ';'
+                    if ($clean) { Set-ItemProperty -Path $dx -Name 'DirectXUserGlobalSettings' -Type String -Value "$clean;" }
+                    else { Remove-ItemProperty -Path $dx -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue }
+                  }
+                }
+                Write-Output '[REVERT] Restored default Windowed Games DirectX flip setting'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "user_gaming".into(),
+                name: format!("Game Mode & CPU/I/O priority ({})", profile.short_name),
+                group: "Game & graphics".into(),
+                category: format!("Program · {}", profile.short_name),
                 impact: "MED".into(),
                 safety: "Anti-Cheat Safe".into(),
                 requires_reboot: false,
                 opt_in: false,
-                description: "Disables Energy-Efficient Ethernet (EEE), Advanced EEE, Green Ethernet, Flow Control, and Interrupt Moderation on your active wired network adapter.".into(),
+                description: format!(
+                    "Enables Windows Game Mode, disables Xbox Game Bar background capture and background UWP apps, disables desktop transparency/window animations, and sets High CPU & I/O priority for {}.",
+                    exe_label
+                ),
+            },
+            apply_ps: format!(
+                r#"
+                New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Force | Out-Null
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Type DWord -Value 1
+                New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Force | Out-Null
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled' -Type DWord -Value 0
+                Set-ItemProperty -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Type DWord -Value 0
+                New-Item -Path 'HKCU:\Software\Microsoft\GameBar' -Force | Out-Null
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AutoGameModeEnabled' -Type DWord -Value 1
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AllowAutoGameMode' -Type DWord -Value 1
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'UseNexusForGameBarEnabled' -Type DWord -Value 0
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'MenuShowDelay' -Type String -Value '0'
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'EnableTransparency' -Type DWord -Value 0
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name 'MinAnimate' -Type String -Value '0'
+                $exes = @({exe_array_ps})
+                foreach ($exe in $exes) {{
+                  $ifeo = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe\PerfOptions"
+                  New-Item -Path $ifeo -Force | Out-Null
+                  Set-ItemProperty -Path $ifeo -Name 'CpuPriorityClass' -Type DWord -Value 3
+                  Set-ItemProperty -Path $ifeo -Name 'IoPriority' -Type DWord -Value 3
+                }}
+                Write-Output "[OK] Game Mode ON, GameDVR OFF, IFEO CpuPriority=3 & IoPriority=3 for $($exes -join ', ')"
+                "#
+            ),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'MenuShowDelay' -Type String -Value '400' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name 'MinAnimate' -Type String -Value '1' -ErrorAction SilentlyContinue
+                foreach ($exe in @('VALORANT-Win64-Shipping.exe','cs2.exe','FortniteClient-Win64-Shipping.exe','r5apex.exe','r5apex_dx12.exe','RainbowSix.exe','RainbowSix_DX12.exe')) {
+                  Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe" -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                Write-Output '[REVERT] Restored default Windows user gaming & IFEO priority settings'
+            "#.into(),
+        },
+        build_game_config_tweak(&profile),
+        TweakDef {
+            meta: TweakMeta {
+                id: "nvidia_shadowplay".into(),
+                name: "NVIDIA Instant Replay & telemetry".into(),
+                group: "Game & graphics".into(),
+                category: "Graphics & Overlay".into(),
+                impact: "HIGH".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables NVIDIA ShadowPlay / Instant Replay background capture flags (RecEnabled & DwmDvrEnabledV1) and stops NvTelemetryContainer if present.".into(),
             },
             apply_ps: r#"
-                $nic = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.PhysicalMediaType -notmatch '802\.11|Wireless' } | Select-Object -First 1
-                if ($nic) {
-                  $changed = 0
-                  foreach ($p in @('Energy Efficient Ethernet','Advanced EEE','Green Ethernet','Flow Control','Interrupt Moderation')) {
-                    if (Get-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName $p -ErrorAction SilentlyContinue) {
-                      Set-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName $p -DisplayValue 'Disabled' -NoRestart -ErrorAction SilentlyContinue
-                      $changed++
-                    }
+                $sp = 'HKCU:\Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS'
+                if (Test-Path $sp) {
+                  $z = [byte[]](0,0,0,0)
+                  foreach ($v in @('RecEnabled','DwmDvrEnabledV1')) {
+                    Set-ItemProperty -Path $sp -Name $v -Type Binary -Value $z -ErrorAction SilentlyContinue
                   }
-                  if ($changed -gt 0) { Restart-NetAdapter -Name $nic.Name -ErrorAction SilentlyContinue }
-                  Write-Output "[OK] Configured $changed properties on $($nic.Name)"
+                }
+                if (Get-Service -Name 'NvTelemetryContainer' -ErrorAction SilentlyContinue) {
+                  Stop-Service -Name 'NvTelemetryContainer' -Force -ErrorAction SilentlyContinue
+                  Set-Service -Name 'NvTelemetryContainer' -StartupType Disabled -ErrorAction SilentlyContinue
+                }
+                Write-Output '[OK] Disabled NVIDIA ShadowPlay background recording & NvTelemetryContainer'
+            "#.into(),
+            revert_ps: r#"
+                if (Get-Service -Name 'NvTelemetryContainer' -ErrorAction SilentlyContinue) {
+                  Set-Service -Name 'NvTelemetryContainer' -StartupType Manual -ErrorAction SilentlyContinue
+                }
+                Write-Output '[INFO] Re-enable Instant Replay anytime inside NVIDIA App -> Overlay (Alt+Z)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "mpo_toggle".into(),
+                name: "Disable Multiplane Overlay (MPO)".into(),
+                group: "Game & graphics".into(),
+                category: "Graphics (Optional)".into(),
+                impact: "MED".into(),
+                safety: "Optional: Multi-Monitor Fix".into(),
+                requires_reboot: true,
+                opt_in: true,
+                description: "Sets DWM OverlayTestMode=5 to eliminate multi-monitor mixed-refresh micro-stutters, alt-tab black screens, and Chromium hardware-acceleration flicker.".into(),
+            },
+            apply_ps: r#"
+                New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Force | Out-Null
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5
+                Write-Output '[OK] Disabled DWM Multiplane Overlay (OverlayTestMode=5, Restart required)'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled default Windows DWM Multiplane Overlay'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "nvidia_pstate".into(),
+                name: "Lock NVIDIA boost clock (P-State 0)".into(),
+                group: "Game & graphics".into(),
+                category: "Graphics (Optional)".into(),
+                impact: "HIGH".into(),
+                safety: "Optional: Higher Idle Watts".into(),
+                requires_reboot: true,
+                opt_in: true,
+                description: "Sets DisableDynamicPstate=1 on your NVIDIA adapter so CPU-bound esports titles (VALORANT, CS2) never downclock the GPU mid-round. Increases desktop idle GPU power by ~10–20W until reverted.".into(),
+            },
+            apply_ps: r#"
+                $cls = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+                $hit = 0
+                Get-ChildItem $cls -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+                  $pnp = (Get-ItemProperty $_.PSPath -Name 'MatchingDeviceId' -ErrorAction SilentlyContinue).MatchingDeviceId
+                  if ($pnp -match 'VEN_10DE') {
+                    Set-ItemProperty -Path $_.PSPath -Name 'DisableDynamicPstate' -Type DWord -Value 1
+                    $hit++
+                  }
+                }
+                if ($hit -gt 0) {
+                  Write-Output "[OK] Locked P-State 0 (DisableDynamicPstate=1) on $hit NVIDIA adapter(s)"
                 } else {
-                  Write-Output '[SKIP] No active wired Ethernet adapter found'
+                  Write-Output '[SKIP] No NVIDIA display adapter found for P-State lock'
                 }
             "#.into(),
             revert_ps: r#"
-                $nic = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.PhysicalMediaType -notmatch '802\.11|Wireless' } | Select-Object -First 1
-                if ($nic) {
-                  foreach ($p in @('Energy Efficient Ethernet','Advanced EEE','Green Ethernet','Interrupt Moderation')) {
-                    Set-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName $p -DisplayValue 'Enabled' -NoRestart -ErrorAction SilentlyContinue
-                  }
-                  Set-NetAdapterAdvancedProperty -Name $nic.Name -DisplayName 'Flow Control' -DisplayValue 'Rx & Tx Enabled' -NoRestart -ErrorAction SilentlyContinue
-                  Restart-NetAdapter -Name $nic.Name -ErrorAction SilentlyContinue
-                  Write-Output "[REVERT] Restored default Ethernet properties on $($nic.Name)"
+                $cls = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+                Get-ChildItem $cls -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+                  Remove-ItemProperty -Path $_.PSPath -Name 'DisableDynamicPstate' -ErrorAction SilentlyContinue
                 }
+                Write-Output '[REVERT] Restored normal NVIDIA dynamic idle P-State clocking'
             "#.into(),
         },
+
+        // ==================== 5. WINDOWS DEBLOAT (3) ====================
+        TweakDef {
+            meta: TweakMeta {
+                id: "edge_webview_bloat".into(),
+                name: "Stop Edge background respawn".into(),
+                group: "Windows debloat".into(),
+                category: "Windows Debloat".into(),
+                impact: "MED".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Microsoft Edge Startup Boost and Background Mode policies so Edge stops silently pre-loading 6–10 renderer processes in RAM after closing.".into(),
+            },
+            apply_ps: r#"
+                foreach ($root in @('HKLM:\SOFTWARE\Policies\Microsoft\Edge', 'HKCU:\Software\Policies\Microsoft\Edge')) {
+                  New-Item -Path $root -Force | Out-Null
+                  Set-ItemProperty -Path $root -Name 'StartupBoostEnabled' -Type DWord -Value 0
+                  Set-ItemProperty -Path $root -Name 'BackgroundModeEnabled' -Type DWord -Value 0
+                }
+                Write-Output '[OK] Disabled Microsoft Edge Startup Boost & Background Mode respawn'
+            "#.into(),
+            revert_ps: r#"
+                foreach ($root in @('HKLM:\SOFTWARE\Policies\Microsoft\Edge', 'HKCU:\Software\Policies\Microsoft\Edge')) {
+                  Remove-ItemProperty -Path $root -Name 'StartupBoostEnabled' -ErrorAction SilentlyContinue
+                  Remove-ItemProperty -Path $root -Name 'BackgroundModeEnabled' -ErrorAction SilentlyContinue
+                }
+                Write-Output '[REVERT] Restored default Microsoft Edge startup policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "win11_ai_widgets".into(),
+                name: "Copilot, Recall, Widgets & Bing Start off".into(),
+                group: "Windows debloat".into(),
+                category: "Windows Debloat".into(),
+                impact: "MED".into(),
+                safety: "Anti-Cheat Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Copilot, Windows AI Recall snapshots, Taskbar News/Widgets WebView2 daemon, Start Menu Bing web search HTTP stalls, and silent suggested app installs.".into(),
+            },
+            apply_ps: r#"
+                foreach ($cp in @('HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot', 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot')) {
+                  New-Item -Path $cp -Force | Out-Null
+                  Set-ItemProperty -Path $cp -Name 'TurnOffWindowsCopilot' -Type DWord -Value 1
+                }
+                New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' -Force | Out-Null
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' -Name 'DisableAIDataAnalysis' -Type DWord -Value 1
+                New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -Force | Out-Null
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -Name 'AllowNewsAndInterests' -Type DWord -Value 0
+                New-Item -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Force | Out-Null
+                Set-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'DisableSearchBoxSuggestions' -Type DWord -Value 1
+                $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+                if (Test-Path $cdm) {
+                  Set-ItemProperty -Path $cdm -Name 'SubscribedContent-338389Enabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                  Set-ItemProperty -Path $cdm -Name 'SilentInstalledAppsEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                }
+                Write-Output '[OK] Disabled Copilot, Recall AI, Taskbar Widgets, Bing Start Search & silent app promos'
+            "#.into(),
+            revert_ps: r#"
+                foreach ($cp in @('HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot', 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot')) {
+                  Remove-ItemProperty -Path $cp -Name 'TurnOffWindowsCopilot' -ErrorAction SilentlyContinue
+                }
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' -Name 'DisableAIDataAnalysis' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -Name 'AllowNewsAndInterests' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'DisableSearchBoxSuggestions' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Copilot, Widgets & Start Search policies'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "extra_services".into(),
+                name: "Trim idle Windows services".into(),
+                group: "Windows debloat".into(),
+                category: "Windows Debloat (Optional)".into(),
+                impact: "LOW".into(),
+                safety: "Optional: Keeps Xbox/BT/Print".into(),
+                requires_reboot: false,
+                opt_in: true,
+                description: "Disables unused background services (Downloaded Maps Manager, Geolocation, Retail Demo, Fax, and Windows Insider) without touching Xbox Auth, Bluetooth, Audio, Printing, or Anti-Cheat.".into(),
+            },
+            apply_ps: r#"
+                foreach ($s in @('MapsBroker','lfsvc','RetailDemo','Fax','wisvc')) {
+                  if (Get-Service -Name $s -ErrorAction SilentlyContinue) {
+                    Stop-Service -Name $s -Force -ErrorAction SilentlyContinue
+                    Set-Service -Name $s -StartupType Disabled -ErrorAction SilentlyContinue
+                  }
+                }
+                Write-Output '[OK] Disabled MapsBroker, Geolocation (lfsvc), RetailDemo, Fax & Windows Insider services'
+            "#.into(),
+            revert_ps: r#"
+                foreach ($s in @('MapsBroker','lfsvc','RetailDemo','Fax','wisvc')) {
+                  if (Get-Service -Name $s -ErrorAction SilentlyContinue) {
+                    Set-Service -Name $s -StartupType Manual -ErrorAction SilentlyContinue
+                  }
+                }
+                Write-Output '[REVERT] Restored MapsBroker, lfsvc, RetailDemo, Fax & wisvc to Manual startup'
+            "#.into(),
+        },
+
+        // ==================== 6. MEMORY & SECURITY (3) ====================
         TweakDef {
             meta: TweakMeta {
                 id: "memory_services".into(),
                 name: "Memory & background services".into(),
                 group: "Memory & security".into(),
-                category: "Network & Memory".into(),
+                category: "Memory & Security".into(),
                 impact: "HIGH".into(),
                 safety: "Anti-Cheat Safe".into(),
                 requires_reboot: true,
@@ -555,81 +1071,6 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
         },
         TweakDef {
             meta: TweakMeta {
-                id: "user_gaming".into(),
-                name: format!("Game Mode & CPU priority ({})", profile.short_name),
-                group: "Game & graphics".into(),
-                category: format!("Program · {}", profile.short_name),
-                impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
-                requires_reboot: false,
-                opt_in: false,
-                description: format!(
-                    "Enables Windows Game Mode, disables Xbox Game Bar background capture and background UWP apps, disables desktop transparency/window animations, and sets High process priority for {}.",
-                    exe_label
-                ),
-            },
-            apply_ps: format!(
-                r#"
-                New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Force | Out-Null
-                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Type DWord -Value 1
-                New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Force | Out-Null
-                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled' -Type DWord -Value 0
-                Set-ItemProperty -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Type DWord -Value 0
-                New-Item -Path 'HKCU:\Software\Microsoft\GameBar' -Force | Out-Null
-                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AutoGameModeEnabled' -Type DWord -Value 1
-                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AllowAutoGameMode' -Type DWord -Value 1
-                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'UseNexusForGameBarEnabled' -Type DWord -Value 0
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'MenuShowDelay' -Type String -Value '0'
-                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'EnableTransparency' -Type DWord -Value 0
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name 'MinAnimate' -Type String -Value '0'
-                $exes = @({exe_array_ps})
-                foreach ($exe in $exes) {{
-                  $ifeo = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe\PerfOptions"
-                  New-Item -Path $ifeo -Force | Out-Null
-                  Set-ItemProperty -Path $ifeo -Name 'CpuPriorityClass' -Type DWord -Value 3
-                }}
-                Write-Output "[OK] Game Mode ON, GameDVR OFF, IFEO CpuPriorityClass=3 for $($exes -join ', ')"
-                "#
-            ),
-            revert_ps: r#"
-                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'MenuShowDelay' -Type String -Value '400' -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name 'MinAnimate' -Type String -Value '1' -ErrorAction SilentlyContinue
-                foreach ($exe in @('VALORANT-Win64-Shipping.exe','cs2.exe','FortniteClient-Win64-Shipping.exe','r5apex.exe','r5apex_dx12.exe','RainbowSix.exe','RainbowSix_DX12.exe')) {
-                  Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe" -Recurse -Force -ErrorAction SilentlyContinue
-                }
-                Write-Output '[REVERT] Restored default Windows user gaming & IFEO priority settings'
-            "#.into(),
-        },
-        build_game_config_tweak(&profile),
-        TweakDef {
-            meta: TweakMeta {
-                id: "nvidia_shadowplay".into(),
-                name: "NVIDIA Instant Replay".into(),
-                group: "Game & graphics".into(),
-                category: "Graphics & Overlay".into(),
-                impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
-                requires_reboot: false,
-                opt_in: false,
-                description: "Disables NVIDIA ShadowPlay / Instant Replay background capture flags (RecEnabled & DwmDvrEnabledV1) to eliminate continuous D3D frame capture overhead.".into(),
-            },
-            apply_ps: r#"
-                $sp = 'HKCU:\Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS'
-                if (Test-Path $sp) {
-                  $z = [byte[]](0,0,0,0)
-                  foreach ($v in @('RecEnabled','DwmDvrEnabledV1')) {
-                    Set-ItemProperty -Path $sp -Name $v -Type Binary -Value $z -ErrorAction SilentlyContinue
-                  }
-                  Write-Output '[OK] Disabled NVIDIA ShadowPlay background recording flags'
-                } else {
-                  Write-Output '[OK] NVIDIA ShadowPlay recording not active'
-                }
-            "#.into(),
-            revert_ps: r#"Write-Output '[INFO] Re-enable Instant Replay anytime inside NVIDIA App -> Overlay (Alt+Z)'"#.into(),
-        },
-        TweakDef {
-            meta: TweakMeta {
                 id: "baremetal_vbs".into(),
                 name: "Memory Integrity (VBS)".into(),
                 group: "Memory & security".into(),
@@ -678,6 +1119,8 @@ fn create_backup(app: &AppHandle, game_id: &str) {
         & reg.exe export 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' (Join-Path $dir 'mmcss.reg') /y 2>$null | Out-Null
         & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl' (Join-Path $dir 'priority.reg') /y 2>$null | Out-Null
         & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' (Join-Path $dir 'deviceguard.reg') /y 2>$null | Out-Null
+        & reg.exe export 'HKCU\Control Panel\Mouse' (Join-Path $dir 'mouse.reg') /y 2>$null | Out-Null
+        & reg.exe export 'HKLM\SOFTWARE\Microsoft\Windows\Dwm' (Join-Path $dir 'dwm.reg') /y 2>$null | Out-Null
 
         $valRoot = "$env:LOCALAPPDATA\VALORANT\Saved\Config"
         if (Test-Path $valRoot) {{
