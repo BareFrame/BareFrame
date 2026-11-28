@@ -1,0 +1,429 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod audit;
+mod boost;
+mod games;
+mod gpu3d;
+mod stress;
+mod telemetry;
+mod tweaks;
+mod updater;
+mod util;
+
+use serde::Serialize;
+use std::collections::HashMap;
+use std::fs;
+use tauri::AppHandle;
+use util::{backup_root, run_cmd, run_ps, CmdResult};
+
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SupportConfig {
+    kofi_url: &'static str,
+    github_url: &'static str,
+}
+
+#[derive(Serialize)]
+struct RelaunchAdminResponse {
+    ok: bool,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn games_list() -> Vec<games::GameProfile> {
+    games::get_game_list()
+}
+
+#[tauri::command]
+async fn games_detect() -> Result<HashMap<String, bool>, String> {
+    tokio::task::spawn_blocking(games::detect_installed_games)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn audit_run(game_id: Option<String>) -> Result<audit::SystemAuditResponse, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || audit::run_system_audit(&gid))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn tweaks_list(game_id: Option<String>) -> Vec<tweaks::TweakMeta> {
+    tweaks::get_tweak_list(&game_id.unwrap_or_else(|| "valorant".into()))
+}
+
+#[tauri::command]
+async fn tweaks_apply(
+    app: AppHandle,
+    ids: Vec<String>,
+    game_id: Option<String>,
+) -> Result<tweaks::ApplyTweaksResponse, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || tweaks::apply_tweaks(&app, &ids, &gid))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn tweaks_revert(
+    app: AppHandle,
+    ids: Vec<String>,
+    game_id: Option<String>,
+) -> Result<tweaks::RevertTweaksResponse, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || tweaks::revert_tweaks(&app, &ids, &gid))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn telemetry_get() -> Result<telemetry::TelemetryResponse, String> {
+    tokio::task::spawn_blocking(telemetry::get_valorant_telemetry)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn throttle_run(app: AppHandle) -> Result<stress::ThrottleResult, String> {
+    tokio::task::spawn_blocking(move || stress::run_throttle_test(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn stress_ram(app: AppHandle) -> Result<stress::RamStressResult, String> {
+    tokio::task::spawn_blocking(move || stress::run_ram_stress_test(Some(&app)))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn stress_gpu_sensors() -> Result<stress::GpuSensors, String> {
+    tokio::task::spawn_blocking(stress::sample_gpu_sensors)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn stress_latency(app: AppHandle) -> Result<stress::LatencyResult, String> {
+    tokio::task::spawn_blocking(move || stress::run_latency_stress_test(Some(&app)))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn gpu3d_detect() -> Result<gpu3d::DetectGpuResponse, String> {
+    tokio::task::spawn_blocking(gpu3d::detect_gpu_driver)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn gpu3d_catalog(vendor: Option<String>, game_id: Option<String>) -> gpu3d::Gpu3dCatalog {
+    gpu3d::get_gpu3d_catalog(
+        vendor.as_deref().unwrap_or("nvidia"),
+        game_id.as_deref().unwrap_or("valorant"),
+    )
+}
+
+#[tauri::command]
+async fn gpu3d_apply(opts: gpu3d::ApplyGpu3dInput) -> Result<gpu3d::ApplyGpu3dResponse, String> {
+    tokio::task::spawn_blocking(move || gpu3d::apply_gpu3d_preset(opts))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn bios_guide(vendor: Option<String>, model: Option<String>) -> stress::BiosGuide {
+    stress::get_bios_guide(
+        vendor.as_deref().unwrap_or(""),
+        model.as_deref().unwrap_or(""),
+    )
+}
+
+#[tauri::command]
+async fn bios_reboot() -> Result<CmdResult, String> {
+    tokio::task::spawn_blocking(stress::reboot_to_bios)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn system_reboot() -> Result<CmdResult, String> {
+    tokio::task::spawn_blocking(|| {
+        run_ps(r#"shutdown /r /t 8 /c "BareFrame: Restarting Windows to apply system changes...""#)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn boost_scan(game_id: Option<String>) -> Result<boost::ScanHogsResponse, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || boost::scan_background_hogs(&gid))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn boost_purge(names: Vec<String>) -> Result<boost::PurgeHogsResponse, String> {
+    tokio::task::spawn_blocking(move || boost::purge_background_hogs(&names))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn boost_launch_game(game_id: Option<String>) -> Result<CmdResult, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || boost::launch_game(&gid))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn backups_open() -> Result<String, String> {
+    tokio::task::spawn_blocking(|| {
+        let bk = backup_root();
+        let _ = fs::create_dir_all(&bk);
+        let s = bk.to_string_lossy().to_string();
+        let _ = run_cmd("explorer.exe", &[&s]);
+        s
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn support_config() -> SupportConfig {
+    SupportConfig {
+        kofi_url: "https://ko-fi.com/bareframe",
+        github_url: "https://github.com/bareframe/BareFrame",
+    }
+}
+
+#[tauri::command]
+async fn external_open(url: String) -> Result<bool, String> {
+    if !url.to_ascii_lowercase().starts_with("https://") {
+        return Ok(false);
+    }
+    tokio::task::spawn_blocking(move || {
+        // Safe Win32 ShellExecuteW (avoids cmd.exe `&` parsing bugs on URLs with query strings!)
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let op: Vec<u16> = "open\0".encode_utf16().collect();
+        let mut target: Vec<u16> = url.encode_utf16().collect();
+        target.push(0);
+        unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                op.as_ptr(),
+                target.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            );
+        }
+        true
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn app_version() -> &'static str {
+    APP_VERSION
+}
+
+#[tauri::command]
+async fn system_relaunch_admin(app: AppHandle) -> Result<RelaunchAdminResponse, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let escaped = exe.to_string_lossy().replace('\'', "''");
+    let script = format!("Start-Process -FilePath '{}' -Verb RunAs", escaped);
+    let res = tokio::task::spawn_blocking(move || run_ps(&script))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if res.code == 0 {
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            app.exit(0);
+        });
+        Ok(RelaunchAdminResponse { ok: true, error: None })
+    } else {
+        Ok(RelaunchAdminResponse {
+            ok: false,
+            error: Some(if res.stderr.is_empty() {
+                "Permission canceled".into()
+            } else {
+                res.stderr
+            }),
+        })
+    }
+}
+
+#[tauri::command]
+async fn updater_check() -> Result<updater::UpdateCheckResponse, String> {
+    updater::check_for_update(APP_VERSION).await
+}
+
+#[tauri::command]
+async fn updater_install(
+    app: AppHandle,
+    info: updater::InstallUpdateInput,
+) -> Result<updater::InstallUpdateResponse, String> {
+    updater::install_update(app, APP_VERSION, info).await
+}
+
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            games_list,
+            games_detect,
+            audit_run,
+            tweaks_list,
+            tweaks_apply,
+            tweaks_revert,
+            telemetry_get,
+            throttle_run,
+            stress_ram,
+            stress_gpu_sensors,
+            stress_latency,
+            gpu3d_detect,
+            gpu3d_catalog,
+            gpu3d_apply,
+            bios_guide,
+            bios_reboot,
+            system_reboot,
+            boost_scan,
+            boost_purge,
+            boost_launch_game,
+            backups_open,
+            support_config,
+            external_open,
+            app_version,
+            system_relaunch_admin,
+            updater_check,
+            updater_install,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running BareFrame Tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_semver_comparison() {
+        assert!(updater::is_newer_version("v0.2.0", "0.1.18"));
+        assert!(updater::is_newer_version("0.2.1", "0.2.0"));
+        assert!(!updater::is_newer_version("0.2.0", "0.2.0"));
+        assert!(!updater::is_newer_version("0.1.18", "0.2.0"));
+        assert_eq!(updater::format_bytes(204_800), "200 KB");
+        assert_eq!(updater::format_bytes(3_670_016), "3.5 MB");
+    }
+
+    #[test]
+    fn test_game_profiles_and_tweaks_groups() {
+        let games_list = games::get_game_list();
+        assert_eq!(games_list.len(), 6);
+        let valid_groups = ["CPU & power", "Hardware & network", "Memory & security", "Game & graphics"];
+        for g in &games_list {
+            let tw = tweaks::get_tweak_list(&g.id);
+            assert_eq!(tw.len(), 12);
+            for t in tw {
+                assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
+            }
+        }
+    }
+
+    #[test]
+    fn test_gpu3d_game_aware_presets_and_detection() {
+        let val = gpu3d::get_gpu3d_catalog("nvidia", "valorant");
+        let fn_cat = gpu3d::get_gpu3d_catalog("nvidia", "fortnite");
+        let cs2 = gpu3d::get_gpu3d_catalog("nvidia", "cs2");
+
+        let val_ultra = &val.presets[0].settings;
+        let fn_ultra = &fn_cat.presets[0].settings;
+        let cs2_ultra = &cs2.presets[0].settings;
+
+        assert_eq!(val_ultra.iter().find(|s| s.key == "threaded").unwrap().value, "On");
+        assert_eq!(val_ultra.iter().find(|s| s.key == "low_latency").unwrap().value, "Ultra");
+        assert_eq!(fn_ultra.iter().find(|s| s.key == "threaded").unwrap().value, "Auto");
+        assert_eq!(fn_ultra.iter().find(|s| s.key == "low_latency").unwrap().value, "On");
+        assert_eq!(cs2_ultra.iter().find(|s| s.key == "low_latency").unwrap().value, "On");
+
+        let det = gpu3d::detect_gpu_driver();
+        assert!(!det.primary.name.is_empty());
+    }
+
+    #[test]
+    fn test_valorant_log_parser() {
+        let mock_log = "
+            [2026.11.28] End of Round Perf statistics
+            Round 4 Performance:
+            Total Frames: 12000
+            Total Time(secs): 40.0
+            Avg.Frametime (ms): 3.33
+            Game Thread Frames Under 1 fps: 0
+            Game Thread Frames Over 120 fps: 600
+            Game Thread Frames Over 144 fps: 600
+            Game Thread Frames Over 240 fps: 6000
+            Game Thread Frames Over 360 fps: 3000
+            Game Thread Frames Over 480 fps: 1800
+            Avg. Engine Latency (ms): 4.20
+            Avg. Work (ms): 2.80
+            GPU Time(mean): 2.10
+            Valorant CPU Util(mean): 42
+            System Memory Util(mean): 51.2
+            RHI: D3D11
+        ";
+        let blocks = telemetry::parse_val_log_content(mock_log, "ShooterGame.log", "2026-11-28T00:00:00Z", "Nov 28");
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].avg_fps, 300);
+        assert_eq!(blocks[0].pct_under240, 10.0);
+        assert_eq!(blocks[0].pct_over240, 90.0);
+        assert_eq!(blocks[0].bottleneck, "CPU-Bound");
+    }
+
+    #[test]
+    fn test_boost_scan_excludes_riot_client_services() {
+        let scan = boost::scan_background_hogs("valorant");
+        assert!(scan.total_ram_gb > 1.0);
+        assert!(!scan.hogs.iter().any(|h| h.name.eq_ignore_ascii_case("RiotClientServices")));
+    }
+
+    #[test]
+    fn test_native_ram_stress_speed_and_integrity() {
+        let res = stress::run_ram_stress_test(None);
+        assert_eq!(res.samples.len(), 6);
+        assert_eq!(res.errors, 0);
+        assert!(res.avg_gbs > 1.0);
+    }
+
+    #[test]
+    fn test_live_system_audit_and_json_contract() {
+        let audit_res = audit::run_system_audit("valorant").expect("audit should succeed");
+        let val = serde_json::to_value(&audit_res).expect("serialize audit");
+        assert!(val.get("isAdmin").is_some());
+        assert!(val.get("score").is_some());
+        let hw = val.get("hardware").expect("hardware obj");
+        for key in [
+            "cpuName", "cpuCores", "cpuThreads", "cpuBaseMHz",
+            "gpuName", "gpuDriver", "refreshRate", "resolution",
+            "rebarMB", "ramTotalGB", "ramFreeGB", "ramSticks",
+            "ramSpeedMHz", "boardVendor", "boardModel", "biosVersion",
+            "osCaption", "osBuild", "nicName", "activePowerPlan",
+        ] {
+            assert!(hw.get(key).is_some(), "Missing hardware JSON key: {}", key);
+        }
+        let status = val.get("status").expect("status obj");
+        for t in tweaks::get_tweak_list("valorant") {
+            assert!(status.get(&t.id).is_some(), "Missing status key for tweak: {}", t.id);
+        }
+    }
+}

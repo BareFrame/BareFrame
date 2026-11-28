@@ -1,0 +1,108 @@
+/* ==========================================================================
+   BareFrame Native Rust (Tauri v2) Bridge
+   Maps window.frameforge 1-to-1 onto blazing-fast Rust IPC commands & events.
+   ========================================================================== */
+(function () {
+  const tauri = window.__TAURI__;
+  if (!tauri || !tauri.core) {
+    console.error('Tauri runtime not detected on window.__TAURI__');
+    return;
+  }
+
+  const { invoke } = tauri.core;
+  const { listen } = tauri.event;
+  const appWindow = tauri.window.getCurrentWindow();
+
+  async function call(cmd, args) {
+    try {
+      return await invoke(cmd, args);
+    } catch (err) {
+      if (err instanceof Error) throw err;
+      throw new Error(typeof err === 'string' ? err : JSON.stringify(err));
+    }
+  }
+
+  function bindEvent(eventName, cb) {
+    let unlistenFn = null;
+    let disposed = false;
+    listen(eventName, (evt) => {
+      if (!disposed) cb(evt.payload);
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlistenFn = fn;
+    });
+    return () => {
+      disposed = true;
+      if (unlistenFn) unlistenFn();
+    };
+  }
+
+  // Enable smooth native OS dragging & double-click maximize on custom titlebar
+  window.addEventListener('DOMContentLoaded', () => {
+    const titlebar = document.querySelector('.titlebar');
+    if (titlebar) {
+      titlebar.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest('button, a, input, label, .no-drag')) return;
+        if (e.detail === 2) {
+          appWindow.toggleMaximize();
+        } else {
+          appWindow.startDragging();
+        }
+      });
+    }
+  });
+
+  window.frameforge = {
+    minimize: () => appWindow.minimize(),
+    maximize: async () => {
+      if (await appWindow.isMaximized()) await appWindow.unmaximize();
+      else await appWindow.maximize();
+    },
+    close: () => appWindow.close(),
+
+    getGames: () => call('games_list'),
+    detectGames: () => call('games_detect'),
+
+    runAudit: (gameId) => call('audit_run', { gameId: gameId || 'valorant' }),
+    getTweaks: (gameId) => call('tweaks_list', { gameId: gameId || 'valorant' }),
+    applyTweaks: (ids, gameId) => call('tweaks_apply', { ids: ids || [], gameId: gameId || 'valorant' }),
+    revertTweaks: (ids, gameId) => call('tweaks_revert', { ids: ids || [], gameId: gameId || 'valorant' }),
+    onTweakLog: (cb) => bindEvent('tweaks:log', cb),
+    onTweakProgress: (cb) => bindEvent('tweaks:progress', cb),
+
+    getTelemetry: () => call('telemetry_get'),
+
+    runThrottleTest: () => call('throttle_run'),
+    onThrottleSample: (cb) => bindEvent('throttle:sample', cb),
+    runRamStress: () => call('stress_ram'),
+    onRamSample: (cb) => bindEvent('stress:ramSample', cb),
+    sampleGpuSensors: () => call('stress_gpu_sensors'),
+    runLatencyStress: () => call('stress_latency'),
+    onLatencySample: (cb) => bindEvent('stress:latencySample', cb),
+
+    detectGpuDriver: () => call('gpu3d_detect'),
+    getGpu3dCatalog: (vendor, gameId) =>
+      call('gpu3d_catalog', { vendor: vendor || 'nvidia', gameId: gameId || 'valorant' }),
+    applyGpu3dPreset: (opts) => call('gpu3d_apply', { opts: opts || {} }),
+
+    getBiosGuide: (vendor, model) => call('bios_guide', { vendor: vendor || '', model: model || '' }),
+    rebootToBios: () => call('bios_reboot'),
+    rebootWindows: () => call('system_reboot'),
+
+    scanHogs: (gameId) => call('boost_scan', { gameId: gameId || 'valorant' }),
+    purgeHogs: (names) => call('boost_purge', { names: names || [] }),
+    launchGame: (gameId) => call('boost_launch_game', { gameId: gameId || 'valorant' }),
+    launchValorant: () => call('boost_launch_game', { gameId: 'valorant' }),
+
+    openBackups: () => call('backups_open'),
+    getSupportConfig: () => call('support_config'),
+    openExternal: (url) => call('external_open', { url }),
+
+    getAppVersion: () => call('app_version'),
+    relaunchAsAdmin: () => call('system_relaunch_admin'),
+    checkForUpdate: () => call('updater_check'),
+    installUpdate: (info) => call('updater_install', { info: info || {} }),
+    onUpdateProgress: (cb) => bindEvent('updater:progress', cb),
+  };
+})();

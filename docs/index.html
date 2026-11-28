@@ -22,7 +22,7 @@
             <span class="brand-name">BareFrame</span>
             <span class="brand-badges">
               <span class="beta-label">Beta</span>
-              <span class="version-label">v0.1.18</span>
+              <span class="version-label">v0.2.0</span>
             </span>
           </div>
         </a>
@@ -104,7 +104,7 @@
       <section id="overview" class="tab-view active" role="tabpanel" aria-label="Overview">
         <div class="view-inner hero-layout">
           <div class="hero-copy">
-            <div class="hero-beta-note">Public beta (v0.1.18)</div>
+            <div class="hero-beta-note">Public beta (v0.2.0 · Native Rust)</div>
             <h1 class="hero-title">Steady frames on stock Windows.</h1>
 
             <p class="hero-lead">
@@ -288,7 +288,7 @@
             <div>
               <h2>All 12 Windows &amp; GPU settings, inspectable before you download</h2>
               <p class="section-lead">
-                Every setting uses documented Windows APIs and adapts to the program profile you select on first launch. Open any row to read the exact registry keys, commands, and Restore Defaults behavior from <code>src/engine/tweaks.js</code>.
+                Every setting uses documented Windows APIs and adapts to the program profile you select on first launch. Open any row to read the exact registry keys, commands, and Restore Defaults behavior from <code>src-tauri/src/tweaks.rs</code>.
               </p>
             </div>
             <div class="filter-group" id="tweak-filters" role="group" aria-label="Filter settings">
@@ -309,8 +309,8 @@
               <p>Verify sustained CPU clocks past the 28s boost window, run a live WebGL2 GPU shader &amp; thermal test, check RAM copy bandwidth and bit stability, and measure OS timer &amp; network jitter.</p>
             </div>
             <div class="tool-col">
-              <h3>Local Statistics and Background apps</h3>
-              <p>Reads VALORANT <code>ShooterGame.log</code> files directly on your PC with zero cloud uploads, groups running background apps by category so you can close clutter fast, and delivers tiny ~186 KB in-app patches.</p>
+              <h3>Native Rust 3D graphics, Statistics &amp; Background apps</h3>
+              <p>Configures Global NVIDIA (NVAPI DRS), AMD, and Intel 3D settings in milliseconds, parses VALORANT <code>ShooterGame.log</code> files locally, and closes background clutter with zero Electron overhead.</p>
             </div>
           </div>
         </div>
@@ -320,9 +320,9 @@
       <section id="download" class="tab-view" role="tabpanel" aria-label="Download">
         <div class="view-inner download-layout">
           <div class="download-main">
-            <h2>Download BareFrame Beta (v0.1.18)</h2>
+            <h2>Download BareFrame Beta (v0.2.0)</h2>
             <p class="section-lead">
-              Use the Windows installer for Start Menu shortcuts and automatic in-app updates, or grab the portable binary to run directly from any folder.
+              Built in Native Rust for instant startup and tiny footprint. Use the Windows installer for Start Menu shortcuts and automatic in-app updates, or grab the standalone portable binary.
             </p>
 
             <div class="download-actions">
@@ -336,7 +336,7 @@
 
             <div class="download-details">
               <span>Windows 10 and 11 (64-bit)</span>
-              <span>~76 MB first install, lightweight KB patches after</span>
+              <span>~4 MB Native Rust installer (zero Electron bloat)</span>
               <span>MIT open-source</span>
               <a href="https://github.com/BareFrame/BareFrame/releases" target="_blank" rel="noopener">All releases</a>
               <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener">Source repository</a>

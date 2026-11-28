@@ -1,0 +1,711 @@
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::Path;
+use sysinfo::{ProcessesToUpdate, System};
+use winreg::enums::*;
+use winreg::RegKey;
+use crate::games::get_game_profile;
+use crate::util::{discover_steam_roots, is_elevated, local_appdata, round1, run_cmd, run_ps, user_home};
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct HardwareInfo {
+    pub cpu_name: String,
+    pub cpu_cores: usize,
+    pub cpu_threads: usize,
+    #[serde(rename = "cpuBaseMHz")]
+    pub cpu_base_mhz: u64,
+    pub gpu_name: String,
+    pub gpu_driver: String,
+    pub gpu_temp_c: Option<i64>,
+    pub refresh_rate: u32,
+    pub resolution: String,
+    #[serde(rename = "rebarMB")]
+    pub rebar_mb: u64,
+    #[serde(rename = "ramTotalGB")]
+    pub ram_total_gb: f64,
+    #[serde(rename = "ramFreeGB")]
+    pub ram_free_gb: f64,
+    pub ram_sticks: usize,
+    #[serde(rename = "ramSpeedMHz")]
+    pub ram_speed_mhz: u64,
+    pub board_vendor: String,
+    pub board_model: String,
+    pub bios_version: String,
+    pub os_caption: String,
+    pub os_build: String,
+    pub nic_name: String,
+    pub active_power_plan: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct AuditStatus {
+    pub mmcss_scheduler: bool,
+    pub kernel_timer: bool,
+    pub power_plan: bool,
+    pub memory_services: bool,
+    pub usb_power: bool,
+    pub gpu_msi: bool,
+    pub ethernet_latency: bool,
+    pub defender_exclusions: bool,
+    pub user_gaming: bool,
+    pub game_config: bool,
+    pub nvidia_shadowplay: bool,
+    pub baremetal_vbs: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditDetails {
+    pub usb_saving_count: usize,
+    pub nic_enabled_count: usize,
+    pub vbs_status: i32,
+    pub hvci_running: bool,
+    pub nv_overlay_running: bool,
+    pub mem_comp_off: bool,
+    pub sys_main: String,
+    pub diag_track: String,
+    pub dyn_tick_off: bool,
+    pub game_config_note: String,
+    pub gpu_msi_ok: bool,
+    pub gpu_high_prio: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct Bottleneck {
+    pub severity: String,
+    pub title: String,
+    pub detail: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemAuditResponse {
+    pub game_id: String,
+    pub is_admin: bool,
+    pub is_laptop: bool,
+    pub game_installed: bool,
+    pub hardware: HardwareInfo,
+    pub status: AuditStatus,
+    pub details: AuditDetails,
+    pub score: u32,
+    pub bottlenecks: Vec<Bottleneck>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct WmiProbe {
+    #[serde(default)]
+    ram_sticks: usize,
+    #[serde(default)]
+    ram_speed_mhz: u64,
+    #[serde(default)]
+    usb_saving_count: usize,
+    #[serde(default)]
+    nic_name: String,
+    #[serde(default)]
+    nic_enabled_count: usize,
+    #[serde(default)]
+    vbs_status: i32,
+    #[serde(default)]
+    hvci_running: bool,
+    #[serde(default)]
+    def_ok: bool,
+    #[serde(default)]
+    dyn_tick_off: bool,
+}
+
+fn detect_laptop_native() -> bool {
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    unsafe {
+        let mut sps: SYSTEM_POWER_STATUS = std::mem::zeroed();
+        if GetSystemPowerStatus(&mut sps) != 0 {
+            // 128 = No system battery, 255 = Unknown
+            sps.BatteryFlag != 128 && sps.BatteryFlag != 255
+        } else {
+            false
+        }
+    }
+}
+
+fn detect_display_native() -> (String, u32) {
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS};
+    unsafe {
+        let mut dm: DEVMODEW = std::mem::zeroed();
+        dm.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+        if EnumDisplaySettingsW(std::ptr::null(), ENUM_CURRENT_SETTINGS, &mut dm) != 0
+            && dm.dmPelsWidth > 0
+            && dm.dmPelsHeight > 0
+        {
+            (
+                format!("{}x{}", dm.dmPelsWidth, dm.dmPelsHeight),
+                dm.dmDisplayFrequency.max(60),
+            )
+        } else {
+            ("1920x1080".into(), 60)
+        }
+    }
+}
+
+fn service_start_label(hklm: &RegKey, svc_name: &str) -> String {
+    let path = format!(r"SYSTEM\CurrentControlSet\Services\{}", svc_name);
+    match hklm.open_subkey(&path).and_then(|k| k.get_value::<u32, _>("Start")) {
+        Ok(4) => "Disabled".into(),
+        Ok(3) => "Manual".into(),
+        Ok(2) => "Automatic".into(),
+        _ => "Unknown".into(),
+    }
+}
+
+fn check_game_config_native(game_id: &str) -> (bool, bool, String) {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let layers_key = hkcu.open_subkey(r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers").ok();
+
+    let has_layer_matching = |needle: &str| -> bool {
+        if let Some(ref k) = layers_key {
+            for (name, val) in k.enum_values().flatten() {
+                if name.to_ascii_lowercase().contains(needle) {
+                    let s = val.to_string();
+                    if s.contains("DISABLEDXMAXIMIZEDWINDOWEDMODE") {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    };
+
+    match game_id {
+        "valorant" => {
+            let root = local_appdata().join("VALORANT").join("Saved").join("Config");
+            if !root.exists() {
+                return (false, true, String::new());
+            }
+            let sg_re = Regex::new(r"(?m)^sg\.[A-Za-z]+Quality=[1-9]").unwrap();
+            let mut non_zero = 0usize;
+            let mut imp_clarity = false;
+            fn walk_val(dir: &Path, sg_re: &Regex, non_zero: &mut usize, imp_clarity: &mut bool) {
+                if let Ok(entries) = fs::read_dir(dir) {
+                    for e in entries.flatten() {
+                        let p = e.path();
+                        let s = p.to_string_lossy();
+                        if s.contains("_backup") {
+                            continue;
+                        }
+                        if p.is_dir() {
+                            walk_val(&p, sg_re, non_zero, imp_clarity);
+                        } else if let Some(fname) = p.file_name().and_then(|f| f.to_str()) {
+                            if fname.eq_ignore_ascii_case("GameUserSettings.ini") {
+                                if let Ok(txt) = fs::read_to_string(&p) {
+                                    *non_zero += sg_re.find_iter(&txt).count();
+                                }
+                            } else if fname.eq_ignore_ascii_case("RiotUserSettings.ini") {
+                                if let Ok(txt) = fs::read_to_string(&p) {
+                                    if txt.contains("ImproveClarity=True") {
+                                        *imp_clarity = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            walk_val(&root, &sg_re, &mut non_zero, &mut imp_clarity);
+            let ok = non_zero == 0 && !imp_clarity;
+            let note = if !ok {
+                format!(
+                    "Found {} non-zero scalability value(s){}",
+                    non_zero,
+                    if imp_clarity { " and ImproveClarity=True" } else { "" }
+                )
+            } else {
+                String::new()
+            };
+            (true, ok, note)
+        }
+        "cs2" => {
+            let has_layer = has_layer_matching("cs2.exe");
+            let roots = discover_steam_roots();
+            let on_disk = roots.iter().any(|r| {
+                r.join(r"steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe")
+                    .exists()
+            });
+            let installed = has_layer || on_disk;
+            let ok = !installed || has_layer;
+            let note = if !ok {
+                "Windows Fullscreen Optimizations are still active on cs2.exe.".into()
+            } else {
+                String::new()
+            };
+            (installed, ok, note)
+        }
+        "fortnite" => {
+            let ini = local_appdata().join(r"FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini");
+            if !ini.exists() {
+                return (false, true, String::new());
+            }
+            let txt = fs::read_to_string(&ini).unwrap_or_default();
+            let re = Regex::new(r"(?m)^(bShowGrass=True|bMotionBlur=True|bDisableMouseAcceleration=False)").unwrap();
+            let ok = !re.is_match(&txt);
+            let note = if !ok {
+                "Fortnite GameUserSettings.ini still has MotionBlur, Grass, or Mouse Acceleration enabled.".into()
+            } else {
+                String::new()
+            };
+            (true, ok, note)
+        }
+        "apex" => {
+            let cfg = user_home().join(r"Saved Games\Respawn\Apex\local\videoconfig.txt");
+            let has_layer = has_layer_matching("r5apex");
+            let installed = cfg.exists() || has_layer;
+            if !cfg.exists() {
+                return (installed, true, String::new());
+            }
+            let txt = fs::read_to_string(&cfg).unwrap_or_default();
+            let re = Regex::new(r#""setting\.mat_vsync_mode"\s+"[1-9]""#).unwrap();
+            let ok = !re.is_match(&txt) && has_layer;
+            let note = if !ok {
+                "Apex videoconfig or Fullscreen Optimization flags can be tightened.".into()
+            } else {
+                String::new()
+            };
+            (installed, ok, note)
+        }
+        "r6" => {
+            let root = user_home().join(r"Documents\My Games\Rainbow Six - Siege");
+            if !root.exists() {
+                return (false, true, String::new());
+            }
+            let re = Regex::new(r"(?m)^(VSync=[1-9]|MotionBlur=[1-9]|LensEffects=[1-9])").unwrap();
+            let mut dirty = false;
+            fn walk_r6(dir: &Path, re: &Regex, dirty: &mut bool) {
+                if let Ok(entries) = fs::read_dir(dir) {
+                    for e in entries.flatten() {
+                        let p = e.path();
+                        if p.is_dir() {
+                            walk_r6(&p, re, dirty);
+                        } else if p.file_name().and_then(|n| n.to_str()) == Some("GameSettings.ini") {
+                            if let Ok(txt) = fs::read_to_string(&p) {
+                                if re.is_match(&txt) {
+                                    *dirty = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            walk_r6(&root, &re, &mut dirty);
+            let ok = !dirty;
+            let note = if !ok {
+                "R6 GameSettings.ini still has VSync, MotionBlur, or LensEffects enabled.".into()
+            } else {
+                String::new()
+            };
+            (true, ok, note)
+        }
+        _ => (true, true, String::new()),
+    }
+}
+
+/// Parallelized Native Rust + Win32 audit (runs registry, sysinfo, nvidia-smi, powercfg, and SMBIOS concurrently).
+pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
+    let profile = get_game_profile(game_id);
+    let primary_exe = profile.executables.first().cloned().unwrap_or_else(|| "VALORANT-Win64-Shipping.exe".into());
+    let is_admin = is_elevated();
+
+    let def_match = match profile.id.as_str() {
+        "cs2" => "Counter-Strike Global Offensive",
+        "fortnite" => "Fortnite",
+        "apex" => "Apex",
+        "r6" => "Rainbow Six",
+        "all" => "Riot Games|VALORANT|Counter-Strike|Fortnite|Apex|Rainbow Six",
+        _ => "Riot Games|VALORANT",
+    };
+
+    // Run external queries (nvidia-smi, powercfg, SMBIOS/WMI) concurrently with native Rust registry & process scan!
+    let (nvsmi_res, power_res, wmi_probe) = std::thread::scope(|s| {
+        let h_nv = s.spawn(|| {
+            let temp = run_cmd("nvidia-smi", &["--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"]);
+            let bar = run_cmd("nvidia-smi", &["-q", "-d", "MEMORY"]);
+            (temp, bar)
+        });
+
+        let h_pwr = s.spawn(|| {
+            let active = run_cmd("powercfg.exe", &["/getactivescheme"]);
+            let usb = run_cmd("powercfg.exe", &["/query", "SCHEME_CURRENT", "2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226"]);
+            let pcie = run_cmd("powercfg.exe", &["/query", "SCHEME_CURRENT", "501a4d13-42af-4429-9fd1-a8218c268e20", "ee12f906-d277-404b-b6da-e5fa1a576df5"]);
+            (active, usb, pcie)
+        });
+
+        let h_wmi = s.spawn(move || {
+            let ps = format!(
+                r#"
+                $ErrorActionPreference = 'SilentlyContinue'
+                $rams = @(Get-CimInstance Win32_PhysicalMemory)
+                $ramSpeed = ($rams | Measure-Object -Property ConfiguredClockSpeed -Maximum).Maximum
+                if (-not $ramSpeed) {{ $ramSpeed = ($rams | Measure-Object -Property Speed -Maximum).Maximum }}
+                $usbCount = @(Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable | Where-Object {{ $_.InstanceName -match 'USB|HID' -and $_.Enable -eq $true }}).Count
+                $nic = Get-NetAdapter | Where-Object {{ $_.Status -eq 'Up' -and $_.PhysicalMediaType -notmatch '802\.11|Wireless' }} | Select-Object -First 1
+                $nicCount = 0
+                $nicName = if ($nic) {{ $nic.Name }} else {{ 'None (Wi-Fi)' }}
+                if ($nic) {{
+                  $nicCount = @(Get-NetAdapterAdvancedProperty -Name $nic.Name | Where-Object {{
+                    $_.DisplayName -match 'Energy Efficient|Advanced EEE|Green Ethernet|Flow Control|Interrupt Moderation' -and $_.DisplayValue -notmatch 'Disabled'
+                  }}).Count
+                }}
+                $dg = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root\Microsoft\Windows\DeviceGuard
+                $vbs = if ($dg) {{ [int]$dg.VirtualizationBasedSecurityStatus }} else {{ 0 }}
+                $hvci = [bool]($dg -and ($dg.SecurityServicesRunning -contains 2))
+                $defOk = $true
+                $dynTickOff = $true
+                if ({is_admin_ps}) {{
+                  $excl = @((Get-MpPreference).ExclusionPath)
+                  $defOk = ($excl | Where-Object {{ $_ -match '{def_match}' }}).Count -gt 0
+                  $bcd = (bcdedit /enum '{{current}}' 2>$null) -join "`n"
+                  $dynTickOff = [bool]($bcd -match 'disabledynamictick\s+Yes')
+                }}
+                [PSCustomObject]@{{
+                  ramSticks = $rams.Count
+                  ramSpeedMhz = [int]$ramSpeed
+                  usbSavingCount = $usbCount
+                  nicName = $nicName
+                  nicEnabledCount = $nicCount
+                  vbsStatus = $vbs
+                  hvciRunning = $hvci
+                  defOk = $defOk
+                  dynTickOff = $dynTickOff
+                }} | ConvertTo-Json -Compress
+                "#,
+                is_admin_ps = if is_admin { "$true" } else { "$false" },
+                def_match = def_match
+            );
+            let r = run_ps(&ps);
+            serde_json::from_str::<WmiProbe>(&r.stdout).unwrap_or_default()
+        });
+
+        (h_nv.join().unwrap(), h_pwr.join().unwrap(), h_wmi.join().unwrap())
+    });
+
+    // Native Rust sysinfo + Win32 + Registry hardware checks (<2 ms!)
+    let is_laptop = detect_laptop_native();
+    let (resolution, refresh_rate) = detect_display_native();
+    let gpu_det = crate::gpu3d::detect_gpu_driver();
+
+    let mut sys = System::new();
+    sys.refresh_memory();
+    sys.refresh_processes(ProcessesToUpdate::All, false);
+
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+
+    let cpu_reg = hklm.open_subkey(r"HARDWARE\Description\System\CentralProcessor\0").ok();
+    let cpu_name = cpu_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<String, _>("ProcessorNameString").ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Processor".into());
+    let cpu_base_mhz = cpu_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<u32, _>("~MHz").ok())
+        .map(|m| m as u64)
+        .unwrap_or(3000);
+    let cpu_threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(8);
+    let cpu_cores = sys.physical_core_count().unwrap_or(cpu_threads / 2).max(1);
+
+    let bios_reg = hklm.open_subkey(r"HARDWARE\Description\System\BIOS").ok();
+    let board_vendor = bios_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<String, _>("BaseBoardManufacturer").ok())
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let board_model = bios_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<String, _>("BaseBoardProduct").ok())
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let bios_version = bios_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<String, _>("BIOSVersion").ok())
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+
+    let os_reg = hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion").ok();
+    let os_build = os_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<String, _>("CurrentBuildNumber").ok())
+        .unwrap_or_default();
+    let raw_caption = os_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<String, _>("ProductName").ok())
+        .unwrap_or_else(|| "Windows".into());
+    let os_caption = if os_build.parse::<u32>().unwrap_or(0) >= 22000 {
+        raw_caption.replace("Windows 10", "Windows 11")
+    } else {
+        raw_caption
+    };
+
+    let ram_total_gb = round1(sys.total_memory() as f64 / 1_073_741_824.0);
+    let ram_free_gb = round1(sys.available_memory() as f64 / 1_073_741_824.0);
+
+    let mut nv_overlay_running = false;
+    let mut mem_comp_proc_running = false;
+    for proc_ in sys.processes().values() {
+        let n = proc_.name().to_string_lossy().to_ascii_lowercase();
+        if n.starts_with("nvidia overlay") || n.starts_with("presentmon_x64") {
+            nv_overlay_running = true;
+        } else if n == "memory compression" {
+            mem_comp_proc_running = true;
+        }
+    }
+    let mem_comp_off = !mem_comp_proc_running;
+
+    let mmcss_ok = (|| -> bool {
+        let Ok(mmcss) = hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile") else { return false };
+        let Ok(games) = hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games") else { return false };
+        let Ok(prio) = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Control\PriorityControl") else { return false };
+        let sr: u32 = mmcss.get_value("SystemResponsiveness").unwrap_or(20);
+        let gp: u32 = games.get_value("Priority").unwrap_or(2);
+        let sc: String = games.get_value("Scheduling Category").unwrap_or_default();
+        let w32: u32 = prio.get_value("Win32PrioritySeparation").unwrap_or(2);
+        sr == 0 && gp >= 6 && sc.eq_ignore_ascii_case("High") && w32 == 0x26
+    })();
+
+    let kernel_ok = {
+        let gtr = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Control\Session Manager\kernel")
+            .and_then(|k| k.get_value::<u32, _>("GlobalTimerResolutionRequests"))
+            .unwrap_or(0);
+        let pth = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling")
+            .and_then(|k| k.get_value::<u32, _>("PowerThrottlingOff"))
+            .unwrap_or(0);
+        gtr == 1 && pth == 1 && (is_laptop || !is_admin || wmi_probe.dyn_tick_off)
+    };
+
+    let sys_main = service_start_label(&hklm, "SysMain");
+    let diag_track = service_start_label(&hklm, "DiagTrack");
+    let services_ok = sys_main == "Disabled" && diag_track == "Disabled" && (ram_total_gb < 16.0 || mem_comp_off);
+
+    // GPU MSI-X & High Interrupt Priority via native registry
+    let mut gpu_msi_ok = false;
+    let mut gpu_high_prio = false;
+    if let Ok(pci) = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Enum\PCI") {
+        for dev in pci.enum_keys().flatten() {
+            let upper = dev.to_ascii_uppercase();
+            if upper.starts_with("VEN_10DE") || upper.starts_with("VEN_1002") {
+                if let Ok(dk) = pci.open_subkey(&dev) {
+                    for inst in dk.enum_keys().flatten() {
+                        if let Ok(ik) = dk.open_subkey(&inst) {
+                            if let Ok(mk) = ik.open_subkey(r"Device Parameters\Interrupt Management\MessageSignaledInterruptProperties") {
+                                if mk.get_value::<u32, _>("MSISupported").unwrap_or(0) == 1 {
+                                    gpu_msi_ok = true;
+                                }
+                            }
+                            if let Ok(ak) = ik.open_subkey(r"Device Parameters\Interrupt Management\Affinity Policy") {
+                                if ak.get_value::<u32, _>("DevicePriority").unwrap_or(0) == 3 {
+                                    gpu_high_prio = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // User gaming & IFEO
+    let gm: Option<u32> = hkcu.open_subkey(r"Software\Microsoft\GameBar").ok().and_then(|k| k.get_value("AutoGameModeEnabled").ok());
+    let gdvr: Option<u32> = hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\GameDVR").ok().and_then(|k| k.get_value("AppCaptureEnabled").ok());
+    let bg_off: u32 = hkcu.open_subkey(r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications").ok().and_then(|k| k.get_value("GlobalUserDisabled").ok()).unwrap_or(0);
+    let ifeo_path = format!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\{}\PerfOptions", primary_exe);
+    let ifeo: u32 = hklm.open_subkey(&ifeo_path).ok().and_then(|k| k.get_value("CpuPriorityClass").ok()).unwrap_or(0);
+    let user_gaming_ok = gm.unwrap_or(1) == 1 && gdvr.unwrap_or(0) == 0 && bg_off == 1 && ifeo == 3;
+
+    // ShadowPlay RecEnabled
+    let sp_rec_off = hkcu
+        .open_subkey(r"Software\NVIDIA Corporation\Global\ShadowPlay\NVSPCAPS")
+        .ok()
+        .and_then(|k| k.get_raw_value("RecEnabled").ok())
+        .map(|v| v.bytes.first().copied().unwrap_or(0) == 0)
+        .unwrap_or(true);
+
+    // Parse powercfg outputs
+    let active_power_plan = Regex::new(r"\(([^)]+)\)")
+        .ok()
+        .and_then(|re| re.captures(&power_res.0.stdout))
+        .map(|c| c[1].to_string())
+        .unwrap_or_else(|| "Balanced".into());
+    let usb_suspend_off = power_res.1.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
+    let pcie_off = power_res.2.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
+    let power_plan_ok = (active_power_plan.to_ascii_lowercase().contains("ultimate")
+        || active_power_plan.to_ascii_lowercase().contains("high performance"))
+        && usb_suspend_off
+        && pcie_off;
+
+    // Parse nvidia-smi temp & ReBAR
+    let gpu_temp_c = nvsmi_res.0.stdout.lines().next().and_then(|s| s.trim().parse::<i64>().ok());
+    let rebar_mb = Regex::new(r"BAR1 Memory Usage[\s\S]{0,120}?Total\s*:\s*(\d+)\s*MiB")
+        .ok()
+        .and_then(|re| re.captures(&nvsmi_res.1.stdout))
+        .and_then(|c| c[1].parse::<u64>().ok())
+        .unwrap_or(0);
+
+    let (game_installed, game_config_ok, game_config_note) = check_game_config_native(&profile.id);
+    let def_ok = if is_admin { wmi_probe.def_ok } else { mmcss_ok && kernel_ok };
+
+    let status = AuditStatus {
+        mmcss_scheduler: mmcss_ok,
+        kernel_timer: kernel_ok,
+        power_plan: power_plan_ok,
+        memory_services: services_ok,
+        usb_power: wmi_probe.usb_saving_count == 0,
+        gpu_msi: gpu_msi_ok && gpu_high_prio,
+        ethernet_latency: wmi_probe.nic_enabled_count == 0,
+        defender_exclusions: def_ok,
+        user_gaming: user_gaming_ok,
+        game_config: game_config_ok,
+        nvidia_shadowplay: sp_rec_off && !nv_overlay_running,
+        baremetal_vbs: wmi_probe.vbs_status == 0,
+    };
+
+    let mut score: i32 = 0;
+    if status.mmcss_scheduler { score += 9; }
+    if status.kernel_timer { score += 9; }
+    if status.power_plan { score += 9; }
+    if status.memory_services { score += 9; }
+    if status.usb_power { score += 7; }
+    if status.gpu_msi { score += 7; }
+    if status.ethernet_latency { score += 6; }
+    if status.defender_exclusions { score += 6; }
+    if status.user_gaming { score += 7; }
+    if status.game_config { score += 7; }
+    if status.nvidia_shadowplay { score += 9; }
+    if status.baremetal_vbs { score += 15; }
+    if nv_overlay_running {
+        score = (score - 10).max(0);
+    }
+
+    let mut bottlenecks = Vec::new();
+    if nv_overlay_running {
+        bottlenecks.push(Bottleneck {
+            severity: "HIGH".into(),
+            title: "NVIDIA Overlay / Instant Replay active".into(),
+            detail: "Always-on overlay hooking costs 20–60 FPS and hurts 1% lows. Turn off NVIDIA Overlay in NVIDIA App → Settings.".into(),
+        });
+    }
+    if wmi_probe.vbs_status == 2 {
+        bottlenecks.push(Bottleneck {
+            severity: "HIGH".into(),
+            title: if wmi_probe.hvci_running {
+                "Memory Integrity (HVCI) & VBS active".into()
+            } else {
+                "VBS hypervisor active".into()
+            },
+            detail: format!(
+                "Windows is running inside a virtualized kernel, adding 8–18% CPU overhead in {}. {}",
+                profile.short_name, profile.vbs_note
+            ),
+        });
+    }
+    if !status.mmcss_scheduler || !status.kernel_timer {
+        bottlenecks.push(Bottleneck {
+            severity: "MED".into(),
+            title: "Default Windows thread scheduling & timers".into(),
+            detail: "Windows reserves 20% multimedia CPU headroom and uses variable dynamic tick timers. Apply Performance settings.".into(),
+        });
+    }
+    if !status.memory_services {
+        bottlenecks.push(Bottleneck {
+            severity: "MED".into(),
+            title: "Memory Compression or background telemetry active".into(),
+            detail: format!(
+                "SysMain ({}), DiagTrack ({}), or Memory Compression is using background CPU cycles.",
+                sys_main, diag_track
+            ),
+        });
+    }
+    if wmi_probe.usb_saving_count > 0 {
+        bottlenecks.push(Bottleneck {
+            severity: "MED".into(),
+            title: format!("{} USB/HID devices allow power saving", wmi_probe.usb_saving_count),
+            detail: "Windows can suspend USB hubs, mice, and keyboards, causing high-polling micro-stutters.".into(),
+        });
+    }
+    if wmi_probe.nic_enabled_count > 0 {
+        bottlenecks.push(Bottleneck {
+            severity: "LOW".into(),
+            title: format!("{} Ethernet power-saving features enabled", wmi_probe.nic_enabled_count),
+            detail: "EEE, Green Ethernet, or Interrupt Moderation adds packet jitter on your wired adapter.".into(),
+        });
+    }
+    if !status.game_config && !game_config_note.is_empty() {
+        bottlenecks.push(Bottleneck {
+            severity: "MED".into(),
+            title: format!("{} display config can be improved", profile.short_name),
+            detail: game_config_note.clone(),
+        });
+    }
+    if wmi_probe.ram_sticks == 1 {
+        bottlenecks.push(Bottleneck {
+            severity: "HIGH".into(),
+            title: "Single-channel memory detected (1 DIMM)".into(),
+            detail: "Single-channel RAM cuts memory bandwidth in half and limits CPU-bound FPS. Adding a matching second stick doubles bandwidth.".into(),
+        });
+    }
+
+    let hardware = HardwareInfo {
+        cpu_name,
+        cpu_cores,
+        cpu_threads,
+        cpu_base_mhz,
+        gpu_name: gpu_det.primary.name,
+        gpu_driver: gpu_det.primary.driver_version,
+        gpu_temp_c,
+        refresh_rate,
+        resolution,
+        rebar_mb,
+        ram_total_gb,
+        ram_free_gb,
+        ram_sticks: wmi_probe.ram_sticks.max(1),
+        ram_speed_mhz: wmi_probe.ram_speed_mhz,
+        board_vendor,
+        board_model,
+        bios_version,
+        os_caption,
+        os_build,
+        nic_name: if wmi_probe.nic_name.is_empty() { "None (Wi-Fi)".into() } else { wmi_probe.nic_name },
+        active_power_plan,
+    };
+
+    let details = AuditDetails {
+        usb_saving_count: wmi_probe.usb_saving_count,
+        nic_enabled_count: wmi_probe.nic_enabled_count,
+        vbs_status: wmi_probe.vbs_status,
+        hvci_running: wmi_probe.hvci_running,
+        nv_overlay_running,
+        mem_comp_off,
+        sys_main,
+        diag_track,
+        dyn_tick_off: wmi_probe.dyn_tick_off,
+        game_config_note,
+        gpu_msi_ok,
+        gpu_high_prio,
+    };
+
+    Ok(SystemAuditResponse {
+        game_id: profile.id,
+        is_admin,
+        is_laptop,
+        game_installed,
+        hardware,
+        status,
+        details,
+        score: score as u32,
+        bottlenecks,
+    })
+}

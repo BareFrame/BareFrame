@@ -1,0 +1,153 @@
+use std::env;
+use std::fs;
+use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+use regex::Regex;
+
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[derive(serde::Serialize, Clone, Debug)]
+pub struct CmdResult {
+    pub stdout: String,
+    pub stderr: String,
+    pub code: i32,
+}
+
+pub fn hidden_cmd(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
+pub fn run_cmd(program: &str, args: &[&str]) -> CmdResult {
+    match hidden_cmd(program).args(args).output() {
+        Ok(Output { stdout, stderr, status }) => CmdResult {
+            stdout: String::from_utf8_lossy(&stdout).trim().to_string(),
+            stderr: String::from_utf8_lossy(&stderr).trim().to_string(),
+            code: status.code().unwrap_or(-1),
+        },
+        Err(e) => CmdResult {
+            stdout: String::new(),
+            stderr: e.to_string(),
+            code: -1,
+        },
+    }
+}
+
+pub fn run_ps(script: &str) -> CmdResult {
+    // Write UTF-8 BOM temp script to avoid CLI length limits and quoting issues
+    let tmp_path = env::temp_dir().join(format!(
+        "bf-{}-{}.ps1",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    let mut bytes = vec![0xEF, 0xBB, 0xBF];
+    bytes.extend_from_slice(b"$ProgressPreference = 'SilentlyContinue'\r\n");
+    bytes.extend_from_slice(script.as_bytes());
+
+    if let Err(e) = fs::write(&tmp_path, bytes) {
+        return CmdResult {
+            stdout: String::new(),
+            stderr: e.to_string(),
+            code: -1,
+        };
+    }
+
+    let path_str = tmp_path.to_string_lossy().to_string();
+    let res = run_cmd(
+        "powershell.exe",
+        &[
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            &path_str,
+        ],
+    );
+    let _ = fs::remove_file(&tmp_path);
+    res
+}
+
+/// Fast native Win32 token check for Administrator elevation (~5 microseconds).
+pub fn is_elevated() -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::{
+        GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return false;
+        }
+        let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+        let mut ret_len: u32 = 0;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            &mut elevation as *mut _ as *mut _,
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut ret_len,
+        );
+        CloseHandle(token);
+        ok != 0 && elevation.TokenIsElevated != 0
+    }
+}
+
+pub fn user_home() -> PathBuf {
+    env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("C:\\Users\\Public"))
+}
+
+pub fn local_appdata() -> PathBuf {
+    env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| user_home().join("AppData").join("Local"))
+}
+
+pub fn bareframe_local_dir() -> PathBuf {
+    local_appdata().join("BareFrame")
+}
+
+pub fn backup_root() -> PathBuf {
+    user_home().join("Documents").join("BareFrame").join("backups")
+}
+
+/// Native multi-drive Steam library discovery via libraryfolders.vdf
+pub fn discover_steam_roots() -> Vec<PathBuf> {
+    let mut roots = vec![
+        PathBuf::from(r"C:\Program Files (x86)\Steam"),
+        PathBuf::from(r"C:\Program Files\Steam"),
+        PathBuf::from(r"D:\SteamLibrary"),
+        PathBuf::from(r"E:\SteamLibrary"),
+    ];
+
+    let vdf = PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf");
+    if let Ok(txt) = fs::read_to_string(&vdf) {
+        if let Ok(re) = Regex::new(r#""path"\s+"([^"]+)""#) {
+            for cap in re.captures_iter(&txt) {
+                let raw = cap[1].replace(r"\\", r"\");
+                let p = PathBuf::from(&raw);
+                if !raw.is_empty() && !roots.contains(&p) {
+                    roots.push(p);
+                }
+            }
+        }
+    }
+    roots
+}
+
+pub fn round1(v: f64) -> f64 {
+    (v * 10.0).round() / 10.0
+}
+
+pub fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}

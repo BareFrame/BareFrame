@@ -1597,7 +1597,7 @@ function showBottomUpdateBar(info) {
   $('bottom-update-title').textContent = `BareFrame v${info.latestVersion} is ready`;
   $('bottom-update-meta').textContent = isPatch
     ? (sizeTxt ? `${sizeTxt} patch · Instant restart` : 'Lightweight app patch')
-    : (sizeTxt ? `${sizeTxt} full installer (${info.assetName})` : info.assetName || '');
+    : (sizeTxt ? `${sizeTxt} native update · Instant restart` : info.assetName || '');
   $('btn-bottom-install-update').textContent = isPatch ? 'Install patch' : 'Install update';
   $('btn-bottom-install-update').disabled = false;
   $('btn-bottom-update-dismiss').classList.remove('hidden');
@@ -1648,7 +1648,7 @@ function openUpdateModal(info) {
   $('update-modal-title').textContent = `Update to BareFrame v${info.latestVersion}`;
   $('update-modal-body').textContent = isPatch
     ? `Installed: v${info.currentVersion} → New: v${info.latestVersion} (${sizeTxt} verified patch). Downloads only changed app files from GitHub Releases, verifies SHA-256, and restarts automatically.`
-    : `Installed: v${info.currentVersion} → New: v${info.latestVersion} (${info.assetName}, ${sizeTxt} full Electron installer). Downloads from GitHub Releases, installs silently, and relaunches automatically.`;
+    : `Installed: v${info.currentVersion} → New: v${info.latestVersion} (${info.assetName}, ${sizeTxt} native Rust build). Downloads from GitHub Releases, installs silently, and relaunches automatically.`;
   $('update-progress-wrap').classList.add('hidden');
   $('btn-update-install').disabled = false;
   $('btn-update-install').textContent = isPatch ? 'Download & Apply Patch' : 'Download & Install';

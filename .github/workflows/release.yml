@@ -20,20 +20,40 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Install dependencies & Electron binary
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Tauri CLI
+        run: npm install --no-audit --no-fund
+
+      - name: Run Rust unit & contract tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Native Rust Windows installer & standalone binary
+        run: npx tauri build --bundles nsis
+
+      - name: Stage release artifacts & Electron-to-Rust migration bridge
+        shell: pwsh
         run: |
-          npm install --no-audit --no-fund
-          node node_modules/electron/install.js
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path "dist" -Force | Out-Null
 
-      - name: Build Windows installers
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --win --publish never
+          $nsisSetup = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis\*-setup.exe" | Select-Object -First 1
+          if (-not $nsisSetup) { throw "NSIS installer not found in src-tauri/target/release/bundle/nsis/" }
+          Copy-Item -Path $nsisSetup.FullName -Destination "dist\BareFrame-Setup.exe" -Force
 
-      - name: Build lightweight patch package
-        run: node scripts/build-patch.js
+          $portableExe = Get-Item -Path "src-tauri\target\release\BareFrame.exe"
+          Copy-Item -Path $portableExe.FullName -Destination "dist\BareFrame-Portable.exe" -Force
+
+          node scripts/build-electron-bridge.js
+
+          Get-ChildItem "dist" | Select-Object Name, @{Name="SizeMB";Expression={[math]::Round($_.Length / 1MB, 2)}}
 
       - name: Upload unsigned build artifacts (required for SignPath verification)
         id: upload_unsigned
