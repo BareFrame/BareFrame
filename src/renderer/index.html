@@ -16,7 +16,7 @@
       </div>
       <span class="brand-name">BareFrame</span>
       <span id="app-beta-pill" class="beta-pill">Beta</span>
-      <span id="app-version-pill" class="version-pill">v0.1.16</span>
+      <span id="app-version-pill" class="version-pill">v0.1.17</span>
     </div>
     <div class="titlebar-right">
       <button id="btn-update-pill" class="update-pill hidden" type="button">Update available</button>
@@ -271,15 +271,13 @@
       <section id="tab-gpu3d" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h1>3D graphics</h1>
-            <p id="gpu3d-subtitle" class="subtitle">Driver-level 3D image settings tailored for your GPU and selected game</p>
+            <h1 id="gpu3d-title">3D graphics</h1>
+            <p id="gpu3d-subtitle" class="subtitle">Automatically configured for your detected graphics hardware and selected game</p>
           </div>
           <div class="header-actions">
-            <div class="gpu3d-vendor-tabs" id="gpu3d-vendor-tabs" role="tablist" aria-label="Graphics driver vendor">
-              <button type="button" class="vendor-tab active" data-vendor="nvidia">NVIDIA</button>
-              <button type="button" class="vendor-tab" data-vendor="amd">AMD</button>
-              <button type="button" class="vendor-tab" data-vendor="intel">Intel</button>
-            </div>
+            <span id="gpu3d-vendor-pill" class="pill-blue">Detecting GPU…</span>
+            <div class="gpu3d-vendor-tabs hidden" id="gpu3d-vendor-tabs" role="tablist" aria-label="Detected graphics adapters"></div>
+            <button id="btn-gpu3d-refresh" class="btn-secondary btn-sm" type="button">Refresh</button>
           </div>
         </div>
 
@@ -513,7 +511,7 @@
   <div id="game-picker-overlay" class="game-picker-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="game-picker-title">
     <div class="game-picker-inner">
       <div class="game-picker-head">
-        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Beta (v0.1.16)</div>
+        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Beta (v0.1.17)</div>
         <h1 id="game-picker-title">Choose a game profile</h1>
         <p class="game-picker-sub">
           BareFrame tailors CPU priority, Windows Security exclusions, display settings, and Background apps protection for your selected game. You can switch anytime from the sidebar.
