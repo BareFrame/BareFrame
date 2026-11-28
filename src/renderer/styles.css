@@ -2104,3 +2104,30 @@ details[open] > summary .expand-symbol { color: var(--blue-text); }
   border: 1px solid var(--blue-border);
   color: var(--label-primary);
 }
+
+.gpu3d-diff-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 16px;
+  background: rgba(249, 106, 27, 0.12);
+  border-color: var(--red-border);
+}
+
+.gpu3d-diff-banner strong {
+  display: block;
+  font-size: 13.2px;
+  color: var(--label-primary);
+}
+
+.gpu3d-setting-row.is-game-tuned {
+  border-color: var(--red-border);
+  background: rgba(249, 106, 27, 0.08);
+}
+
+.gpu3d-setting-reason {
+  font-size: 11px;
+  color: #ffb382;
+  margin-top: 2px;
+}

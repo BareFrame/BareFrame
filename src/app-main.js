@@ -132,8 +132,8 @@ ipcMain.handle('gpu3d:detect', async () => {
   return detectGpuDriver();
 });
 
-ipcMain.handle('gpu3d:catalog', async (_evt, vendor) => {
-  return getGpu3dCatalog(vendor);
+ipcMain.handle('gpu3d:catalog', async (_evt, vendor, gameId) => {
+  return getGpu3dCatalog(vendor, gameId);
 });
 
 ipcMain.handle('gpu3d:apply', async (_evt, opts) => {

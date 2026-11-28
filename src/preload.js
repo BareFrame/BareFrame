@@ -46,7 +46,7 @@ contextBridge.exposeInMainWorld('frameforge', {
   },
 
   detectGpuDriver: () => ipcRenderer.invoke('gpu3d:detect'),
-  getGpu3dCatalog: (vendor) => ipcRenderer.invoke('gpu3d:catalog', vendor),
+  getGpu3dCatalog: (vendor, gameId) => ipcRenderer.invoke('gpu3d:catalog', vendor, gameId),
   applyGpu3dPreset: (opts) => ipcRenderer.invoke('gpu3d:apply', opts),
   getBiosGuide: (vendor, model) => ipcRenderer.invoke('bios:guide', vendor, model),
   rebootToBios: () => ipcRenderer.invoke('bios:reboot'),

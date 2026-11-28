@@ -16,7 +16,7 @@
       </div>
       <span class="brand-name">BareFrame</span>
       <span id="app-beta-pill" class="beta-pill">Beta</span>
-      <span id="app-version-pill" class="version-pill">v0.1.17</span>
+      <span id="app-version-pill" class="version-pill">v0.1.18</span>
     </div>
     <div class="titlebar-right">
       <button id="btn-update-pill" class="update-pill hidden" type="button">Update available</button>
@@ -286,18 +286,21 @@
           <div class="gpu3d-status-left">
             <div class="gpu3d-status-title-row">
               <span class="card-title" id="gpu3d-gpu-name">Detecting graphics adapter…</span>
-              <span id="gpu3d-detected-badge" class="pill-blue">Detected</span>
-              <span id="gpu3d-active-pill" class="pill-neutral">Not applied</span>
+              <span id="gpu3d-detected-badge" class="pill-blue">Auto-detected</span>
+              <span id="gpu3d-active-pill" class="pill-neutral">Driver default</span>
             </div>
             <div id="gpu3d-driver-meta" class="subtitle">Checking NVIDIA, AMD, and Intel driver interfaces…</div>
           </div>
-          <div class="gpu3d-scope-wrap" id="gpu3d-scope-wrap">
-            <span class="gpu3d-scope-label">Target</span>
-            <div class="gpu3d-scope-btns">
-              <button type="button" class="scope-btn active" data-scope="game" id="btn-gpu3d-scope-game">Selected game</button>
-              <button type="button" class="scope-btn" data-scope="global" id="btn-gpu3d-scope-global">Global</button>
-            </div>
+          <span class="pill-neutral" id="gpu3d-scope-badge">Global Settings</span>
+        </div>
+
+        <!-- Subtle game-switch adaptation banner (only shown when active game adjusts settings) -->
+        <div id="gpu3d-diff-banner" class="card gpu3d-diff-banner hidden">
+          <div>
+            <strong id="gpu3d-diff-title">Game-specific adjustments available</strong>
+            <div id="gpu3d-diff-body" class="subtitle"></div>
           </div>
+          <button id="btn-gpu3d-diff-apply" class="btn-primary btn-sm" type="button">Apply for game</button>
         </div>
 
         <!-- 4 Presets Grid: Ultra low, Low, Stock, Native -->
@@ -511,7 +514,7 @@
   <div id="game-picker-overlay" class="game-picker-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="game-picker-title">
     <div class="game-picker-inner">
       <div class="game-picker-head">
-        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Beta (v0.1.17)</div>
+        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Beta (v0.1.18)</div>
         <h1 id="game-picker-title">Choose a game profile</h1>
         <p class="game-picker-sub">
           BareFrame tailors CPU priority, Windows Security exclusions, display settings, and Background apps protection for your selected game. You can switch anytime from the sidebar.

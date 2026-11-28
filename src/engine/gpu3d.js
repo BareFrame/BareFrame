@@ -34,6 +34,8 @@ const NV_IDS = {
   ANISO_MODE: 0x10d2bb16,          // Anisotropic filtering mode (0x0=App, 0x1=User-defined)
   ANISO_LEVEL: 0x101e61a9,         // Anisotropic filtering setting (0x1=Off/1x, 0x10=16x)
   AA_MODE: 0x107efc5b,             // Antialiasing - Mode (0x0=App, 0x1=Override/Off)
+  AA_GAMMA: 0x107d639d,            // Antialiasing - Gamma correction (0x0=Off, 0x1=On)
+  AA_TRANSPARENCY: 0x10d48a85,     // Antialiasing - Transparency (0x0=Off)
   FXAA: 0x1074c972,                // Enable FXAA (0x0=Off)
   AMBIENT_OCCLUSION: 0x00667329,   // Ambient Occlusion (0x0=Off)
   THREADED_OPT: 0x20c1221e,        // Threaded optimization (0x0=Auto, 0x1=On, 0x2=Off)
@@ -48,189 +50,295 @@ const PRESET_META = [
     name: 'Ultra low',
     tag: 'Max FPS & lowest latency',
     badgeClass: 'pill-red',
-    summary: 'Strips every unnecessary 3D filter, locks maximum GPU boost clocks, forces VSync off, and minimizes render-queue latency for the highest possible FPS.',
+    summary: 'Applies maximum-FPS, lowest-latency settings globally across your 3D control panel, with engine-specific adjustments for your active game.',
   },
   {
     id: 'low',
     name: 'Low',
     tag: 'Competitive clarity',
     badgeClass: 'pill-blue',
-    summary: 'Keeps ultra-low input latency and high FPS while clamping LOD shimmer so distant targets and edges stay sharp and readable.',
+    summary: 'Keeps low latency and high FPS globally while clamping texture shimmer so distant targets stay sharp.',
   },
   {
     id: 'stock',
     name: 'Stock',
     tag: 'Driver defaults',
     badgeClass: 'pill-neutral',
-    summary: 'Restores official NVIDIA, AMD, or Intel factory 3D driver defaults and removes BareFrame overrides cleanly.',
+    summary: 'Restores official NVIDIA, AMD, or Intel Global 3D factory defaults and clears BareFrame overrides cleanly.',
   },
   {
     id: 'native',
     name: 'Native',
     tag: 'Full fidelity + low lag',
     badgeClass: 'pill-opt',
-    summary: 'Full High Quality texture filtering and 16x anisotropic clarity with responsive low-latency mode and max GPU performance power.',
+    summary: 'Full High Quality filtering and 16x anisotropic clarity globally while keeping low latency and maximum GPU performance clocks.',
   },
 ];
 
+// Base Global 3D presets per GPU vendor
 const VENDOR_PRESETS = {
   nvidia: {
     label: 'NVIDIA GeForce',
-    driverName: 'NVIDIA Control Panel (NVAPI DRS)',
+    driverName: 'NVIDIA Control Panel — Global Settings (NVAPI DRS)',
     presets: {
       ultra_low: [
-        { label: 'Low latency mode', value: 'Ultra', id: NV_IDS.LOW_LATENCY_ULL, dword: 2 },
-        { label: 'Max pre-rendered frames', value: '1', id: NV_IDS.MAX_PRERENDER, dword: 1 },
-        { label: 'Power management mode', value: 'Prefer maximum performance', id: NV_IDS.POWER_MODE, dword: 1 },
-        { label: 'Texture filtering — Quality', value: 'High performance', id: NV_IDS.TEX_QUALITY, dword: 0x14 },
-        { label: 'Trilinear optimization', value: 'On', id: NV_IDS.TRILINEAR_OPT, dword: 0 },
-        { label: 'Anisotropic sample optimization', value: 'On', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 1 },
-        { label: 'Negative LOD bias', value: 'Allow', id: NV_IDS.NEG_LOD_BIAS, dword: 0 },
-        { label: 'Anisotropic filtering', value: 'Off', id: NV_IDS.ANISO_MODE, dword: 1, extra: { id: NV_IDS.ANISO_LEVEL, dword: 1 } },
-        { label: 'Antialiasing & FXAA', value: 'Off', id: NV_IDS.AA_MODE, dword: 1, extra: { id: NV_IDS.FXAA, dword: 0 } },
-        { label: 'Ambient occlusion', value: 'Off', id: NV_IDS.AMBIENT_OCCLUSION, dword: 0 },
-        { label: 'Vertical sync & triple buffering', value: 'Off', id: NV_IDS.VSYNC, dword: 0x08416747, extra: { id: NV_IDS.TRIPLE_BUFFER, dword: 0 } },
-        { label: 'Threaded optimization', value: 'On', id: NV_IDS.THREADED_OPT, dword: 1 },
-        { label: 'Preferred refresh rate', value: 'Highest available', id: NV_IDS.PREF_REFRESH, dword: 1 },
-        { label: 'Shader cache size', value: 'Unlimited', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0xffffffff },
+        { key: 'low_latency', label: 'Low Latency Mode', value: 'Ultra', id: NV_IDS.LOW_LATENCY_ULL, dword: 2 },
+        { key: 'prerender', label: 'Max pre-rendered frames', value: '1', id: NV_IDS.MAX_PRERENDER, dword: 1 },
+        { key: 'power', label: 'Power management mode', value: 'Prefer maximum performance', id: NV_IDS.POWER_MODE, dword: 1 },
+        { key: 'tex_quality', label: 'Texture filtering - Quality', value: 'High performance', id: NV_IDS.TEX_QUALITY, dword: 0x14 },
+        { key: 'trilinear', label: 'Texture filtering - Trilinear optimization', value: 'On', id: NV_IDS.TRILINEAR_OPT, dword: 0 },
+        { key: 'aniso_opt', label: 'Texture filtering - Anisotropic sample opt.', value: 'On', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 1 },
+        { key: 'neg_lod', label: 'Texture filtering - Negative LOD bias', value: 'Allow', id: NV_IDS.NEG_LOD_BIAS, dword: 0 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Off', id: NV_IDS.ANISO_MODE, dword: 1, extra: { id: NV_IDS.ANISO_LEVEL, dword: 1 } },
+        { key: 'aa_mode', label: 'Antialiasing - Mode & FXAA', value: 'Off', id: NV_IDS.AA_MODE, dword: 1, extra: { id: NV_IDS.FXAA, dword: 0 } },
+        { key: 'aa_gamma', label: 'Antialiasing - Gamma & Transparency', value: 'Off', id: NV_IDS.AA_GAMMA, dword: 0, extra: { id: NV_IDS.AA_TRANSPARENCY, dword: 0 } },
+        { key: 'ao', label: 'Ambient Occlusion', value: 'Off', id: NV_IDS.AMBIENT_OCCLUSION, dword: 0 },
+        { key: 'vsync', label: 'Vertical sync & Triple buffering', value: 'Off', id: NV_IDS.VSYNC, dword: 0x08416747, extra: { id: NV_IDS.TRIPLE_BUFFER, dword: 0 } },
+        { key: 'threaded', label: 'Threaded optimization', value: 'Auto', id: NV_IDS.THREADED_OPT, dword: 0 },
+        { key: 'refresh', label: 'Preferred refresh rate', value: 'Highest available', id: NV_IDS.PREF_REFRESH, dword: 1 },
+        { key: 'shader_cache', label: 'Shader Cache Size', value: 'Unlimited', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0xffffffff },
       ],
       low: [
-        { label: 'Low latency mode', value: 'On', id: NV_IDS.LOW_LATENCY_ULL, dword: 1 },
-        { label: 'Max pre-rendered frames', value: '1', id: NV_IDS.MAX_PRERENDER, dword: 1 },
-        { label: 'Power management mode', value: 'Prefer maximum performance', id: NV_IDS.POWER_MODE, dword: 1 },
-        { label: 'Texture filtering — Quality', value: 'Performance', id: NV_IDS.TEX_QUALITY, dword: 0x0a },
-        { label: 'Trilinear optimization', value: 'On', id: NV_IDS.TRILINEAR_OPT, dword: 0 },
-        { label: 'Anisotropic sample optimization', value: 'On', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 1 },
-        { label: 'Negative LOD bias', value: 'Clamp (crisp edges)', id: NV_IDS.NEG_LOD_BIAS, dword: 1 },
-        { label: 'Anisotropic filtering', value: 'Application-controlled', id: NV_IDS.ANISO_MODE, dword: 0 },
-        { label: 'Antialiasing & FXAA', value: 'Application-controlled / FXAA Off', id: NV_IDS.AA_MODE, dword: 0, extra: { id: NV_IDS.FXAA, dword: 0 } },
-        { label: 'Ambient occlusion', value: 'Off', id: NV_IDS.AMBIENT_OCCLUSION, dword: 0 },
-        { label: 'Vertical sync & triple buffering', value: 'Off', id: NV_IDS.VSYNC, dword: 0x08416747, extra: { id: NV_IDS.TRIPLE_BUFFER, dword: 0 } },
-        { label: 'Threaded optimization', value: 'Auto', id: NV_IDS.THREADED_OPT, dword: 0 },
-        { label: 'Preferred refresh rate', value: 'Highest available', id: NV_IDS.PREF_REFRESH, dword: 1 },
-        { label: 'Shader cache size', value: '10 GB', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0x00002800 },
+        { key: 'low_latency', label: 'Low Latency Mode', value: 'On', id: NV_IDS.LOW_LATENCY_ULL, dword: 1 },
+        { key: 'prerender', label: 'Max pre-rendered frames', value: '1', id: NV_IDS.MAX_PRERENDER, dword: 1 },
+        { key: 'power', label: 'Power management mode', value: 'Prefer maximum performance', id: NV_IDS.POWER_MODE, dword: 1 },
+        { key: 'tex_quality', label: 'Texture filtering - Quality', value: 'Performance', id: NV_IDS.TEX_QUALITY, dword: 0x0a },
+        { key: 'trilinear', label: 'Texture filtering - Trilinear optimization', value: 'On', id: NV_IDS.TRILINEAR_OPT, dword: 0 },
+        { key: 'aniso_opt', label: 'Texture filtering - Anisotropic sample opt.', value: 'On', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 1 },
+        { key: 'neg_lod', label: 'Texture filtering - Negative LOD bias', value: 'Clamp', id: NV_IDS.NEG_LOD_BIAS, dword: 1 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Application-controlled', id: NV_IDS.ANISO_MODE, dword: 0 },
+        { key: 'aa_mode', label: 'Antialiasing - Mode & FXAA', value: 'App-controlled / FXAA Off', id: NV_IDS.AA_MODE, dword: 0, extra: { id: NV_IDS.FXAA, dword: 0 } },
+        { key: 'aa_gamma', label: 'Antialiasing - Gamma & Transparency', value: 'Off', id: NV_IDS.AA_GAMMA, dword: 0, extra: { id: NV_IDS.AA_TRANSPARENCY, dword: 0 } },
+        { key: 'ao', label: 'Ambient Occlusion', value: 'Off', id: NV_IDS.AMBIENT_OCCLUSION, dword: 0 },
+        { key: 'vsync', label: 'Vertical sync & Triple buffering', value: 'Off', id: NV_IDS.VSYNC, dword: 0x08416747, extra: { id: NV_IDS.TRIPLE_BUFFER, dword: 0 } },
+        { key: 'threaded', label: 'Threaded optimization', value: 'Auto', id: NV_IDS.THREADED_OPT, dword: 0 },
+        { key: 'refresh', label: 'Preferred refresh rate', value: 'Highest available', id: NV_IDS.PREF_REFRESH, dword: 1 },
+        { key: 'shader_cache', label: 'Shader Cache Size', value: '10 GB', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0x00002800 },
       ],
       stock: [
-        { label: 'Low latency mode', value: 'Driver default (Off)', id: NV_IDS.LOW_LATENCY_ULL, dword: 0 },
-        { label: 'Max pre-rendered frames', value: 'Use 3D application setting', id: NV_IDS.MAX_PRERENDER, dword: 0 },
-        { label: 'Power management mode', value: 'Normal', id: NV_IDS.POWER_MODE, dword: 5 },
-        { label: 'Texture filtering — Quality', value: 'Quality', id: NV_IDS.TEX_QUALITY, dword: 0 },
-        { label: 'Trilinear optimization', value: 'On (default)', id: NV_IDS.TRILINEAR_OPT, dword: 0 },
-        { label: 'Anisotropic sample optimization', value: 'Off (default)', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 0 },
-        { label: 'Negative LOD bias', value: 'Allow (default)', id: NV_IDS.NEG_LOD_BIAS, dword: 0 },
-        { label: 'Anisotropic filtering', value: 'Application-controlled', id: NV_IDS.ANISO_MODE, dword: 0 },
-        { label: 'Antialiasing & FXAA', value: 'Application-controlled', id: NV_IDS.AA_MODE, dword: 0, extra: { id: NV_IDS.FXAA, dword: 0 } },
-        { label: 'Vertical sync', value: 'Use 3D application setting', id: NV_IDS.VSYNC, dword: 0x60925292 },
-        { label: 'Threaded optimization', value: 'Auto', id: NV_IDS.THREADED_OPT, dword: 0 },
-        { label: 'Preferred refresh rate', value: 'Application-controlled', id: NV_IDS.PREF_REFRESH, dword: 0 },
-        { label: 'Shader cache size', value: 'Driver default', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0 },
+        { key: 'low_latency', label: 'Low Latency Mode', value: 'Driver default (Off)', id: NV_IDS.LOW_LATENCY_ULL, dword: 0 },
+        { key: 'prerender', label: 'Max pre-rendered frames', value: 'Use 3D application setting', id: NV_IDS.MAX_PRERENDER, dword: 0 },
+        { key: 'power', label: 'Power management mode', value: 'Normal', id: NV_IDS.POWER_MODE, dword: 5 },
+        { key: 'tex_quality', label: 'Texture filtering - Quality', value: 'Quality', id: NV_IDS.TEX_QUALITY, dword: 0 },
+        { key: 'trilinear', label: 'Texture filtering - Trilinear optimization', value: 'On (default)', id: NV_IDS.TRILINEAR_OPT, dword: 0 },
+        { key: 'aniso_opt', label: 'Texture filtering - Anisotropic sample opt.', value: 'Off (default)', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 0 },
+        { key: 'neg_lod', label: 'Texture filtering - Negative LOD bias', value: 'Allow (default)', id: NV_IDS.NEG_LOD_BIAS, dword: 0 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Application-controlled', id: NV_IDS.ANISO_MODE, dword: 0 },
+        { key: 'aa_mode', label: 'Antialiasing - Mode & FXAA', value: 'Application-controlled', id: NV_IDS.AA_MODE, dword: 0, extra: { id: NV_IDS.FXAA, dword: 0 } },
+        { key: 'aa_gamma', label: 'Antialiasing - Gamma & Transparency', value: 'Driver default', id: NV_IDS.AA_GAMMA, dword: 1, extra: { id: NV_IDS.AA_TRANSPARENCY, dword: 0 } },
+        { key: 'ao', label: 'Ambient Occlusion', value: 'Driver default (Off)', id: NV_IDS.AMBIENT_OCCLUSION, dword: 0 },
+        { key: 'vsync', label: 'Vertical sync & Triple buffering', value: 'Use 3D application setting', id: NV_IDS.VSYNC, dword: 0x60925292, extra: { id: NV_IDS.TRIPLE_BUFFER, dword: 0 } },
+        { key: 'threaded', label: 'Threaded optimization', value: 'Auto', id: NV_IDS.THREADED_OPT, dword: 0 },
+        { key: 'refresh', label: 'Preferred refresh rate', value: 'Application-controlled', id: NV_IDS.PREF_REFRESH, dword: 0 },
+        { key: 'shader_cache', label: 'Shader Cache Size', value: 'Driver default', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0 },
       ],
       native: [
-        { label: 'Low latency mode', value: 'On', id: NV_IDS.LOW_LATENCY_ULL, dword: 1 },
-        { label: 'Power management mode', value: 'Prefer maximum performance', id: NV_IDS.POWER_MODE, dword: 1 },
-        { label: 'Texture filtering — Quality', value: 'High quality', id: NV_IDS.TEX_QUALITY, dword: 0xfffffff6 },
-        { label: 'Trilinear optimization', value: 'Off (pure trilinear)', id: NV_IDS.TRILINEAR_OPT, dword: 1 },
-        { label: 'Anisotropic sample optimization', value: 'Off (full sampling)', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 0 },
-        { label: 'Negative LOD bias', value: 'Clamp', id: NV_IDS.NEG_LOD_BIAS, dword: 1 },
-        { label: 'Anisotropic filtering', value: '16x', id: NV_IDS.ANISO_MODE, dword: 1, extra: { id: NV_IDS.ANISO_LEVEL, dword: 16 } },
-        { label: 'Antialiasing & FXAA', value: 'Application-controlled / FXAA Off', id: NV_IDS.AA_MODE, dword: 0, extra: { id: NV_IDS.FXAA, dword: 0 } },
-        { label: 'Vertical sync', value: 'Use 3D application setting', id: NV_IDS.VSYNC, dword: 0x60925292 },
-        { label: 'Threaded optimization', value: 'Auto', id: NV_IDS.THREADED_OPT, dword: 0 },
-        { label: 'Preferred refresh rate', value: 'Highest available', id: NV_IDS.PREF_REFRESH, dword: 1 },
-        { label: 'Shader cache size', value: 'Unlimited', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0xffffffff },
+        { key: 'low_latency', label: 'Low Latency Mode', value: 'On', id: NV_IDS.LOW_LATENCY_ULL, dword: 1 },
+        { key: 'power', label: 'Power management mode', value: 'Prefer maximum performance', id: NV_IDS.POWER_MODE, dword: 1 },
+        { key: 'tex_quality', label: 'Texture filtering - Quality', value: 'High quality', id: NV_IDS.TEX_QUALITY, dword: 0xfffffff6 },
+        { key: 'trilinear', label: 'Texture filtering - Trilinear optimization', value: 'Off (pure trilinear)', id: NV_IDS.TRILINEAR_OPT, dword: 1 },
+        { key: 'aniso_opt', label: 'Texture filtering - Anisotropic sample opt.', value: 'Off (full sampling)', id: NV_IDS.ANISO_SAMPLE_OPT, dword: 0 },
+        { key: 'neg_lod', label: 'Texture filtering - Negative LOD bias', value: 'Clamp', id: NV_IDS.NEG_LOD_BIAS, dword: 1 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: '16x', id: NV_IDS.ANISO_MODE, dword: 1, extra: { id: NV_IDS.ANISO_LEVEL, dword: 16 } },
+        { key: 'aa_mode', label: 'Antialiasing - Mode & FXAA', value: 'App-controlled / FXAA Off', id: NV_IDS.AA_MODE, dword: 0, extra: { id: NV_IDS.FXAA, dword: 0 } },
+        { key: 'aa_gamma', label: 'Antialiasing - Gamma & Transparency', value: 'On / App-controlled', id: NV_IDS.AA_GAMMA, dword: 1, extra: { id: NV_IDS.AA_TRANSPARENCY, dword: 0 } },
+        { key: 'vsync', label: 'Vertical sync', value: 'Use 3D application setting', id: NV_IDS.VSYNC, dword: 0x60925292 },
+        { key: 'threaded', label: 'Threaded optimization', value: 'Auto', id: NV_IDS.THREADED_OPT, dword: 0 },
+        { key: 'refresh', label: 'Preferred refresh rate', value: 'Highest available', id: NV_IDS.PREF_REFRESH, dword: 1 },
+        { key: 'shader_cache', label: 'Shader Cache Size', value: 'Unlimited', id: NV_IDS.SHADER_CACHE_SIZE, dword: 0xffffffff },
       ],
     },
   },
 
   amd: {
     label: 'AMD Radeon',
-    driverName: 'AMD Software: Adrenalin (UMD Registry)',
+    driverName: 'AMD Software: Adrenalin — Global Graphics (UMD)',
     presets: {
       ultra_low: [
-        { label: 'Radeon Anti-Lag', value: 'Enabled', regKey: 'AntiLag_DEF', regVal: '1', regType: 'String' },
-        { label: 'Texture filtering quality', value: 'Performance', regKey: 'TFQ', regVal: '2', regType: 'String' },
-        { label: 'Surface format optimization', value: 'Enabled', regKey: 'SurfaceFormatReplacements', regVal: '1', regType: 'String' },
-        { label: 'Tessellation mode', value: 'Override off', regKey: 'Tessellation_OPTION', regVal: '2', regType: 'String', extraReg: { key: 'Tessellation', val: '0' } },
-        { label: 'Wait for vertical refresh', value: 'Always off', regKey: 'VSyncControl', regVal: '0', regType: 'String' },
-        { label: 'Flip queue size', value: '1 frame', regKey: 'FlipQueueSize', regVal: '1', regType: 'HexByte' },
-        { label: 'Anisotropic filtering', value: 'Off (application-controlled)', regKey: 'AnisoType', regVal: '0', regType: 'String' },
-        { label: 'Shader cache', value: 'On', regKey: 'ShaderCache', regVal: '2', regType: 'HexByte' },
-        { label: 'Ultra Low Power State (ULPS)', value: 'Disabled', regKey: 'EnableUlps', regVal: 0, regType: 'RootDWord' },
+        { key: 'antilag', label: 'Radeon Anti-Lag', value: 'Enabled', regKey: 'AntiLag_DEF', regVal: '1', regType: 'String' },
+        { key: 'tfq', label: 'Texture filtering quality', value: 'Performance', regKey: 'TFQ', regVal: '2', regType: 'String' },
+        { key: 'surface_opt', label: 'Surface format optimization', value: 'Enabled', regKey: 'SurfaceFormatReplacements', regVal: '1', regType: 'String' },
+        { key: 'tessellation', label: 'Tessellation mode', value: 'Override off', regKey: 'Tessellation_OPTION', regVal: '2', regType: 'String', extraReg: { key: 'Tessellation', val: '0' } },
+        { key: 'vsync', label: 'Wait for vertical refresh', value: 'Always off', regKey: 'VSyncControl', regVal: '0', regType: 'String' },
+        { key: 'flip_queue', label: 'Flip queue size', value: '1 frame', regKey: 'FlipQueueSize', regVal: '1', regType: 'HexByte' },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Off (application-controlled)', regKey: 'AnisoType', regVal: '0', regType: 'String' },
+        { key: 'shader_cache', label: 'Shader cache', value: 'On', regKey: 'ShaderCache', regVal: '2', regType: 'HexByte' },
+        { key: 'ulps', label: 'Ultra Low Power State (ULPS)', value: 'Disabled', regKey: 'EnableUlps', regVal: 0, regType: 'RootDWord' },
       ],
       low: [
-        { label: 'Radeon Anti-Lag', value: 'Enabled', regKey: 'AntiLag_DEF', regVal: '1', regType: 'String' },
-        { label: 'Texture filtering quality', value: 'Standard', regKey: 'TFQ', regVal: '1', regType: 'String' },
-        { label: 'Surface format optimization', value: 'Enabled', regKey: 'SurfaceFormatReplacements', regVal: '1', regType: 'String' },
-        { label: 'Tessellation mode', value: 'AMD optimized', regKey: 'Tessellation_OPTION', regVal: '0', regType: 'String' },
-        { label: 'Wait for vertical refresh', value: 'Off unless app specifies', regKey: 'VSyncControl', regVal: '1', regType: 'String' },
-        { label: 'Flip queue size', value: '1 frame', regKey: 'FlipQueueSize', regVal: '1', regType: 'HexByte' },
-        { label: 'Anisotropic filtering', value: 'Application-controlled', regKey: 'AnisoType', regVal: '0', regType: 'String' },
-        { label: 'Shader cache', value: 'AMD optimized', regKey: 'ShaderCache', regVal: '1', regType: 'HexByte' },
-        { label: 'Ultra Low Power State (ULPS)', value: 'Disabled', regKey: 'EnableUlps', regVal: 0, regType: 'RootDWord' },
+        { key: 'antilag', label: 'Radeon Anti-Lag', value: 'Enabled', regKey: 'AntiLag_DEF', regVal: '1', regType: 'String' },
+        { key: 'tfq', label: 'Texture filtering quality', value: 'Standard', regKey: 'TFQ', regVal: '1', regType: 'String' },
+        { key: 'surface_opt', label: 'Surface format optimization', value: 'Enabled', regKey: 'SurfaceFormatReplacements', regVal: '1', regType: 'String' },
+        { key: 'tessellation', label: 'Tessellation mode', value: 'AMD optimized', regKey: 'Tessellation_OPTION', regVal: '0', regType: 'String' },
+        { key: 'vsync', label: 'Wait for vertical refresh', value: 'Off unless app specifies', regKey: 'VSyncControl', regVal: '1', regType: 'String' },
+        { key: 'flip_queue', label: 'Flip queue size', value: '1 frame', regKey: 'FlipQueueSize', regVal: '1', regType: 'HexByte' },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Application-controlled', regKey: 'AnisoType', regVal: '0', regType: 'String' },
+        { key: 'shader_cache', label: 'Shader cache', value: 'AMD optimized', regKey: 'ShaderCache', regVal: '1', regType: 'HexByte' },
+        { key: 'ulps', label: 'Ultra Low Power State (ULPS)', value: 'Disabled', regKey: 'EnableUlps', regVal: 0, regType: 'RootDWord' },
       ],
       stock: [
-        { label: 'Radeon Anti-Lag', value: 'Driver default', regKey: 'AntiLag_DEF', regVal: '0', regType: 'String' },
-        { label: 'Texture filtering quality', value: 'Standard (default)', regKey: 'TFQ', regVal: '1', regType: 'String' },
-        { label: 'Surface format optimization', value: 'Default', regKey: 'SurfaceFormatReplacements', regVal: '1', regType: 'String' },
-        { label: 'Tessellation mode', value: 'AMD optimized', regKey: 'Tessellation_OPTION', regVal: '0', regType: 'String' },
-        { label: 'Wait for vertical refresh', value: 'Off unless app specifies', regKey: 'VSyncControl', regVal: '1', regType: 'String' },
-        { label: 'Flip queue size', value: 'Default (3)', regKey: 'FlipQueueSize', regVal: '3', regType: 'HexByte' },
-        { label: 'Anisotropic filtering', value: 'Application-controlled', regKey: 'AnisoType', regVal: '0', regType: 'String' },
-        { label: 'Shader cache', value: 'AMD optimized', regKey: 'ShaderCache', regVal: '1', regType: 'HexByte' },
-        { label: 'Ultra Low Power State (ULPS)', value: 'Default (Enabled)', regKey: 'EnableUlps', regVal: 1, regType: 'RootDWord' },
+        { key: 'antilag', label: 'Radeon Anti-Lag', value: 'Driver default', regKey: 'AntiLag_DEF', regVal: '0', regType: 'String' },
+        { key: 'tfq', label: 'Texture filtering quality', value: 'Standard (default)', regKey: 'TFQ', regVal: '1', regType: 'String' },
+        { key: 'surface_opt', label: 'Surface format optimization', value: 'Default', regKey: 'SurfaceFormatReplacements', regVal: '1', regType: 'String' },
+        { key: 'tessellation', label: 'Tessellation mode', value: 'AMD optimized', regKey: 'Tessellation_OPTION', regVal: '0', regType: 'String' },
+        { key: 'vsync', label: 'Wait for vertical refresh', value: 'Off unless app specifies', regKey: 'VSyncControl', regVal: '1', regType: 'String' },
+        { key: 'flip_queue', label: 'Flip queue size', value: 'Default (3)', regKey: 'FlipQueueSize', regVal: '3', regType: 'HexByte' },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Application-controlled', regKey: 'AnisoType', regVal: '0', regType: 'String' },
+        { key: 'shader_cache', label: 'Shader cache', value: 'AMD optimized', regKey: 'ShaderCache', regVal: '1', regType: 'HexByte' },
+        { key: 'ulps', label: 'Ultra Low Power State (ULPS)', value: 'Default (Enabled)', regKey: 'EnableUlps', regVal: 1, regType: 'RootDWord' },
       ],
       native: [
-        { label: 'Radeon Anti-Lag', value: 'Enabled', regKey: 'AntiLag_DEF', regVal: '1', regType: 'String' },
-        { label: 'Texture filtering quality', value: 'High quality', regKey: 'TFQ', regVal: '0', regType: 'String' },
-        { label: 'Surface format optimization', value: 'Disabled (full precision)', regKey: 'SurfaceFormatReplacements', regVal: '0', regType: 'String' },
-        { label: 'Tessellation mode', value: 'Use application settings', regKey: 'Tessellation_OPTION', regVal: '1', regType: 'String' },
-        { label: 'Wait for vertical refresh', value: 'Use application settings', regKey: 'VSyncControl', regVal: '1', regType: 'String' },
-        { label: 'Anisotropic filtering', value: '16x', regKey: 'AnisoType', regVal: '2', regType: 'String', extraReg: { key: 'AnisoDegree', val: '16' } },
-        { label: 'Shader cache', value: 'AMD optimized', regKey: 'ShaderCache', regVal: '1', regType: 'HexByte' },
-        { label: 'Ultra Low Power State (ULPS)', value: 'Disabled', regKey: 'EnableUlps', regVal: 0, regType: 'RootDWord' },
+        { key: 'antilag', label: 'Radeon Anti-Lag', value: 'Enabled', regKey: 'AntiLag_DEF', regVal: '1', regType: 'String' },
+        { key: 'tfq', label: 'Texture filtering quality', value: 'High quality', regKey: 'TFQ', regVal: '0', regType: 'String' },
+        { key: 'surface_opt', label: 'Surface format optimization', value: 'Disabled (full precision)', regKey: 'SurfaceFormatReplacements', regVal: '0', regType: 'String' },
+        { key: 'tessellation', label: 'Tessellation mode', value: 'Use application settings', regKey: 'Tessellation_OPTION', regVal: '1', regType: 'String' },
+        { key: 'vsync', label: 'Wait for vertical refresh', value: 'Use application settings', regKey: 'VSyncControl', regVal: '1', regType: 'String' },
+        { key: 'aniso', label: 'Anisotropic filtering', value: '16x', regKey: 'AnisoType', regVal: '2', regType: 'String', extraReg: { key: 'AnisoDegree', val: '16' } },
+        { key: 'shader_cache', label: 'Shader cache', value: 'AMD optimized', regKey: 'ShaderCache', regVal: '1', regType: 'HexByte' },
+        { key: 'ulps', label: 'Ultra Low Power State (ULPS)', value: 'Disabled', regKey: 'EnableUlps', regVal: 0, regType: 'RootDWord' },
       ],
     },
   },
 
   intel: {
     label: 'Intel Arc / Graphics',
-    driverName: 'Intel Graphics Software (Driver Registry)',
+    driverName: 'Intel Graphics Software — Global 3D Settings',
     presets: {
       ultra_low: [
-        { label: 'Low latency mode', value: 'On + Boost', regKey: 'LowLatencyMode', regVal: 2 },
-        { label: 'Texture filtering quality', value: 'Performance', regKey: 'TextureFilteringQuality', regVal: 2 },
-        { label: 'Vertical sync', value: 'Always off', regKey: 'VerticalSync', regVal: 0 },
-        { label: 'Anisotropic filtering', value: 'Off', regKey: 'AnisotropicFiltering', regVal: 0 },
-        { label: 'Adaptive tessellation', value: 'Off', regKey: 'AdaptiveTessellation', regVal: 0 },
-        { label: 'Display power saving', value: 'Off', regKey: 'PowerConservation', regVal: 0 },
+        { key: 'low_latency', label: 'Low latency mode', value: 'On + Boost', regKey: 'LowLatencyMode', regVal: 2 },
+        { key: 'tex_quality', label: 'Texture filtering quality', value: 'Performance', regKey: 'TextureFilteringQuality', regVal: 2 },
+        { key: 'vsync', label: 'Vertical sync', value: 'Always off', regKey: 'VerticalSync', regVal: 0 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Off', regKey: 'AnisotropicFiltering', regVal: 0 },
+        { key: 'tessellation', label: 'Adaptive tessellation', value: 'Off', regKey: 'AdaptiveTessellation', regVal: 0 },
+        { key: 'power_save', label: 'Display power saving', value: 'Off', regKey: 'PowerConservation', regVal: 0 },
       ],
       low: [
-        { label: 'Low latency mode', value: 'On', regKey: 'LowLatencyMode', regVal: 1 },
-        { label: 'Texture filtering quality', value: 'Balanced', regKey: 'TextureFilteringQuality', regVal: 1 },
-        { label: 'Vertical sync', value: 'Application choice', regKey: 'VerticalSync', regVal: 1 },
-        { label: 'Anisotropic filtering', value: 'Application choice', regKey: 'AnisotropicFiltering', regVal: 0 },
-        { label: 'Adaptive tessellation', value: 'On', regKey: 'AdaptiveTessellation', regVal: 1 },
-        { label: 'Display power saving', value: 'Off', regKey: 'PowerConservation', regVal: 0 },
+        { key: 'low_latency', label: 'Low latency mode', value: 'On', regKey: 'LowLatencyMode', regVal: 1 },
+        { key: 'tex_quality', label: 'Texture filtering quality', value: 'Balanced', regKey: 'TextureFilteringQuality', regVal: 1 },
+        { key: 'vsync', label: 'Vertical sync', value: 'Application choice', regKey: 'VerticalSync', regVal: 1 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Application choice', regKey: 'AnisotropicFiltering', regVal: 0 },
+        { key: 'tessellation', label: 'Adaptive tessellation', value: 'On', regKey: 'AdaptiveTessellation', regVal: 1 },
+        { key: 'power_save', label: 'Display power saving', value: 'Off', regKey: 'PowerConservation', regVal: 0 },
       ],
       stock: [
-        { label: 'Low latency mode', value: 'Driver default (Off)', regKey: 'LowLatencyMode', regVal: 0 },
-        { label: 'Texture filtering quality', value: 'Balanced (default)', regKey: 'TextureFilteringQuality', regVal: 1 },
-        { label: 'Vertical sync', value: 'Application choice', regKey: 'VerticalSync', regVal: 1 },
-        { label: 'Anisotropic filtering', value: 'Application choice', regKey: 'AnisotropicFiltering', regVal: 0 },
-        { label: 'Adaptive tessellation', value: 'Driver default', regKey: 'AdaptiveTessellation', regVal: 1 },
-        { label: 'Display power saving', value: 'Driver default', regKey: 'PowerConservation', regVal: 1 },
+        { key: 'low_latency', label: 'Low latency mode', value: 'Driver default (Off)', regKey: 'LowLatencyMode', regVal: 0 },
+        { key: 'tex_quality', label: 'Texture filtering quality', value: 'Balanced (default)', regKey: 'TextureFilteringQuality', regVal: 1 },
+        { key: 'vsync', label: 'Vertical sync', value: 'Application choice', regKey: 'VerticalSync', regVal: 1 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: 'Application choice', regKey: 'AnisotropicFiltering', regVal: 0 },
+        { key: 'tessellation', label: 'Adaptive tessellation', value: 'Driver default', regKey: 'AdaptiveTessellation', regVal: 1 },
+        { key: 'power_save', label: 'Display power saving', value: 'Driver default', regKey: 'PowerConservation', regVal: 1 },
       ],
       native: [
-        { label: 'Low latency mode', value: 'On', regKey: 'LowLatencyMode', regVal: 1 },
-        { label: 'Texture filtering quality', value: 'Quality', regKey: 'TextureFilteringQuality', regVal: 0 },
-        { label: 'Vertical sync', value: 'Application choice', regKey: 'VerticalSync', regVal: 1 },
-        { label: 'Anisotropic filtering', value: '16x', regKey: 'AnisotropicFiltering', regVal: 16 },
-        { label: 'Adaptive tessellation', value: 'Off', regKey: 'AdaptiveTessellation', regVal: 0 },
-        { label: 'Display power saving', value: 'Off', regKey: 'PowerConservation', regVal: 0 },
+        { key: 'low_latency', label: 'Low latency mode', value: 'On', regKey: 'LowLatencyMode', regVal: 1 },
+        { key: 'tex_quality', label: 'Texture filtering quality', value: 'Quality', regKey: 'TextureFilteringQuality', regVal: 0 },
+        { key: 'vsync', label: 'Vertical sync', value: 'Application choice', regKey: 'VerticalSync', regVal: 1 },
+        { key: 'aniso', label: 'Anisotropic filtering', value: '16x', regKey: 'AnisotropicFiltering', regVal: 16 },
+        { key: 'tessellation', label: 'Adaptive tessellation', value: 'Off', regKey: 'AdaptiveTessellation', regVal: 0 },
+        { key: 'power_save', label: 'Display power saving', value: 'Off', regKey: 'PowerConservation', regVal: 0 },
       ],
     },
   },
 };
+
+// Engine-specific adaptations to Global 3D settings when a game benefits from different values
+const GAME_OVERRIDES = {
+  nvidia: {
+    valorant: {
+      ultra_low: {
+        threaded: { value: 'On', dword: 1, reason: 'DX11 UE4 draw-call boost' },
+      },
+      low: {
+        threaded: { value: 'On', dword: 1, reason: 'DX11 UE4 draw-call boost' },
+      },
+      native: {
+        threaded: { value: 'On', dword: 1, reason: 'DX11 UE4 draw-call boost' },
+      },
+    },
+    cs2: {
+      ultra_low: {
+        low_latency: { value: 'On', dword: 1, reason: 'Avoids Ultra vs. Source 2 Reflex conflict' },
+        threaded: { value: 'On', dword: 1, reason: 'Source 2 frame-pacing boost' },
+      },
+      low: {
+        threaded: { value: 'On', dword: 1, reason: 'Source 2 frame-pacing boost' },
+      },
+    },
+    fortnite: {
+      ultra_low: {
+        low_latency: { value: 'On', dword: 1, reason: 'UE5 DX12 defers to in-game Reflex' },
+        threaded: { value: 'Auto', dword: 0, reason: 'DX12 native multi-threading' },
+      },
+      low: {
+        shader_cache: { value: 'Unlimited', dword: 0xffffffff, reason: 'Prevents UE5 shader stutters' },
+      },
+    },
+    apex: {
+      ultra_low: {
+        low_latency: { value: 'On', dword: 1, reason: 'Smoother with Apex Reflex/DX12' },
+        threaded: { value: 'On', dword: 1, reason: 'Source engine frame-time gain' },
+      },
+      low: {
+        threaded: { value: 'On', dword: 1, reason: 'Source engine frame-time gain' },
+      },
+    },
+    r6: {
+      ultra_low: {
+        threaded: { value: 'Auto', dword: 0, reason: 'AnvilNext DX12 threading' },
+      },
+      low: {
+        neg_lod: { value: 'Clamp', dword: 1, reason: 'Sharp long-angle pixel sightlines' },
+      },
+    },
+  },
+  amd: {
+    fortnite: {
+      low: {
+        shader_cache: { value: 'On', regVal: '2', reason: 'Prevents UE5 shader stutters' },
+      },
+    },
+    cs2: {
+      low: {
+        tfq: { value: 'Performance', regVal: '2', reason: 'Higher Source 2 1% lows' },
+      },
+    },
+    apex: {
+      low: {
+        tessellation: { value: 'Override off', regVal: '2', extraReg: { key: 'Tessellation', val: '0' }, reason: 'Reduces BR terrain overhead' },
+      },
+    },
+  },
+  intel: {
+    fortnite: {
+      ultra_low: {
+        low_latency: { value: 'On', regVal: 1, reason: 'Smoother DX12 UE5 frame pacing' },
+      },
+    },
+  },
+};
+
+function resolvePresetSettings(vendor, presetId, gameId = 'all') {
+  const v = VENDOR_PRESETS[vendor] ? vendor : 'nvidia';
+  const base = VENDOR_PRESETS[v].presets[presetId] || [];
+  const gameOverrides = (GAME_OVERRIDES[v] && GAME_OVERRIDES[v][gameId] && GAME_OVERRIDES[v][gameId][presetId]) || {};
+  const profile = getGameProfile(gameId);
+
+  return base.map((item) => {
+    const ov = gameOverrides[item.key];
+    if (!ov) return { ...item, gameTuned: false, gameReason: '' };
+    return {
+      ...item,
+      ...ov,
+      gameTuned: true,
+      gameReason: `${profile.shortName}: ${ov.reason}`,
+    };
+  });
+}
+
+function snapshotSettings(settings) {
+  const map = {};
+  for (const s of settings) map[s.key] = s.value;
+  return map;
+}
 
 function classifyVendor(pnp, name) {
   const s = `${pnp || ''} ${name || ''}`.toUpperCase();
@@ -267,7 +375,6 @@ async function detectGpuDriver() {
     vendor: classifyVendor(g.pnp, g.name),
   }));
 
-  // Prefer discrete NVIDIA/AMD over integrated Intel/AMD graphics
   const primary =
     enriched.find((g) => g.vendor === 'nvidia') ||
     enriched.find((g) => g.vendor === 'amd' && !/Radeon\(TM\)\s*Graphics$/i.test(g.name || '')) ||
@@ -288,34 +395,47 @@ async function detectGpuDriver() {
   };
 }
 
-function getGpu3dCatalog(vendor = 'nvidia') {
+function getGpu3dCatalog(vendor = 'nvidia', gameId = 'all') {
   const v = VENDOR_PRESETS[vendor] ? vendor : 'nvidia';
   return {
     vendor: v,
+    gameId,
     label: VENDOR_PRESETS[v].label,
     driverName: VENDOR_PRESETS[v].driverName,
-    presets: PRESET_META.map((m) => ({
-      ...m,
-      settings: VENDOR_PRESETS[v].presets[m.id].map(({ label, value }) => ({ label, value })),
-    })),
+    presets: PRESET_META.map((m) => {
+      const resolved = resolvePresetSettings(v, m.id, gameId);
+      return {
+        ...m,
+        gameAdjustedCount: resolved.filter((s) => s.gameTuned).length,
+        settings: resolved.map(({ key, label, value, gameTuned, gameReason }) => ({
+          key,
+          label,
+          value,
+          gameTuned,
+          gameReason,
+        })),
+      };
+    }),
   };
 }
 
 /**
- * Build NVAPI DRS C# runner for NVIDIA 3D profile application (Global or per-game profile).
+ * Always applies 3D settings to the Global Settings (Base Profile) in NVIDIA Control Panel,
+ * AND clears any conflicting per-game Program Settings overrides for the selected game
+ * so Global Settings actually take effect.
  */
-function buildNvidiaDrsScript(presetId, settingsList, targetExes, scope) {
+function buildNvidiaGlobalDrsScript(presetId, settingsList, targetExes) {
   const pairs = [];
   for (const s of settingsList) {
-    pairs.push({ id: s.id >>> 0, val: s.dword >>> 0, label: s.label, text: s.value });
+    pairs.push({ id: s.id >>> 0, val: s.dword >>> 0 });
     if (s.extra) {
-      pairs.push({ id: s.extra.id >>> 0, val: s.extra.dword >>> 0, label: `${s.label} (level)`, text: s.value });
+      pairs.push({ id: s.extra.id >>> 0, val: s.extra.dword >>> 0 });
     }
   }
   const pairsCs = pairs
     .map((p) => `new uint[] { 0x${p.id.toString(16).toUpperCase()}u, 0x${p.val.toString(16).toUpperCase()}u }`)
     .join(', ');
-  const exesCs = (scope === 'game' ? targetExes : [])
+  const exesCs = (targetExes || [])
     .map((e) => `"${e.replace(/\\/g, '\\\\').replace(/"/g, '')}"`)
     .join(', ');
   const isStock = presetId === 'stock' ? 'true' : 'false';
@@ -324,9 +444,8 @@ function buildNvidiaDrsScript(presetId, settingsList, targetExes, scope) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
-public static class BareFrameNvDrs {
+public static class BareFrameNvGlobalDrs {
   [DllImport("nvapi64.dll", EntryPoint = "nvapi_QueryInterface", CallingConvention = CallingConvention.Cdecl)]
   private static extern IntPtr QueryInterface(uint id);
 
@@ -369,32 +488,15 @@ public static class BareFrameNvDrs {
       rc = load(sess);
       if (rc != 0) throw new Exception("NVAPI LoadSettings failed (" + rc + ")");
 
-      string[] targetExes = new string[] { ${exesCs} };
-      IntPtr prof = IntPtr.Zero;
-      string targetLabel = "Global Base Profile";
-
-      // Try finding NVIDIA's built-in profile for the selected game first
-      foreach (string exe in targetExes) {
-        byte[] appBuf = new byte[16400];
-        // NVDRS_APPLICATION_V1 version = (1<<16) | 12296 (fallback V4/V3 accepted via size)
-        BitConverter.GetBytes((1u << 16) | 12296u).CopyTo(appBuf, 0);
-        IntPtr foundProf = IntPtr.Zero;
-        if (findApp(sess, exe, out foundProf, appBuf) == 0 && foundProf != IntPtr.Zero) {
-          prof = foundProf;
-          targetLabel = "Game Profile (" + exe + ")";
-          break;
-        }
-      }
-
-      if (prof == IntPtr.Zero) {
-        rc = getBase(sess, out prof);
-        if (rc != 0) throw new Exception("NVAPI GetBaseProfile failed (" + rc + ")");
-      }
+      // 1. Always apply to NVIDIA Global Settings (Base Profile)
+      IntPtr baseProf = IntPtr.Zero;
+      rc = getBase(sess, out baseProf);
+      if (rc != 0) throw new Exception("NVAPI GetBaseProfile failed (" + rc + ")");
 
       uint[][] pairs = new uint[][] { ${pairsCs} };
       bool isStock = ${isStock};
       int applied = 0;
-      int skipped = 0;
+      int clearedConflicts = 0;
       int structSize = 12320;
       uint structVer = (1u << 16) | (uint)structSize;
 
@@ -402,21 +504,33 @@ public static class BareFrameNvDrs {
         uint sid = pair[0];
         uint val = pair[1];
         if (isStock) {
-          int drc = delSetting(sess, prof, sid);
+          int drc = delSetting(sess, baseProf, sid);
           if (drc == 0 || drc == -160) { applied++; continue; }
         }
         byte[] buf = new byte[structSize];
         BitConverter.GetBytes(structVer).CopyTo(buf, 0);
-        BitConverter.GetBytes(sid).CopyTo(buf, 4100);      // settingId
-        BitConverter.GetBytes(0u).CopyTo(buf, 4104);       // NVDRS_DWORD_TYPE = 0
-        BitConverter.GetBytes(val).CopyTo(buf, 8220);      // u32CurrentValue
-        int src = setSetting(sess, prof, buf);
-        if (src == 0) applied++; else skipped++;
+        BitConverter.GetBytes(sid).CopyTo(buf, 4100);
+        BitConverter.GetBytes(0u).CopyTo(buf, 4104);
+        BitConverter.GetBytes(val).CopyTo(buf, 8220);
+        if (setSetting(sess, baseProf, buf) == 0) applied++;
+      }
+
+      // 2. Clear conflicting per-game Program Settings overrides so Global Settings take effect
+      string[] targetExes = new string[] { ${exesCs} };
+      foreach (string exe in targetExes) {
+        byte[] appBuf = new byte[16400];
+        BitConverter.GetBytes((1u << 16) | 12296u).CopyTo(appBuf, 0);
+        IntPtr gameProf = IntPtr.Zero;
+        if (findApp(sess, exe, out gameProf, appBuf) == 0 && gameProf != IntPtr.Zero && gameProf != baseProf) {
+          foreach (uint[] pair in pairs) {
+            if (delSetting(sess, gameProf, pair[0]) == 0) clearedConflicts++;
+          }
+        }
       }
 
       rc = save(sess);
       if (rc != 0) throw new Exception("NVAPI SaveSettings failed (" + rc + ")");
-      return targetLabel + "|" + applied + "|" + skipped;
+      return "NVIDIA Control Panel (Global Settings)|" + applied + "|" + clearedConflicts;
     } finally {
       if (sess != IntPtr.Zero) destroy(sess);
       unload();
@@ -424,11 +538,11 @@ public static class BareFrameNvDrs {
   }
 }
 '@
-[BareFrameNvDrs]::Apply()
+[BareFrameNvGlobalDrs]::Apply()
 `;
 }
 
-function buildAmdUmdScript(presetId, settingsList) {
+function buildAmdUmdScript(settingsList) {
   const backupDir = BACKUP_ROOT.replace(/\\/g, '\\\\');
   const ops = [];
   for (const s of settingsList) {
@@ -464,11 +578,11 @@ function buildAmdUmdScript(presetId, settingsList) {
 
     $applied = 0
     ${ops.join('\n    ')}
-    Write-Output "AMD Adrenalin ($($adapter.PSChildName))|$applied|0"
+    Write-Output "AMD Adrenalin (Global Graphics)|$applied|0"
   `;
 }
 
-function buildIntel3dScript(presetId, settingsList) {
+function buildIntel3dScript(settingsList) {
   const backupDir = BACKUP_ROOT.replace(/\\/g, '\\\\');
   const ops = settingsList.map(
     (s) => `Set-ItemProperty -Path $cfgPath -Name '${s.regKey}' -Type DWord -Value ${s.regVal} -ErrorAction SilentlyContinue; $applied++`
@@ -492,12 +606,11 @@ function buildIntel3dScript(presetId, settingsList) {
 
     $applied = 0
     ${ops.join('\n    ')}
-    Write-Output "Intel Graphics ($($adapter.PSChildName))|$applied|0"
+    Write-Output "Intel Graphics (Global Settings)|$applied|0"
   `;
 }
 
 async function applyWindowsGpuPreference(profile, isStock) {
-  // Set Windows High Performance GPU preference (GpuPreference=2) for detected game executables
   const script = `
     $prefKey = 'HKCU:\\Software\\Microsoft\\DirectX\\UserGpuPreferences'
     if (-not (Test-Path $prefKey)) { New-Item -Path $prefKey -Force | Out-Null }
@@ -531,22 +644,21 @@ async function applyWindowsGpuPreference(profile, isStock) {
   }
 }
 
-async function applyGpu3dPreset({ vendor, presetId, gameId = 'valorant', scope = 'game' }) {
+async function applyGpu3dPreset({ vendor, presetId, gameId = 'valorant' }) {
   const v = VENDOR_PRESETS[vendor] ? vendor : 'nvidia';
-  const preset = VENDOR_PRESETS[v].presets[presetId];
-  if (!preset) throw new Error(`Unknown 3D preset: ${presetId}`);
+  if (!VENDOR_PRESETS[v].presets[presetId]) throw new Error(`Unknown 3D preset: ${presetId}`);
 
   const profile = getGameProfile(gameId);
-  const effectiveScope = profile.id === 'all' ? 'global' : scope;
+  const resolved = resolvePresetSettings(v, presetId, profile.id);
   const targetExes = profile.executables || [];
 
   let script;
   if (v === 'nvidia') {
-    script = buildNvidiaDrsScript(presetId, preset, targetExes, effectiveScope);
+    script = buildNvidiaGlobalDrsScript(presetId, resolved, targetExes);
   } else if (v === 'amd') {
-    script = buildAmdUmdScript(presetId, preset);
+    script = buildAmdUmdScript(resolved);
   } else {
-    script = buildIntel3dScript(presetId, preset);
+    script = buildIntel3dScript(resolved);
   }
 
   const res = await runPS(script, { timeoutMs: 25000 });
@@ -555,19 +667,19 @@ async function applyGpu3dPreset({ vendor, presetId, gameId = 'valorant', scope =
   }
 
   const lastLine = (res.stdout || '').trim().split(/\r?\n/).pop() || '';
-  const [targetLabel = VENDOR_PRESETS[v].driverName, appliedStr = '0', skippedStr = '0'] = lastLine.split('|');
-  const applied = parseInt(appliedStr, 10) || preset.length;
-  const skipped = parseInt(skippedStr, 10) || 0;
+  const [targetLabel = VENDOR_PRESETS[v].driverName, appliedStr = '0', clearedStr = '0'] = lastLine.split('|');
+  const applied = parseInt(appliedStr, 10) || resolved.length;
+  const clearedConflicts = parseInt(clearedStr, 10) || 0;
 
   const gpuPrefCount = await applyWindowsGpuPreference(profile, presetId === 'stock');
 
-  // Persist active preset per vendor + game
   const saved = readSavedState();
   saved[v] = {
     presetId,
     gameId: profile.id,
-    scope: effectiveScope,
+    gameShortName: profile.shortName,
     targetLabel,
+    snapshot: snapshotSettings(resolved),
     appliedAt: new Date().toISOString(),
   };
   writeSavedState(saved);
@@ -578,9 +690,9 @@ async function applyGpu3dPreset({ vendor, presetId, gameId = 'valorant', scope =
     presetId,
     targetLabel,
     applied,
-    skipped,
+    clearedConflicts,
     gpuPrefCount,
-    requiresRestart: v !== 'nvidia', // NVAPI DRS applies immediately to next game launch; AMD/Intel UMD benefits from restart
+    requiresRestart: v !== 'nvidia',
   };
 }
 
@@ -588,4 +700,5 @@ module.exports = {
   detectGpuDriver,
   getGpu3dCatalog,
   applyGpu3dPreset,
+  resolvePresetSettings,
 };
