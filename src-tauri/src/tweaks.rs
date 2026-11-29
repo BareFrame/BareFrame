@@ -454,34 +454,21 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
         TweakDef {
             meta: TweakMeta {
                 id: "usb_power".into(),
-                name: "USB power & XHCI MSI-X interrupts".into(),
+                name: "USB & HID power-saving".into(),
                 group: "Input & USB".into(),
                 category: "Input & Peripherals".into(),
                 impact: "MED".into(),
                 safety: "Anti-Cheat Safe".into(),
                 requires_reboot: false,
                 opt_in: false,
-                description: "Disables device power-saving across all USB Root Hubs, mice, and keyboards, and enables MSI-X interrupts on capable PCIe USB XHCI host controllers to eliminate high-polling DPC spikes.".into(),
+                description: "Disables device power-saving across all USB Root Hubs, mice, and keyboards to prevent suspend-related input stutter and dropped keystrokes.".into(),
             },
             apply_ps: r#"
                 $cnt = 0
                 Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable | Where-Object { $_.InstanceName -match 'USB|HID' -and $_.Enable -eq $true } | ForEach-Object {
                   try { Set-CimInstance -InputObject $_ -Property @{ Enable = $false } -ErrorAction Stop; $cnt++ } catch {}
                 }
-                $xhci = 0
-                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' -ErrorAction SilentlyContinue | ForEach-Object {
-                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
-                    $svc = (Get-ItemProperty $_.PSPath -Name 'Service' -ErrorAction SilentlyContinue).Service
-                    if ($svc -eq 'USBXHCI') {
-                      $msiPath = Join-Path $_.PSPath 'Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
-                      if (Test-Path $msiPath) {
-                        Set-ItemProperty -Path $msiPath -Name 'MSISupported' -Type DWord -Value 1 -ErrorAction SilentlyContinue
-                        $xhci++
-                      }
-                    }
-                  }
-                }
-                Write-Output "[OK] Disabled power-saving on $cnt USB/HID devices; enabled MSI-X on $xhci USB XHCI controller(s)"
+                Write-Output "[OK] Disabled power-saving on $cnt USB/HID devices"
             "#.into(),
             revert_ps: r#"
                 $cnt = 0

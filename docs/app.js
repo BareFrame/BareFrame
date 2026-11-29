@@ -158,14 +158,14 @@ const TWEAKS_DATA = [
   },
   {
     id: 'usb_power',
-    name: 'USB power & XHCI MSI-X interrupts',
+    name: 'USB & HID power-saving',
     category: 'Input & USB',
     filterGroup: 'Power & Hardware',
     reboot: 'Instant',
     opt: false,
-    log: '[OK] Disabled power-saving on USB/HID devices & enabled MSI-X on XHCI controller',
-    desc: 'Disables device power-saving across USB Root Hubs, mice, and keyboards, and enables MSI-X interrupts on capable PCIe USB XHCI host controllers.',
-    commands: 'WMI root\\wmi -> MSPower_DeviceEnable (USB|HID) -> Enable=$false\nHKLM\\...\\Enum\\PCI (Service=USBXHCI) -> MSISupported=1',
+    log: '[OK] Disabled power-saving on USB/HID devices',
+    desc: 'Disables device power-saving across USB Root Hubs, mice, and keyboards to prevent suspend-related input stutter.',
+    commands: 'WMI root\\wmi -> MSPower_DeviceEnable (USB|HID) -> Enable=$false',
     revert: 'Re-enables MSPower_DeviceEnable = $true on modified USB and HID devices.',
   },
   {
