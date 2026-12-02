@@ -25,6 +25,25 @@ pub struct TweakDef {
     pub revert_ps: String,
 }
 
+const PS_REG_HELPERS: &str = r#"
+function Ensure-RegKey([string]$Path) {
+  if (Test-Path -LiteralPath $Path) { return }
+  $parent = Split-Path -Path $Path -Parent
+  if ($parent -and -not (Test-Path -LiteralPath $parent)) { Ensure-RegKey $parent }
+  New-Item -Path $Path | Out-Null
+}
+function Set-RegDefaultIfMissing([string]$Path, [string]$Name, [string]$Type, $Value) {
+  Ensure-RegKey $Path
+  $cur = Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction SilentlyContinue
+  if ($null -eq $cur -or ($cur.PSObject.Properties.Name -notcontains $Name)) {
+    Set-ItemProperty -LiteralPath $Path -Name $Name -Type $Type -Value $Value
+  }
+}
+function Write-Utf8NoBom([string]$FilePath, [string]$Content) {
+  [System.IO.File]::WriteAllText($FilePath, $Content, (New-Object System.Text.UTF8Encoding $false))
+}
+"#;
+
 const STEAM_DISCOVERY_PS: &str = r#"
   $steamRoots = @('C:\Program Files (x86)\Steam', 'C:\Program Files\Steam', 'D:\SteamLibrary', 'E:\SteamLibrary')
   $vdf = 'C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf'
@@ -94,12 +113,12 @@ fn build_game_config_tweak(profile: &GameProfile) -> TweakDef {
                     Get-ChildItem $root -Recurse -Filter 'GameUserSettings.ini' | Where-Object { $_.FullName -notmatch '_backup' } | ForEach-Object {
                       $txt = Get-Content $_.FullName -Raw
                       $upd = [regex]::Replace($txt, '(?m)^(sg\.[A-Za-z]+Quality)=[1-9]\d*', '$1=0')
-                      if ($upd -ne $txt) { Set-Content $_.FullName -Value $upd -NoNewline -Encoding UTF8; $c1++ }
+                      if ($upd -ne $txt) { Write-Utf8NoBom $_.FullName $upd; $c1++ }
                     }
                     Get-ChildItem $root -Recurse -Filter 'RiotUserSettings.ini' | Where-Object { $_.FullName -notmatch '_backup' } | ForEach-Object {
                       $txt = Get-Content $_.FullName -Raw
                       $upd = $txt -replace 'EAresBoolSettingName::ImproveClarity=True', 'EAresBoolSettingName::ImproveClarity=False'
-                      if ($upd -ne $txt) { Set-Content $_.FullName -Value $upd -NoNewline -Encoding UTF8; $c2++ }
+                      if ($upd -ne $txt) { Write-Utf8NoBom $_.FullName $upd; $c2++ }
                     }
                     Write-Output "[OK] Updated VALORANT configs ($c1 GameUserSettings, $c2 RiotUserSettings)"
                   } else {
@@ -120,7 +139,7 @@ fn build_game_config_tweak(profile: &GameProfile) -> TweakDef {
                 }}
                 if ($exe) {{
                   $layers = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
-                  New-Item -Path $layers -Force | Out-Null
+                  Ensure-RegKey $layers
                   Set-ItemProperty -Path $layers -Name $exe -Type String -Value '~ DISABLEDXMAXIMIZEDWINDOWEDMODE HIGHDPIAWARE'
                   Write-Output "[OK] Disabled Fullscreen Optimizations & enabled High-DPI override on $exe"
                 }} else {{
@@ -151,7 +170,7 @@ fn build_game_config_tweak(profile: &GameProfile) -> TweakDef {
                     $upd = [regex]::Replace($upd, '(?m)^bShowGrass=True', 'bShowGrass=False')
                     $upd = [regex]::Replace($upd, '(?m)^bMotionBlur=True', 'bMotionBlur=False')
                     $upd = [regex]::Replace($upd, '(?m)^bDisableMouseAcceleration=False', 'bDisableMouseAcceleration=True')
-                    if ($upd -ne $txt) { Set-Content $ini -Value $upd -NoNewline -Encoding UTF8 }
+                    if ($upd -ne $txt) { Write-Utf8NoBom $ini $upd }
                     if ($wasRO) { Set-ItemProperty -Path $ini -Name IsReadOnly -Value $true }
                     Write-Output '[OK] Updated Fortnite GameUserSettings.ini (bShowGrass=False, bMotionBlur=False, MouseAccel OFF)'
                   } else {
@@ -166,7 +185,7 @@ fn build_game_config_tweak(profile: &GameProfile) -> TweakDef {
             apply_ps: format!(
                 r#"{STEAM_DISCOVERY_PS}
                 $layers = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
-                New-Item -Path $layers -Force | Out-Null
+                Ensure-RegKey $layers
                 $patched = 0
                 foreach ($r in $steamRoots) {{
                   foreach ($bin in @('r5apex.exe', 'r5apex_dx12.exe')) {{
@@ -184,7 +203,7 @@ fn build_game_config_tweak(profile: &GameProfile) -> TweakDef {
                   $upd = $txt -replace '"setting\.mat_vsync_mode"\s+"\d+"', '"setting.mat_vsync_mode" "0"'
                   $upd = $upd -replace '"setting\.dvs_enable"\s+"\d+"', '"setting.dvs_enable" "0"'
                   $upd = $upd -replace '"setting\.mat_backbuffer_count"\s+"\d+"', '"setting.mat_backbuffer_count" "0"'
-                  if ($upd -ne $txt) {{ Set-Content $cfg -Value $upd -NoNewline -Encoding UTF8 }}
+                  if ($upd -ne $txt) {{ Write-Utf8NoBom $cfg $upd }}
                   $cfgDone = $true
                 }}
                 if ($patched -gt 0 -or $cfgDone) {{
@@ -215,7 +234,7 @@ fn build_game_config_tweak(profile: &GameProfile) -> TweakDef {
                     $upd = [regex]::Replace($upd, '(?m)^MotionBlur=\d+', 'MotionBlur=0')
                     $upd = [regex]::Replace($upd, '(?m)^LensEffects=\d+', 'LensEffects=0')
                     $upd = [regex]::Replace($upd, '(?m)^ZoomInDepthOfField=\d+', 'ZoomInDepthOfField=0')
-                    if ($upd -ne $txt) { Set-Content $_.FullName -Value $upd -NoNewline -Encoding UTF8; $cnt++ }
+                    if ($upd -ne $txt) { Write-Utf8NoBom $_.FullName $upd; $cnt++ }
                   }
                   Write-Output "[OK] Updated $cnt Rainbow Six Siege GameSettings.ini file(s)"
                 } else {
@@ -263,6 +282,8 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             apply_ps: r#"
                 $mmcss = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
                 $games = "$mmcss\Tasks\Games"
+                Ensure-RegKey $mmcss
+                Ensure-RegKey $games
                 Set-ItemProperty -Path $mmcss -Name 'SystemResponsiveness' -Type DWord -Value 0
                 Set-ItemProperty -Path $mmcss -Name 'NetworkThrottlingIndex' -Type DWord -Value 0xffffffff
                 Set-ItemProperty -Path $games -Name 'GPU Priority' -Type DWord -Value 8
@@ -275,11 +296,12 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             revert_ps: r#"
                 $mmcss = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
                 $games = "$mmcss\Tasks\Games"
-                Set-ItemProperty -Path $mmcss -Name 'SystemResponsiveness' -Type DWord -Value 20
-                Set-ItemProperty -Path $games -Name 'Priority' -Type DWord -Value 2
-                Set-ItemProperty -Path $games -Name 'Scheduling Category' -Type String -Value 'Medium'
-                Set-ItemProperty -Path $games -Name 'SFIO Priority' -Type String -Value 'Normal'
-                Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl' -Name 'Win32PrioritySeparation' -Type DWord -Value 2
+                Set-ItemProperty -Path $mmcss -Name 'SystemResponsiveness' -Type DWord -Value 20 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $mmcss -Name 'NetworkThrottlingIndex' -Type DWord -Value 10 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $games -Name 'Priority' -Type DWord -Value 2 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $games -Name 'Scheduling Category' -Type String -Value 'Medium' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $games -Name 'SFIO Priority' -Type String -Value 'Normal' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl' -Name 'Win32PrioritySeparation' -Type DWord -Value 2 -ErrorAction SilentlyContinue
                 Write-Output '[REVERT] Restored default MMCSS & Win32PrioritySeparation'
             "#.into(),
         },
@@ -296,18 +318,22 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 description: "Enables GlobalTimerResolutionRequests=1, disables Windows Power Throttling, keeps kernel pages in physical memory (>=16 GB RAM), and disables dynamic tick on desktops.".into(),
             },
             apply_ps: r#"
+                Ensure-RegKey 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel'
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\kernel' -Name 'GlobalTimerResolutionRequests' -Type DWord -Value 1
-                New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling'
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling' -Name 'PowerThrottlingOff' -Type DWord -Value 1
                 $os = Get-CimInstance Win32_OperatingSystem
+                $pagedOff = $false
                 if (($os.TotalVisibleMemorySize / 1MB) -ge 15) {
                   Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'DisablePagingExecutive' -Type DWord -Value 1
+                  $pagedOff = $true
                 }
+                $peTxt = if ($pagedOff) { ', DisablePagingExecutive=1' } else { '' }
                 if (-not (Get-CimInstance Win32_Battery)) {
                   bcdedit /set disabledynamictick yes | Out-Null
-                  Write-Output '[OK] GlobalTimerRes=1, PowerThrottlingOff=1, DisablePagingExecutive=1, DynamicTick=Off'
+                  Write-Output "[OK] GlobalTimerRes=1, PowerThrottlingOff=1$peTxt, DynamicTick=Off"
                 } else {
-                  Write-Output '[OK] GlobalTimerRes=1, PowerThrottlingOff=1 (Laptop detected: DynamicTick left default)'
+                  Write-Output "[OK] GlobalTimerRes=1, PowerThrottlingOff=1$peTxt (Laptop detected: DynamicTick left default)"
                 }
             "#.into(),
             revert_ps: r#"
@@ -331,16 +357,25 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 description: "Activates Ultimate or High Performance power plan, disables processor core parking, sets Aggressive boost mode, prefers P-cores on hybrid CPUs, and disables PCIe Link State Power Management.".into(),
             },
             apply_ps: r#"
-                $plans = powercfg /list
-                if ($plans -notmatch 'Ultimate Performance') {
-                  powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>$null | Out-Null
-                  $plans = powercfg /list
+                $plans = (powercfg /list) -join "`n"
+                $targetGuid = $null
+                $mUlt = [regex]::Match($plans, '([0-9a-f-]{36})\s+\(Ultimate Performance\)', 'IgnoreCase')
+                if ($mUlt.Success) {
+                  $targetGuid = $mUlt.Groups[1].Value
+                } else {
+                  $dup = (powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 2>$null) -join "`n"
+                  $mDup = [regex]::Match($dup, '([0-9a-f-]{36})', 'IgnoreCase')
+                  if ($mDup.Success) { $targetGuid = $mDup.Groups[1].Value }
                 }
-                $match = [regex]::Match(($plans -join "`n"), '([0-9a-f-]{36})\s+\(Ultimate Performance\)', 'IgnoreCase')
-                if (-not $match.Success) {
-                  $match = [regex]::Match(($plans -join "`n"), '([0-9a-f-]{36})\s+\(High performance\)', 'IgnoreCase')
+                if (-not $targetGuid) {
+                  if ($plans -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c') {
+                    $targetGuid = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+                  } else {
+                    $mHi = [regex]::Match($plans, '([0-9a-f-]{36})\s+\(High performance\)', 'IgnoreCase')
+                    if ($mHi.Success) { $targetGuid = $mHi.Groups[1].Value }
+                  }
                 }
-                if ($match.Success) { powercfg /setactive $match.Groups[1].Value | Out-Null }
+                if ($targetGuid) { powercfg /setactive $targetGuid | Out-Null }
                 $subProc = '54533251-82be-4824-96c1-47b60b740d00'
                 powercfg /setacvalueindex SCHEME_CURRENT $subProc 0cc5b647-c1df-4637-891a-dec35c318583 100 2>$null | Out-Null
                 powercfg /setacvalueindex SCHEME_CURRENT $subProc 0cc5b647-c1df-4637-891a-dec35c318584 100 2>$null | Out-Null
@@ -355,8 +390,9 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 $subProc = '54533251-82be-4824-96c1-47b60b740d00'
                 powercfg /setacvalueindex SCHEME_CURRENT $subProc 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 2>$null | Out-Null
                 powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 1 2>$null | Out-Null
+                powercfg /setacvalueindex SCHEME_CURRENT 501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a576df5 1 2>$null | Out-Null
                 powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e 2>$null | Out-Null
-                Write-Output '[REVERT] Restored Balanced power plan & default USB/Hetero policies'
+                Write-Output '[REVERT] Restored Balanced power plan & default USB/PCIe/Hetero policies'
             "#.into(),
         },
 
@@ -375,6 +411,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             },
             apply_ps: r#"
                 $m = 'HKCU:\Control Panel\Mouse'
+                Ensure-RegKey $m
                 Set-ItemProperty -Path $m -Name 'MouseSpeed' -Type String -Value '0'
                 Set-ItemProperty -Path $m -Name 'MouseThreshold1' -Type String -Value '0'
                 Set-ItemProperty -Path $m -Name 'MouseThreshold2' -Type String -Value '0'
@@ -386,6 +423,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             "#.into(),
             revert_ps: r#"
                 $m = 'HKCU:\Control Panel\Mouse'
+                Ensure-RegKey $m
                 Set-ItemProperty -Path $m -Name 'MouseSpeed' -Type String -Value '1'
                 Set-ItemProperty -Path $m -Name 'MouseThreshold1' -Type String -Value '6'
                 Set-ItemProperty -Path $m -Name 'MouseThreshold2' -Type String -Value '10'
@@ -406,21 +444,36 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 safety: "4K/8K Hz Safe".into(),
                 requires_reboot: true,
                 opt_in: false,
-                description: "Tightens mouclass MouseDataQueueSize and kbdclass KeyboardDataQueueSize from 100 down to 32 packets — reducing input buffer latency while staying 100% drop-free on 1000–8000 Hz mice.".into(),
+                description: "Tightens mouclass MouseDataQueueSize and kbdclass KeyboardDataQueueSize from 100 down to 32 packets while preserving all Windows HID class driver parameters — reducing input buffer latency while staying drop-free on 1000–8000 Hz peripherals.".into(),
             },
             apply_ps: r#"
                 $mp = 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters'
                 $kp = 'HKLM:\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters'
-                New-Item -Path $mp -Force | Out-Null
-                New-Item -Path $kp -Force | Out-Null
+                # Preserve existing class driver parameters and self-heal stock defaults if previously cleared
+                Set-RegDefaultIfMissing $mp 'ConnectMultiplePorts' 'DWord' 0
+                Set-RegDefaultIfMissing $mp 'MouseDeviceBaseName' 'String' 'PointerClass'
+                Set-RegDefaultIfMissing $mp 'MaximumPortsServiced' 'DWord' 3
+                Set-RegDefaultIfMissing $kp 'ConnectMultiplePorts' 'DWord' 0
+                Set-RegDefaultIfMissing $kp 'KeyboardDeviceBaseName' 'String' 'KeyboardClass'
+                Set-RegDefaultIfMissing $kp 'MaximumPortsServiced' 'DWord' 3
+                Set-RegDefaultIfMissing $kp 'SendOutputToAllPorts' 'DWord' 1
                 Set-ItemProperty -Path $mp -Name 'MouseDataQueueSize' -Type DWord -Value 32
                 Set-ItemProperty -Path $kp -Name 'KeyboardDataQueueSize' -Type DWord -Value 32
-                Write-Output '[OK] Set MouseDataQueueSize=32 & KeyboardDataQueueSize=32'
+                Write-Output '[OK] Set MouseDataQueueSize=32 & KeyboardDataQueueSize=32 (driver parameters preserved)'
             "#.into(),
             revert_ps: r#"
-                Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters' -Name 'MouseDataQueueSize' -ErrorAction SilentlyContinue
-                Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters' -Name 'KeyboardDataQueueSize' -ErrorAction SilentlyContinue
-                Write-Output '[REVERT] Restored default Windows HID input queue depth (100)'
+                $mp = 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters'
+                $kp = 'HKLM:\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters'
+                Set-RegDefaultIfMissing $mp 'ConnectMultiplePorts' 'DWord' 0
+                Set-RegDefaultIfMissing $mp 'MouseDeviceBaseName' 'String' 'PointerClass'
+                Set-RegDefaultIfMissing $mp 'MaximumPortsServiced' 'DWord' 3
+                Set-RegDefaultIfMissing $kp 'ConnectMultiplePorts' 'DWord' 0
+                Set-RegDefaultIfMissing $kp 'KeyboardDeviceBaseName' 'String' 'KeyboardClass'
+                Set-RegDefaultIfMissing $kp 'MaximumPortsServiced' 'DWord' 3
+                Set-RegDefaultIfMissing $kp 'SendOutputToAllPorts' 'DWord' 1
+                Set-ItemProperty -Path $mp -Name 'MouseDataQueueSize' -Type DWord -Value 100 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $kp -Name 'KeyboardDataQueueSize' -Type DWord -Value 100 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows HID input queue depth (100) & verified driver parameters'
             "#.into(),
         },
         TweakDef {
@@ -436,18 +489,35 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 description: "Disables Sticky Keys (5x Shift), Filter Keys (8s R-Shift), and Toggle Keys hotkey interruptions so rapid crouch/walk inputs never minimize your game.".into(),
             },
             apply_ps: r#"
-                New-Item -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Force | Out-Null
-                New-Item -Path 'HKCU:\Control Panel\Accessibility\Keyboard Response' -Force | Out-Null
-                New-Item -Path 'HKCU:\Control Panel\Accessibility\ToggleKeys' -Force | Out-Null
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name 'Flags' -Type String -Value '506'
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\Keyboard Response' -Name 'Flags' -Type String -Value '122'
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\ToggleKeys' -Name 'Flags' -Type String -Value '58'
+                $sk = 'HKCU:\Control Panel\Accessibility\StickyKeys'
+                $kr = 'HKCU:\Control Panel\Accessibility\Keyboard Response'
+                $tk = 'HKCU:\Control Panel\Accessibility\ToggleKeys'
+                Ensure-RegKey $sk
+                Ensure-RegKey $kr
+                Ensure-RegKey $tk
+                Set-RegDefaultIfMissing $kr 'AutoRepeatDelay' 'String' '1000'
+                Set-RegDefaultIfMissing $kr 'AutoRepeatRate' 'String' '500'
+                Set-RegDefaultIfMissing $kr 'BounceTime' 'String' '0'
+                Set-RegDefaultIfMissing $kr 'DelayBeforeAcceptance' 'String' '1000'
+                Set-ItemProperty -Path $sk -Name 'Flags' -Type String -Value '506'
+                Set-ItemProperty -Path $kr -Name 'Flags' -Type String -Value '122'
+                Set-ItemProperty -Path $tk -Name 'Flags' -Type String -Value '58'
                 Write-Output '[OK] Disabled Sticky Keys, Filter Keys & Toggle Keys shortcut popups'
             "#.into(),
             revert_ps: r#"
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\StickyKeys' -Name 'Flags' -Type String -Value '510' -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\Keyboard Response' -Name 'Flags' -Type String -Value '126' -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility\ToggleKeys' -Name 'Flags' -Type String -Value '62' -ErrorAction SilentlyContinue
+                $sk = 'HKCU:\Control Panel\Accessibility\StickyKeys'
+                $kr = 'HKCU:\Control Panel\Accessibility\Keyboard Response'
+                $tk = 'HKCU:\Control Panel\Accessibility\ToggleKeys'
+                Ensure-RegKey $sk
+                Ensure-RegKey $kr
+                Ensure-RegKey $tk
+                Set-RegDefaultIfMissing $kr 'AutoRepeatDelay' 'String' '1000'
+                Set-RegDefaultIfMissing $kr 'AutoRepeatRate' 'String' '500'
+                Set-RegDefaultIfMissing $kr 'BounceTime' 'String' '0'
+                Set-RegDefaultIfMissing $kr 'DelayBeforeAcceptance' 'String' '1000'
+                Set-ItemProperty -Path $sk -Name 'Flags' -Type String -Value '510' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $kr -Name 'Flags' -Type String -Value '126' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $tk -Name 'Flags' -Type String -Value '62' -ErrorAction SilentlyContinue
                 Write-Output '[REVERT] Restored default Windows Accessibility shortcut flags'
             "#.into(),
         },
@@ -540,15 +610,17 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 $cnt = 0
                 Get-ChildItem $ifRoot -ErrorAction SilentlyContinue | ForEach-Object {
                   $props = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
-                  $ip = "$($props.DhcpIPAddress)$($props.IPAddress)"
-                  if ($ip -and $ip -notmatch '^0\.0\.0\.0$') {
+                  $dhcpIp = [string]$props.DhcpIPAddress
+                  $staticIps = @($props.IPAddress | Where-Object { $_ -and $_ -ne '0.0.0.0' })
+                  $hasIp = ($dhcpIp -and $dhcpIp -ne '0.0.0.0') -or ($staticIps.Count -gt 0)
+                  if ($hasIp) {
                     Set-ItemProperty -Path $_.PSPath -Name 'TcpAckFrequency' -Type DWord -Value 1 -ErrorAction SilentlyContinue
                     Set-ItemProperty -Path $_.PSPath -Name 'TCPNoDelay' -Type DWord -Value 1 -ErrorAction SilentlyContinue
                     $cnt++
                   }
                 }
                 $psched = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Psched'
-                New-Item -Path $psched -Force | Out-Null
+                Ensure-RegKey $psched
                 Set-ItemProperty -Path $psched -Name 'NonBestEffortLimit' -Type DWord -Value 0
                 $tcp = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'
                 Set-ItemProperty -Path $tcp -Name 'MaxUserPort' -Type DWord -Value 65534 -ErrorAction SilentlyContinue
@@ -580,7 +652,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 description: "Disables Packet Coalescing and MIMO Power Save (SMPS) on wireless adapters to prevent periodic 40–120 ms ping spikes over Wi-Fi (safely skipped on wired-only desktops).".into(),
             },
             apply_ps: r#"
-                New-Item -Path 'HKLM:\SOFTWARE\BareFrame' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
                 Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'WifiAntiSpike' -Type DWord -Value 1
                 $wNics = @(Get-NetAdapter | Where-Object { $_.PhysicalMediaType -match '802\.11|Wireless' })
                 if ($wNics.Count -gt 0) {
@@ -663,14 +735,17 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             },
             apply_ps: r#"
                 $cnt = 0
-                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' | Where-Object { $_.PSChildName -match '^(VEN_10DE|VEN_1002)' } | ForEach-Object {
-                  Get-ChildItem $_.PSPath | ForEach-Object {
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^(VEN_10DE|VEN_1002)' } | ForEach-Object {
+                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                    $devProps = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+                    $isGpuOrAudio = ($devProps.Class -in @('Display', 'MEDIA')) -or ($devProps.Service -match '^(nvlddmkm|amdkmdag|amdkmdap|amdwddmg|HDAudBus)$')
+                    if (-not $isGpuOrAudio) { return }
                     $msiPath = Join-Path $_.PSPath 'Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
                     if (Test-Path $msiPath) {
-                      Set-ItemProperty -Path $msiPath -Name 'MSISupported' -Type DWord -Value 1
+                      Set-ItemProperty -Path $msiPath -Name 'MSISupported' -Type DWord -Value 1 -ErrorAction SilentlyContinue
                       $affPath = Join-Path $_.PSPath 'Device Parameters\Interrupt Management\Affinity Policy'
-                      New-Item -Path $affPath -Force | Out-Null
-                      Set-ItemProperty -Path $affPath -Name 'DevicePriority' -Type DWord -Value 3
+                      Ensure-RegKey $affPath
+                      Set-ItemProperty -Path $affPath -Name 'DevicePriority' -Type DWord -Value 3 -ErrorAction SilentlyContinue
                       $cnt++
                     }
                   }
@@ -678,8 +753,11 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Write-Output "[OK] Enabled MSI-X & High Interrupt Priority on $cnt GPU PCIe device(s)"
             "#.into(),
             revert_ps: r#"
-                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' | Where-Object { $_.PSChildName -match '^(VEN_10DE|VEN_1002)' } | ForEach-Object {
-                  Get-ChildItem $_.PSPath | ForEach-Object {
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^(VEN_10DE|VEN_1002)' } | ForEach-Object {
+                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                    $devProps = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+                    $isGpuOrAudio = ($devProps.Class -in @('Display', 'MEDIA')) -or ($devProps.Service -match '^(nvlddmkm|amdkmdag|amdkmdap|amdwddmg|HDAudBus)$')
+                    if (-not $isGpuOrAudio) { return }
                     $affPath = Join-Path $_.PSPath 'Device Parameters\Interrupt Management\Affinity Policy'
                     Remove-ItemProperty -Path $affPath -Name 'DevicePriority' -ErrorAction SilentlyContinue
                   }
@@ -700,9 +778,10 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 description: "Enables Hardware-Accelerated GPU Scheduling (HwSchMode=2) and Windows DirectX Flip-Model Optimizations for Windowed Games (SwapEffectUpgradeEnable=1) for near-zero borderless latency.".into(),
             },
             apply_ps: r#"
+                Ensure-RegKey 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -Type DWord -Value 2
                 $dx = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
-                New-Item -Path $dx -Force | Out-Null
+                Ensure-RegKey $dx
                 $cur = (Get-ItemProperty -Path $dx -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
                 if (-not $cur) { $cur = '' }
                 $clean = ($cur -split ';' | Where-Object { $_ -and ($_ -notmatch '^SwapEffectUpgradeEnable=') }) -join ';'
@@ -740,12 +819,13 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             },
             apply_ps: format!(
                 r#"
-                New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Force | Out-Null
+                Ensure-RegKey 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'
                 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Type DWord -Value 1
-                New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Force | Out-Null
+                Ensure-RegKey 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'
                 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled' -Type DWord -Value 0
+                Ensure-RegKey 'HKCU:\System\GameConfigStore'
                 Set-ItemProperty -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Type DWord -Value 0
-                New-Item -Path 'HKCU:\Software\Microsoft\GameBar' -Force | Out-Null
+                Ensure-RegKey 'HKCU:\Software\Microsoft\GameBar'
                 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AutoGameModeEnabled' -Type DWord -Value 1
                 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AllowAutoGameMode' -Type DWord -Value 1
                 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'UseNexusForGameBarEnabled' -Type DWord -Value 0
@@ -755,7 +835,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 $exes = @({exe_array_ps})
                 foreach ($exe in $exes) {{
                   $ifeo = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe\PerfOptions"
-                  New-Item -Path $ifeo -Force | Out-Null
+                  Ensure-RegKey $ifeo
                   Set-ItemProperty -Path $ifeo -Name 'CpuPriorityClass' -Type DWord -Value 3
                   Set-ItemProperty -Path $ifeo -Name 'IoPriority' -Type DWord -Value 3
                 }}
@@ -764,10 +844,14 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             ),
             revert_ps: r#"
                 Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'AppCaptureEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'UseNexusForGameBarEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'EnableTransparency' -Type DWord -Value 1 -ErrorAction SilentlyContinue
                 Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'MenuShowDelay' -Type String -Value '400' -ErrorAction SilentlyContinue
                 Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name 'MinAnimate' -Type String -Value '1' -ErrorAction SilentlyContinue
                 foreach ($exe in @('VALORANT-Win64-Shipping.exe','cs2.exe','FortniteClient-Win64-Shipping.exe','r5apex.exe','r5apex_dx12.exe','RainbowSix.exe','RainbowSix_DX12.exe')) {
-                  Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe" -Recurse -Force -ErrorAction SilentlyContinue
+                  Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$exe\PerfOptions" -Recurse -Force -ErrorAction SilentlyContinue
                 }
                 Write-Output '[REVERT] Restored default Windows user gaming & IFEO priority settings'
             "#.into(),
@@ -819,7 +903,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 description: "Sets DWM OverlayTestMode=5 to eliminate multi-monitor mixed-refresh micro-stutters, alt-tab black screens, and Chromium hardware-acceleration flicker.".into(),
             },
             apply_ps: r#"
-                New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm'
                 Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Type DWord -Value 5
                 Write-Output '[OK] Disabled DWM Multiplane Overlay (OverlayTestMode=5, Restart required)'
             "#.into(),
@@ -880,7 +964,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             },
             apply_ps: r#"
                 foreach ($root in @('HKLM:\SOFTWARE\Policies\Microsoft\Edge', 'HKCU:\Software\Policies\Microsoft\Edge')) {
-                  New-Item -Path $root -Force | Out-Null
+                  Ensure-RegKey $root
                   Set-ItemProperty -Path $root -Name 'StartupBoostEnabled' -Type DWord -Value 0
                   Set-ItemProperty -Path $root -Name 'BackgroundModeEnabled' -Type DWord -Value 0
                 }
@@ -908,14 +992,14 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             },
             apply_ps: r#"
                 foreach ($cp in @('HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot', 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot')) {
-                  New-Item -Path $cp -Force | Out-Null
+                  Ensure-RegKey $cp
                   Set-ItemProperty -Path $cp -Name 'TurnOffWindowsCopilot' -Type DWord -Value 1
                 }
-                New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'
                 Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' -Name 'DisableAIDataAnalysis' -Type DWord -Value 1
-                New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh'
                 Set-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -Name 'AllowNewsAndInterests' -Type DWord -Value 0
-                New-Item -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Force | Out-Null
+                Ensure-RegKey 'HKCU:\Software\Policies\Microsoft\Windows\Explorer'
                 Set-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'DisableSearchBoxSuggestions' -Type DWord -Value 1
                 $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
                 if (Test-Path $cdm) {
@@ -997,7 +1081,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                   $folder = Split-Path $t -Parent; $name = Split-Path $t -Leaf
                   Disable-ScheduledTask -TaskPath "$folder\" -TaskName $name -ErrorAction SilentlyContinue | Out-Null
                 }
-                New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config'
                 Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config' -Name 'DODownloadMode' -Type DWord -Value 0
                 fsutil behavior set disablelastaccess 1 | Out-Null
                 fsutil behavior set memoryusage 2 | Out-Null
@@ -1010,10 +1094,20 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                   Start-Service -Name $s -ErrorAction SilentlyContinue
                 }
                 Set-Service -Name 'WerSvc' -StartupType Manual -ErrorAction SilentlyContinue
+                foreach ($t in @(
+                  '\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser',
+                  '\Microsoft\Windows\Application Experience\ProgramDataUpdater',
+                  '\Microsoft\Windows\Customer Experience Improvement Program\Consolidator',
+                  '\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip',
+                  '\Microsoft\Windows\Autochk\Proxy'
+                )) {
+                  $folder = Split-Path $t -Parent; $name = Split-Path $t -Leaf
+                  Enable-ScheduledTask -TaskPath "$folder\" -TaskName $name -ErrorAction SilentlyContinue | Out-Null
+                }
                 Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config' -Name 'DODownloadMode' -ErrorAction SilentlyContinue
                 fsutil behavior set disablelastaccess 2 | Out-Null
                 fsutil behavior set memoryusage 1 | Out-Null
-                Write-Output '[REVERT] Re-enabled Memory Compression, SysMain, DiagTrack, DeliveryOpt & NTFS defaults'
+                Write-Output '[REVERT] Re-enabled Memory Compression, SysMain, DiagTrack, CEIP tasks, DeliveryOpt & NTFS defaults'
             "#.into(),
         },
         TweakDef {
@@ -1072,16 +1166,18 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 ),
             },
             apply_ps: r#"
-                New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name 'EnableVirtualizationBasedSecurity' -Type DWord -Value 0
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name 'RequirePlatformSecurityFeatures' -Type DWord -Value 0
-                New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -Force | Out-Null
+                Ensure-RegKey 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -Name 'Enabled' -Type DWord -Value 0
                 bcdedit /set hypervisorlaunchtype off | Out-Null
                 Write-Output '[OK] VBS=0 & hypervisorlaunchtype=Off (Restart required)'
             "#.into(),
             revert_ps: r#"
+                Ensure-RegKey 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard'
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard' -Name 'EnableVirtualizationBasedSecurity' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Ensure-RegKey 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity'
                 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' -Name 'Enabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
                 bcdedit /set hypervisorlaunchtype auto | Out-Null
                 Write-Output '[REVERT] Re-enabled VBS, HVCI & hypervisorlaunchtype=Auto (Restart required)'
@@ -1107,6 +1203,9 @@ fn create_backup(app: &AppHandle, game_id: &str) {
         & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl' (Join-Path $dir 'priority.reg') /y 2>$null | Out-Null
         & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' (Join-Path $dir 'deviceguard.reg') /y 2>$null | Out-Null
         & reg.exe export 'HKCU\Control Panel\Mouse' (Join-Path $dir 'mouse.reg') /y 2>$null | Out-Null
+        & reg.exe export 'HKCU\Control Panel\Accessibility' (Join-Path $dir 'accessibility.reg') /y 2>$null | Out-Null
+        & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters' (Join-Path $dir 'kbdclass.reg') /y 2>$null | Out-Null
+        & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters' (Join-Path $dir 'mouclass.reg') /y 2>$null | Out-Null
         & reg.exe export 'HKLM\SOFTWARE\Microsoft\Windows\Dwm' (Join-Path $dir 'dwm.reg') /y 2>$null | Out-Null
 
         $valRoot = "$env:LOCALAPPDATA\VALORANT\Saved\Config"
@@ -1216,8 +1315,15 @@ pub fn apply_tweaks(app: &AppHandle, selected_ids: &[String], game_id: &str) -> 
         );
         let _ = app.emit("tweaks:log", format!("-> Applying: {}...", t.meta.name));
 
-        let res = run_ps(&t.apply_ps);
-        let out = if !res.stdout.is_empty() {
+        let full_script = format!("{}\n{}", PS_REG_HELPERS, t.apply_ps);
+        let res = run_ps(&full_script);
+        let out = if res.code != 0 && !res.stderr.is_empty() {
+            if res.stdout.is_empty() {
+                res.stderr
+            } else {
+                format!("{}\n{}", res.stdout, res.stderr)
+            }
+        } else if !res.stdout.is_empty() {
             res.stdout
         } else if !res.stderr.is_empty() {
             res.stderr
@@ -1278,9 +1384,15 @@ pub fn revert_tweaks(app: &AppHandle, selected_ids: &[String], game_id: &str) ->
 
     for t in &chosen {
         let _ = app.emit("tweaks:log", format!("<- Restoring: {}...", t.meta.name));
-        let res = run_ps(&t.revert_ps);
+        let full_script = format!("{}\n{}", PS_REG_HELPERS, t.revert_ps);
+        let res = run_ps(&full_script);
         if !res.stdout.is_empty() {
             for l in res.stdout.lines() {
+                let _ = app.emit("tweaks:log", l.to_string());
+            }
+        }
+        if res.code != 0 && !res.stderr.is_empty() {
+            for l in res.stderr.lines() {
                 let _ = app.emit("tweaks:log", l.to_string());
             }
         }

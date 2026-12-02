@@ -3,9 +3,11 @@ use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicU64, Ordering};
 use regex::Regex;
 
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+static PS_SCRIPT_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(serde::Serialize, Clone, Debug)]
 pub struct CmdResult {
@@ -35,15 +37,36 @@ pub fn run_cmd(program: &str, args: &[&str]) -> CmdResult {
     }
 }
 
+/// Safe Win32 ShellExecuteW URI opener (avoids cmd.exe `&` parsing bugs on query strings).
+pub fn open_shell_uri(uri: &str) {
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let op: Vec<u16> = "open\0".encode_utf16().collect();
+    let mut target: Vec<u16> = uri.encode_utf16().collect();
+    target.push(0);
+    unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
+
 pub fn run_ps(script: &str) -> CmdResult {
     // Write UTF-8 BOM temp script to avoid CLI length limits and quoting issues
+    let seq = PS_SCRIPT_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp_path = env::temp_dir().join(format!(
-        "bf-{}-{}.ps1",
+        "bf-{}-{}-{}.ps1",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
-            .unwrap_or(0)
+            .unwrap_or(0),
+        seq
     ));
     let mut bytes = vec![0xEF, 0xBB, 0xBF];
     bytes.extend_from_slice(b"$ProgressPreference = 'SilentlyContinue'\r\n");

@@ -140,9 +140,9 @@ const TWEAKS_DATA = [
     reboot: 'Restart',
     opt: false,
     log: '[OK] Set MouseDataQueueSize=32 & KeyboardDataQueueSize=32',
-    desc: 'Tightens mouclass and kbdclass ring buffers from 100 down to 32 packets — reducing input queue latency while staying 100% drop-free on 1000–8000 Hz mice.',
+    desc: 'Tightens mouclass and kbdclass ring buffers from 100 down to 32 packets while preserving all Windows HID class driver parameters — reducing input queue latency while staying drop-free on 1000–8000 Hz peripherals.',
     commands: 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters -> MouseDataQueueSize=32\nHKLM\\SYSTEM\\CurrentControlSet\\Services\\kbdclass\\Parameters -> KeyboardDataQueueSize=32',
-    revert: 'Removes MouseDataQueueSize and KeyboardDataQueueSize overrides (restores Windows default 100).',
+    revert: 'Restores MouseDataQueueSize=100 and KeyboardDataQueueSize=100 while preserving and verifying stock Windows HID driver parameters.',
   },
   {
     id: 'accessibility_hotkeys',

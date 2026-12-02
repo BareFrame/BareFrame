@@ -715,65 +715,70 @@ fn apply_amd_umd_native(rows: &[RawSetting]) -> Result<usize, String> {
         .open_subkey(class_path)
         .map_err(|e| format!("Cannot open Display Class key: {}", e))?;
 
-    let mut target_sub = None;
+    let mut target_subs = Vec::new();
     for sub in class_key.enum_keys().flatten() {
         if sub.len() == 4 && sub.chars().all(|c| c.is_ascii_digit()) {
             if let Ok(ak) = class_key.open_subkey(&sub) {
                 let pnp: String = ak.get_value("MatchingDeviceId").unwrap_or_default();
                 if pnp.to_ascii_lowercase().contains("ven_1002") {
-                    target_sub = Some(sub);
-                    break;
+                    target_subs.push(sub);
                 }
             }
         }
     }
-    let sub = target_sub.ok_or_else(|| "No active AMD Radeon adapter found in registry.".to_string())?;
-    let adapter_rel = format!(r"{}\{}", class_path, sub);
+    if target_subs.is_empty() {
+        return Err("No active AMD Radeon adapter found in registry.".to_string());
+    }
 
-    // Export backup first
     let ts = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
     let bk_dir = backup_root().join(format!("amd-3d-{}", ts));
     let _ = fs::create_dir_all(&bk_dir);
-    let reg_full = format!(r"HKLM\{}\UMD", adapter_rel);
-    let bk_file = bk_dir.join("amd_umd.reg").to_string_lossy().to_string();
-    let _ = run_cmd("reg.exe", &["export", &reg_full, &bk_file, "/y"]);
 
-    let adapter_key = hklm
-        .open_subkey_with_flags(&adapter_rel, KEY_READ | KEY_WRITE)
-        .map_err(|_| "Administrator permission needed to write AMD driver registry keys.".to_string())?;
-    let (umd_key, _) = adapter_key
-        .create_subkey("UMD")
-        .map_err(|e| format!("Cannot open AMD UMD key: {}", e))?;
+    let mut max_applied = 0usize;
+    for sub in &target_subs {
+        let adapter_rel = format!(r"{}\{}", class_path, sub);
+        let reg_full = format!(r"HKLM\{}\UMD", adapter_rel);
+        let bk_file = bk_dir.join(format!("amd_umd_{}.reg", sub)).to_string_lossy().to_string();
+        let _ = run_cmd("reg.exe", &["export", &reg_full, &bk_file, "/y"]);
 
-    let mut applied = 0usize;
-    for r in rows {
-        match r.reg_kind {
-            "RootDWord" => {
-                if adapter_key.set_value(r.reg_key, &r.reg_dword).is_ok() {
-                    applied += 1;
+        let adapter_key = hklm
+            .open_subkey_with_flags(&adapter_rel, KEY_READ | KEY_WRITE)
+            .map_err(|_| "Administrator permission needed to write AMD driver registry keys.".to_string())?;
+        let (umd_key, _) = adapter_key
+            .create_subkey("UMD")
+            .map_err(|e| format!("Cannot open AMD UMD key: {}", e))?;
+
+        let mut applied = 0usize;
+        for r in rows {
+            match r.reg_kind {
+                "RootDWord" => {
+                    if adapter_key.set_value(r.reg_key, &r.reg_dword).is_ok() {
+                        applied += 1;
+                    }
                 }
-            }
-            "HexByte" => {
-                let b = r.reg_str.as_bytes().first().copied().unwrap_or(b'1');
-                let data = winreg::RegValue {
-                    bytes: vec![b, 0x00],
-                    vtype: REG_BINARY,
-                };
-                if umd_key.set_raw_value(r.reg_key, &data).is_ok() {
-                    applied += 1;
+                "HexByte" => {
+                    let b = r.reg_str.as_bytes().first().copied().unwrap_or(b'1');
+                    let data = winreg::RegValue {
+                        bytes: vec![b, 0x00],
+                        vtype: REG_BINARY,
+                    };
+                    if umd_key.set_raw_value(r.reg_key, &data).is_ok() {
+                        applied += 1;
+                    }
                 }
-            }
-            _ => {
-                if umd_key.set_value(r.reg_key, &r.reg_str).is_ok() {
-                    applied += 1;
-                }
-                if let Some((ek, ev)) = r.extra_reg {
-                    let _ = umd_key.set_value(ek, &ev);
+                _ => {
+                    if umd_key.set_value(r.reg_key, &r.reg_str).is_ok() {
+                        applied += 1;
+                    }
+                    if let Some((ek, ev)) = r.extra_reg {
+                        let _ = umd_key.set_value(ek, &ev);
+                    }
                 }
             }
         }
+        max_applied = max_applied.max(applied);
     }
-    Ok(applied)
+    Ok(max_applied)
 }
 
 fn apply_intel_native(rows: &[RawSetting]) -> Result<usize, String> {

@@ -88,7 +88,7 @@ pub fn run_throttle_test(app: &AppHandle) -> Result<ThrottleResult, String> {
           Start-Sleep -Seconds ($sec - $prev)
           $prev = $sec
           $samples = (Get-Counter '\Processor Information(*)\% Processor Performance' -ErrorAction SilentlyContinue).CounterSamples |
-            Where-Object {{ $_.InstanceName -match '^0,\d+$' }}
+            Where-Object {{ $_.InstanceName -match '^\d+,\d+$' }}
           $vals = @($samples | ForEach-Object {{ [math]::Round(($_.CookedValue / 100.0) * $baseMHz, 0) }} | Sort-Object -Descending)
           if ($vals.Count -eq 0) {{ $vals = @($baseMHz) }}
           $topCores = $vals | Select-Object -First {load_threads}
@@ -530,7 +530,7 @@ pub fn run_latency_stress_test(app: Option<&AppHandle>) -> LatencyResult {
 
     let ping_out = ping_handle.join().ok().map(|r| r.stdout).unwrap_or_default();
     let mut pings = Vec::new();
-    if let Ok(re) = Regex::new(r"(?i)time[=<](\d+)\s*ms") {
+    if let Ok(re) = Regex::new(r"(?i)[a-z]+[=<](\d+)\s*ms") {
         for cap in re.captures_iter(&ping_out) {
             if let Ok(ms) = cap[1].parse::<f64>() {
                 pings.push(ms);

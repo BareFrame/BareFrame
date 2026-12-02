@@ -108,6 +108,13 @@ function getActiveGame() {
 }
 
 const $ = (id) => document.getElementById(id);
+const escapeHtml = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 function syncModalDim() {
   const anyOpen = [
@@ -321,10 +328,10 @@ function renderAudit(d) {
       .map(
         (b) => `
       <div class="bottleneck-item">
-        <span class="${b.severity === 'HIGH' ? 'pill-red' : b.severity === 'MED' ? 'pill-opt' : 'pill-blue'}">${sevLabel[b.severity] || b.severity}</span>
+        <span class="${b.severity === 'HIGH' ? 'pill-red' : b.severity === 'MED' ? 'pill-opt' : 'pill-blue'}">${escapeHtml(sevLabel[b.severity] || b.severity)}</span>
         <div>
-          <div class="bottleneck-title">${b.title}</div>
-          <div class="bottleneck-detail">${b.detail}</div>
+          <div class="bottleneck-title">${escapeHtml(b.title)}</div>
+          <div class="bottleneck-detail">${escapeHtml(b.detail)}</div>
         </div>
       </div>`
       )
@@ -505,11 +512,11 @@ function renderResultsBreakdown(res) {
         <summary class="result-summary">
           <span class="result-summary-left">
             <span class="result-check">${tag}</span>
-            <span class="result-name">${r.name}</span>
+            <span class="result-name">${escapeHtml(r.name)}</span>
           </span>
           <span class="expand-symbol" aria-hidden="true"></span>
         </summary>
-        <div class="result-detail">${r.detail}</div>
+        <div class="result-detail">${escapeHtml(r.detail)}</div>
       </details>`;
     })
     .join('');
@@ -1691,6 +1698,8 @@ function openTipModal(title, body) {
 function closeTipModal() {
   if ($('chk-tip-optout').checked) {
     localStorage.setItem('bf_tip_optout', '1');
+  } else {
+    localStorage.removeItem('bf_tip_optout');
   }
   $('tip-modal-backdrop').classList.add('hidden');
   syncModalDim();

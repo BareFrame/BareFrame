@@ -383,6 +383,13 @@ struct ActiveDnsProbe {
     servers: Vec<String>,
 }
 
+const ACTIVE_NIC_PS: &str = r#"
+$route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction SilentlyContinue | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1
+$nic = if ($route) { Get-NetAdapter -InterfaceIndex $route.InterfaceIndex -ErrorAction SilentlyContinue } else { $null }
+if (-not $nic) { $nic = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1 }
+if (-not $nic) { $nic = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1 }
+"#;
+
 pub fn benchmark_dns() -> DnsBenchmarkResponse {
     let catalog = [
         ("cloudflare", "Cloudflare", Ipv4Addr::new(1, 1, 1, 1), "1.1.1.1", "1.0.0.1"),
@@ -393,19 +400,21 @@ pub fn benchmark_dns() -> DnsBenchmarkResponse {
 
     let (active_info, mut results) = std::thread::scope(|s| {
         let h_act = s.spawn(|| {
-            let ps = r#"
+            let ps = format!(
+                r#"
                 $ErrorActionPreference = 'SilentlyContinue'
-                $nic = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | Sort-Object InterfaceMetric | Select-Object -First 1
+                {ACTIVE_NIC_PS}
                 $svrs = @()
                 $name = 'None'
-                if ($nic) {
+                if ($nic) {{
                   $name = $nic.Name
                   $dns = Get-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -AddressFamily IPv4
-                  if ($dns -and $dns.ServerAddresses) { $svrs = @($dns.ServerAddresses) }
-                }
-                [PSCustomObject]@{ adapterName = $name; servers = $svrs } | ConvertTo-Json -Compress
-            "#;
-            let out = run_ps(ps);
+                  if ($dns -and $dns.ServerAddresses) {{ $svrs = @($dns.ServerAddresses) }}
+                }}
+                [PSCustomObject]@{{ adapterName = $name; servers = $svrs }} | ConvertTo-Json -Compress
+            "#
+            );
+            let out = run_ps(&ps);
             serde_json::from_str::<ActiveDnsProbe>(&out.stdout).unwrap_or_default()
         });
 
@@ -491,7 +500,7 @@ pub fn apply_dns_provider(provider_id: &str) -> Result<ApplyDnsResponse, String>
     let script = if let Some((p1, p2, label)) = pair {
         format!(
             r#"
-            $nic = Get-NetAdapter | Where-Object {{ $_.Status -eq 'Up' }} | Sort-Object InterfaceMetric | Select-Object -First 1
+            {ACTIVE_NIC_PS}
             if (-not $nic) {{ throw "No active network adapter found." }}
             Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ServerAddresses @('{p1}','{p2}') -ErrorAction Stop
             Clear-DnsClientCache -ErrorAction SilentlyContinue
@@ -499,14 +508,15 @@ pub fn apply_dns_provider(provider_id: &str) -> Result<ApplyDnsResponse, String>
             "#
         )
     } else {
-        r#"
-            $nic = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | Sort-Object InterfaceMetric | Select-Object -First 1
-            if (-not $nic) { throw "No active network adapter found." }
+        format!(
+            r#"
+            {ACTIVE_NIC_PS}
+            if (-not $nic) {{ throw "No active network adapter found." }}
             Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ResetServerAddresses -ErrorAction Stop
             Clear-DnsClientCache -ErrorAction SilentlyContinue
             Write-Output "$($nic.Name)|Restored automatic ISP (DHCP) DNS and flushed DNS cache."
-        "#
-        .to_string()
+            "#
+        )
     };
 
     let res = run_ps(&script);

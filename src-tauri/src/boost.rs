@@ -427,19 +427,19 @@ pub fn launch_game(game_id: &str) -> CmdResult {
             }
         }
         "cs2" => {
-            let _ = run_cmd("cmd.exe", &["/c", "start", "", "steam://rungameid/730"]);
+            crate::util::open_shell_uri("steam://rungameid/730");
             CmdResult { stdout: "LAUNCHED".into(), stderr: String::new(), code: 0 }
         }
         "fortnite" => {
-            let _ = run_cmd("cmd.exe", &["/c", "start", "", "com.epicgames.launcher://apps/fn%3A4fe75bbc5a674f4f9b356b5c90567da5%3AFortnite?action=launch&silent=true"]);
+            crate::util::open_shell_uri("com.epicgames.launcher://apps/fn%3A4fe75bbc5a674f4f9b356b5c90567da5%3AFortnite?action=launch&silent=true");
             CmdResult { stdout: "LAUNCHED".into(), stderr: String::new(), code: 0 }
         }
         "apex" => {
-            let _ = run_cmd("cmd.exe", &["/c", "start", "", "steam://rungameid/1172470"]);
+            crate::util::open_shell_uri("steam://rungameid/1172470");
             CmdResult { stdout: "LAUNCHED".into(), stderr: String::new(), code: 0 }
         }
         "r6" => {
-            let _ = run_cmd("cmd.exe", &["/c", "start", "", "steam://rungameid/359550"]);
+            crate::util::open_shell_uri("steam://rungameid/359550");
             CmdResult { stdout: "LAUNCHED".into(), stderr: String::new(), code: 0 }
         }
         _ => CmdResult { stdout: "UNSUPPORTED".into(), stderr: String::new(), code: 0 },

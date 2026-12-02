@@ -526,12 +526,13 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         .and_then(|re| re.captures(&power_res.0.stdout))
         .map(|c| c[1].to_string())
         .unwrap_or_else(|| "Balanced".into());
+    let active_plan_lower = active_power_plan.to_ascii_lowercase();
+    let is_high_or_ult_plan = active_plan_lower.contains("ultimate")
+        || active_plan_lower.contains("high performance")
+        || power_res.0.stdout.to_ascii_lowercase().contains("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
     let usb_suspend_off = power_res.1.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
     let pcie_off = power_res.2.stdout.lines().any(|l| l.contains("Current AC") && l.contains("0x00000000"));
-    let power_plan_ok = (active_power_plan.to_ascii_lowercase().contains("ultimate")
-        || active_power_plan.to_ascii_lowercase().contains("high performance"))
-        && usb_suspend_off
-        && pcie_off;
+    let power_plan_ok = is_high_or_ult_plan && usb_suspend_off && pcie_off;
 
     // 2. Input & USB checks
     let raw_mouse_ok = {
@@ -546,15 +547,27 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
     };
 
     let hid_queue_ok = {
-        let mq = hklm
+        let mou_ok = hklm
             .open_subkey(r"SYSTEM\CurrentControlSet\Services\mouclass\Parameters")
-            .and_then(|k| k.get_value::<u32, _>("MouseDataQueueSize"))
-            .unwrap_or(100);
-        let kq = hklm
+            .ok()
+            .map(|k| {
+                let mq = k.get_value::<u32, _>("MouseDataQueueSize").unwrap_or(100);
+                let has_cmp = k.get_value::<u32, _>("ConnectMultiplePorts").is_ok();
+                let has_base = k.get_value::<String, _>("MouseDeviceBaseName").is_ok();
+                (16..=50).contains(&mq) && has_cmp && has_base
+            })
+            .unwrap_or(false);
+        let kbd_ok = hklm
             .open_subkey(r"SYSTEM\CurrentControlSet\Services\kbdclass\Parameters")
-            .and_then(|k| k.get_value::<u32, _>("KeyboardDataQueueSize"))
-            .unwrap_or(100);
-        (16..=50).contains(&mq) && (16..=50).contains(&kq)
+            .ok()
+            .map(|k| {
+                let kq = k.get_value::<u32, _>("KeyboardDataQueueSize").unwrap_or(100);
+                let has_cmp = k.get_value::<u32, _>("ConnectMultiplePorts").is_ok();
+                let has_base = k.get_value::<String, _>("KeyboardDeviceBaseName").is_ok();
+                (16..=50).contains(&kq) && has_cmp && has_base
+            })
+            .unwrap_or(false);
+        mou_ok && kbd_ok
     };
 
     let access_hotkeys_ok = {
@@ -621,6 +634,17 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
                 if let Ok(dk) = pci.open_subkey(&dev) {
                     for inst in dk.enum_keys().flatten() {
                         if let Ok(ik) = dk.open_subkey(&inst) {
+                            let cls: String = ik.get_value("Class").unwrap_or_default();
+                            let svc: String = ik.get_value("Service").unwrap_or_default();
+                            let is_gpu_or_audio = cls.eq_ignore_ascii_case("Display")
+                                || cls.eq_ignore_ascii_case("MEDIA")
+                                || matches!(
+                                    svc.to_ascii_lowercase().as_str(),
+                                    "nvlddmkm" | "amdkmdag" | "amdkmdap" | "amdwddmg" | "hdaudbus"
+                                );
+                            if !is_gpu_or_audio {
+                                continue;
+                            }
                             if let Ok(mk) = ik.open_subkey(r"Device Parameters\Interrupt Management\MessageSignaledInterruptProperties") {
                                 if mk.get_value::<u32, _>("MSISupported").unwrap_or(0) == 1 {
                                     gpu_msi_ok = true;

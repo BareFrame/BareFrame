@@ -243,22 +243,7 @@ async fn external_open(url: String) -> Result<bool, String> {
         return Ok(false);
     }
     tokio::task::spawn_blocking(move || {
-        // Safe Win32 ShellExecuteW (avoids cmd.exe `&` parsing bugs on URLs with query strings!)
-        use windows_sys::Win32::UI::Shell::ShellExecuteW;
-        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-        let op: Vec<u16> = "open\0".encode_utf16().collect();
-        let mut target: Vec<u16> = url.encode_utf16().collect();
-        target.push(0);
-        unsafe {
-            ShellExecuteW(
-                std::ptr::null_mut(),
-                op.as_ptr(),
-                target.as_ptr(),
-                std::ptr::null(),
-                std::ptr::null(),
-                SW_SHOWNORMAL,
-            );
-        }
+        util::open_shell_uri(&url);
         true
     })
     .await
@@ -383,6 +368,55 @@ mod tests {
             for t in tw {
                 assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
             }
+        }
+    }
+
+    #[test]
+    fn test_tweak_scripts_registry_and_keyboard_safety() {
+        let games_list = games::get_game_list();
+        for g in &games_list {
+            let defs = tweaks::build_tweaks(&g.id);
+            for d in &defs {
+                for (phase, script) in [("apply", &d.apply_ps), ("revert", &d.revert_ps)] {
+                    for line in script.lines() {
+                        let lower = line.to_ascii_lowercase();
+                        if lower.contains("new-item") && lower.contains("-force") {
+                            assert!(
+                                lower.contains("-itemtype directory"),
+                                "Destructive registry New-Item -Force found in {} ({} for {}): {}",
+                                d.meta.id,
+                                phase,
+                                g.id,
+                                line.trim()
+                            );
+                        }
+                    }
+                }
+            }
+
+            let hid = defs.iter().find(|d| d.meta.id == "hid_queue_size").unwrap();
+            for key in [
+                "ConnectMultiplePorts",
+                "KeyboardDeviceBaseName",
+                "MaximumPortsServiced",
+                "SendOutputToAllPorts",
+                "MouseDeviceBaseName",
+            ] {
+                assert!(hid.apply_ps.contains(key), "hid_queue_size apply missing guard for {}", key);
+                assert!(hid.revert_ps.contains(key), "hid_queue_size revert missing guard for {}", key);
+            }
+
+            let acc = defs.iter().find(|d| d.meta.id == "accessibility_hotkeys").unwrap();
+            for key in ["AutoRepeatDelay", "AutoRepeatRate", "BounceTime", "DelayBeforeAcceptance"] {
+                assert!(acc.apply_ps.contains(key), "accessibility_hotkeys apply missing guard for {}", key);
+                assert!(acc.revert_ps.contains(key), "accessibility_hotkeys revert missing guard for {}", key);
+            }
+
+            let gpu = defs.iter().find(|d| d.meta.id == "gpu_msi").unwrap();
+            assert!(
+                gpu.apply_ps.contains("isGpuOrAudio") && !gpu.apply_ps.contains("USBXHCI"),
+                "gpu_msi must filter to Display/MEDIA GPU devices"
+            );
         }
     }
 
