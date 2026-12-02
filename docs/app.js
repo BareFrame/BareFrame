@@ -368,7 +368,7 @@ const TWEAKS_DATA = [
     reboot: 'Restart',
     opt: true,
     log: '[OK] VBS=0 & hypervisorlaunchtype=Off (Restart required)',
-    desc: 'Optional setting that disables Windows Virtualization-Based Security (VBS), Memory Integrity (HVCI), and Hyper-V launch (+10–18% CPU FPS in DX11 titles). Leaves TPM 2.0 and Secure Boot enabled.',
+    desc: 'Optional setting that disables Windows Virtualization-Based Security (VBS), Memory Integrity (HVCI), and Hyper-V launch to remove hypervisor overhead in CPU-bound games. Leaves TPM 2.0 and Secure Boot enabled.',
     commands: 'HKLM\\...\\DeviceGuard -> EnableVirtualizationBasedSecurity=0, HVCI Enabled=0\nbcdedit /set hypervisorlaunchtype off',
     revert: 'Sets EnableVirtualizationBasedSecurity=1, HVCI Enabled=1, and bcdedit /set hypervisorlaunchtype auto.',
   },
@@ -585,20 +585,18 @@ const vbsBlendSpring = new Spring1D(1, {
 
 function getTunedTargets() {
   return {
-    fps: 274 + (298 - 274) * vbsBlend,
-    dips: 12.8 + (5.2 - 12.8) * vbsBlend,
-    lat: 4.92 + (4.68 - 4.92) * vbsBlend,
+    spike: 4.6 + (4.1 - 4.6) * vbsBlend,
+    timer: 0.5,
   };
 }
 
 function updateTraceReadouts() {
   const tuned = getTunedTargets();
-  const fps = Math.round(220 + (tuned.fps - 220) * blendVal);
-  const dips = (32.3 + (tuned.dips - 32.3) * blendVal).toFixed(1);
-  const lat = (5.4 + (tuned.lat - 5.4) * blendVal).toFixed(2);
-  traceFpsEl.textContent = `${fps} FPS`;
-  traceDipsEl.textContent = `${dips}%`;
-  traceLatEl.textContent = `${lat} ms`;
+  const spike = (9.4 + (tuned.spike - 9.4) * blendVal).toFixed(1);
+  const timer = (15.6 + (tuned.timer - 15.6) * blendVal).toFixed(1);
+  traceFpsEl.textContent = blendVal > 0.65 ? (vbsBlend > 0.5 ? 'Steady' : 'Smooth') : blendVal > 0.25 ? 'Improving' : 'Spiky';
+  traceDipsEl.textContent = `${spike} ms`;
+  traceLatEl.textContent = `${timer} ms`;
   traceFpsEl.style.color = blendVal > 0.5 ? '#5c95eb' : '#ffa46b';
   traceDipsEl.style.color = blendVal > 0.5 ? '#f4f6fa' : '#f96a1b';
 }
@@ -869,22 +867,22 @@ btnDryRun.addEventListener('click', () => {
    -------------------------------------------------------------------------- */
 const BENCH_TABLES = {
   tdm: [
-    { metric: 'Average frame rate', before: '220 FPS', after: '298 FPS', delta: '+35%', cls: '' },
-    { metric: 'Frames below 240 FPS', before: '32.3%', after: '5.2%', delta: '−84% fewer dips', cls: 'crimson' },
-    { metric: 'Match time above 240 FPS', before: '67.2%', after: '94.5%', delta: '+27.3 pts', cls: '' },
-    { metric: 'Mean engine frame latency', before: '5.40 ms', after: '4.68 ms', delta: '−0.72 ms', cls: '' },
+    { metric: 'Thread scheduling (MMCSS)', before: '20% reserved, Medium priority', after: '0% reserved, High / Priority 6', delta: 'Steadier frame pacing', cls: '' },
+    { metric: 'System timer resolution', before: 'Variable (up to 15.6 ms)', after: 'Consistent 0.5 ms global timer', delta: 'Tighter frame timing', cls: 'crimson' },
+    { metric: 'CPU core parking & power', before: 'Balanced plan, cores parked', after: 'High/Ultimate, 0% parking', delta: 'Instant boost response', cls: '' },
+    { metric: 'Background overlays & bloat', before: 'Copilot, Widgets, Game DVR on', after: 'Disabled, Edge respawn off', delta: 'Fewer background stalls', cls: '' },
   ],
   comp: [
-    { metric: '5v5 competitive match average', before: '308 FPS', after: '422 FPS', delta: '+37%', cls: '' },
-    { metric: 'Mean GPU render time', before: '1.12 ms', after: '0.89 ms', delta: '>1,100 FPS headroom', cls: '' },
-    { metric: 'Frames exceeding 480 FPS', before: '0 frames', after: '3,652 frames', delta: '+3,652', cls: 'crimson' },
-    { metric: 'System RAM in use', before: '45.4%', after: '30.5%', delta: '0 MB compressed', cls: '' },
+    { metric: 'Windows pointer response', before: 'Acceleration curve enabled', after: 'Exact 1:1 linear curve', delta: 'Consistent aim feel', cls: 'crimson' },
+    { metric: 'Mouse & keyboard queue', before: '100-packet ring buffer', after: '32-packet low-latency queue', delta: 'Snappier peripheral I/O', cls: '' },
+    { metric: 'USB & Ethernet power saving', before: 'Selective suspend & EEE on', after: 'Disabled + RSS enabled', delta: 'No sleep-wake hitches', cls: '' },
+    { metric: 'TCP & Wi-Fi packet bundling', before: 'Delayed ACK & coalescing on', after: 'TCPNoDelay + Wi-Fi anti-spike', delta: 'Smoother online hit-reg', cls: '' },
   ],
   dips: [
-    { metric: 'Sustained P-core clock speed', before: '3.45 GHz (65W PL1)', after: '4.10–4.48 GHz', delta: 'Flat under load', cls: '' },
-    { metric: 'Virtualization overhead (VBS)', before: 'Running (HVCI on)', after: 'VBS = 0', delta: 'Bare-metal kernel', cls: 'crimson' },
-    { metric: 'Sub-240 FPS dip rate (TDM)', before: '32.3%', after: '5.2%', delta: '6.2× reduction', cls: '' },
-    { metric: 'Windows Memory Compression', before: 'Active', after: 'Disabled (32 GB RAM)', delta: 'No page stalls', cls: '' },
+    { metric: 'GPU interrupts & Flip Model', before: 'Default priority, legacy DX11', after: 'MSI-X High + Windowed Flip', delta: 'Lower display latency', cls: '' },
+    { metric: '3D Control Panel presets', before: 'Power-saving driver defaults', after: 'Max performance & low latency', delta: 'Prevents downclocks', cls: '' },
+    { metric: 'Memory & NVMe overhead', before: 'Memory Compression & SysMain', after: 'Off (16 GB+) & NVMe MSI-X', delta: 'No page-stall spikes', cls: '' },
+    { metric: 'Memory Integrity (VBS)', before: 'Hypervisor active (HVCI on)', after: 'Optional bare-metal (VBS = 0)', delta: 'Removes CPU hypervisor tax', cls: 'crimson' },
   ],
 };
 
@@ -942,11 +940,11 @@ segButtons.forEach((b) => {
    6. 5-Stage Progression Slider
    -------------------------------------------------------------------------- */
 const STAGES = [
-  { fps: 220, delta: 'Baseline', baseline: true, cap: 'Stock Windows 11 with NVIDIA 120 FPS overlay capture, 65W PL1 limit, and VBS/HVCI running.' },
-  { fps: 250, delta: '+14% FPS', baseline: false, cap: 'BareFrame scheduler, timer, USB/NIC tuning, memory compression off, and ShadowPlay recording off.' },
-  { fps: 255, delta: '−16% dips', baseline: false, cap: 'Motherboard PL1/PL2 unlocked using the BIOS guide: P-cores held 4.10–4.48 GHz instead of dropping to 3.45 GHz.' },
-  { fps: 274, delta: '−60% dips', baseline: false, cap: 'Memory Integrity disabled: sub-240 FPS dips dropped from 32.3% down to 12.8% of frames.' },
-  { fps: 298, delta: '−84% dips', baseline: false, cap: 'Bare-Metal VBS=0 active. Only 5.2% of frames dipped below 240 FPS and 3,652 frames exceeded 480 FPS.' },
+  { score: 40, delta: 'Baseline', baseline: true, cap: 'Default Windows 10/11 with background telemetry, parked CPU cores, pointer acceleration, power-saving NICs, and VBS running.' },
+  { score: 64, delta: '+24 pts', baseline: false, cap: 'MMCSS game scheduling, consistent 0.5 ms timer resolution, 0% core parking, 1:1 linear mouse curve, and low-latency HID queues.' },
+  { score: 76, delta: '+36 pts', baseline: false, cap: 'TCPNoDelay, Energy-Efficient Ethernet off, Wi-Fi anti-spike, USB power-saving off, and NVMe MSI-X with NTFS overhead trimmed.' },
+  { score: 90, delta: '+50 pts', baseline: false, cap: 'GPU MSI-X High priority, HAGS & Windowed Flip Model, 3D driver presets, Memory Compression off (16 GB+), and Windows debloat.' },
+  { score: 100, delta: 'Full bare-metal', baseline: false, cap: 'Optional bare-metal VBS toggle removes hypervisor overhead for maximum CPU-bound frame pacing while keeping TPM 2.0 and Secure Boot enabled.' },
 ];
 
 const track = document.getElementById('scrubber-track');
@@ -972,11 +970,11 @@ const stageSpring = new Spring1D(0.9, {
   },
 });
 
-const stageFpsSpring = new Spring1D(298, {
+const stageFpsSpring = new Spring1D(100, {
   damping: 1.0,
   response: 0.28,
   onUpdate: (v) => {
-    sFps.innerHTML = `${Math.round(v)} <small>FPS avg</small>`;
+    sFps.innerHTML = `${Math.round(v)} <small>/100 score</small>`;
   },
 });
 
@@ -984,8 +982,8 @@ function applyStage(idx, immediate = false) {
   const changed = idx !== stageIdx;
   stageIdx = idx;
   const st = STAGES[idx];
-  if (immediate) stageFpsSpring.setImmediate(st.fps);
-  else stageFpsSpring.animateTo(st.fps);
+  if (immediate) stageFpsSpring.setImmediate(st.score);
+  else stageFpsSpring.animateTo(st.score);
   sCap.textContent = st.cap;
   sDelta.textContent = st.delta;
   sDelta.classList.toggle('baseline', st.baseline);
@@ -1147,7 +1145,7 @@ function renderManifest() {
                 <div>
                   <h4>What it changes</h4>
                   <p>${t.desc}</p>
-                  <h4>How Revert All restores it</h4>
+                  <h4>How Restore Defaults undoes it</h4>
                   <p>${t.revert}</p>
                 </div>
                 <div>

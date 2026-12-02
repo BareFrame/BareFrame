@@ -47,7 +47,7 @@
               <line x1="10" y1="15" x2="10" y2="5" />
               <line x1="15" y1="15" x2="15" y2="8" />
             </svg>
-            <span>Statistics</span>
+            <span>Impact</span>
           </button>
 
           <button type="button" class="side-tab" role="tab" aria-selected="false" data-tab="changes">
@@ -100,7 +100,7 @@
         <div id="scroll-progress-bar" class="scroll-progress-bar"></div>
       </div>
 
-      <!-- TAB 1: OVERVIEW (Hero + Live Frametime Trace) -->
+      <!-- TAB 1: OVERVIEW (Hero + Interactive Frametime Preview) -->
       <section id="overview" class="tab-view active" role="tabpanel" aria-label="Overview">
         <div class="view-inner hero-layout">
           <div class="hero-copy">
@@ -108,7 +108,7 @@
             <h1 class="hero-title">Steady frames on stock Windows.</h1>
 
             <p class="hero-lead">
-              BareFrame configures 24 documented Windows, CPU, 1:1 mouse input, TCP/Wi-Fi network, NVMe, GPU, and game settings in one pass — plus built-in Standby RAM &amp; shader cache cleaning, Global 3D graphics presets, and live DNS benchmarking. Every change is backed up first and 100% reversible.
+              BareFrame tunes 24 documented Windows, CPU, 1:1 mouse input, network, NVMe, and GPU settings in one click — plus built-in Standby RAM &amp; shader cache cleaning, Global 3D graphics presets, and live DNS benchmarking. Built for any Windows gaming PC, with automatic backups and one-click undo.
             </p>
 
             <div class="hero-actions">
@@ -125,28 +125,28 @@
 
             <ul class="hero-facts" aria-label="Platform compatibility">
               <li>
-                <span class="fact-key">Platform</span>
-                <span class="fact-val">Windows 10 and 11 (64-bit), MIT license, no background service</span>
+                <span class="fact-key">Works everywhere</span>
+                <span class="fact-val">Windows 10 &amp; 11 (Intel, AMD, NVIDIA, laptops &amp; desktops) with zero background services</span>
               </li>
               <li>
                 <span class="fact-key">Game profiles</span>
-                <span class="fact-val">VALORANT, Counter-Strike 2, Fortnite, Apex Legends, Rainbow Six Siege</span>
+                <span class="fact-val">Global mode for every PC game, plus tailored profiles for VALORANT, CS2, Fortnite, Apex &amp; R6</span>
               </li>
               <li>
-                <span class="fact-key">Anti-cheat</span>
-                <span class="fact-val">Safe with Vanguard, FACEIT AC, EAC, and BattlEye (zero drivers or memory hooks)</span>
+                <span class="fact-key">Anti-cheat safe</span>
+                <span class="fact-val">Works with Vanguard, FACEIT AC, EAC, and BattlEye (zero kernel drivers or memory hooks)</span>
               </li>
             </ul>
           </div>
 
-          <!-- Signature Bold Element: Interactive Frametime Oscilloscope -->
-          <div id="preview" class="trace-stage" aria-label="Interactive frametime comparison">
+          <!-- Signature Bold Element: Interactive Frame-Pacing Preview -->
+          <div id="preview" class="trace-stage" aria-label="Interactive frame-pacing comparison">
             <div class="trace-head">
               <div>
-                <div class="trace-title">Live frametime trace</div>
-                <div class="trace-sub" id="trace-subtitle">Measured in VALORANT Team Deathmatch (240 Hz target = 4.16 ms)</div>
+                <div class="trace-title">Frame-pacing preview</div>
+                <div class="trace-sub" id="trace-subtitle">Illustrative comparison of stock Windows stutters vs. tuned frame delivery</div>
               </div>
-              <div class="trace-switch" id="trace-mode-switch" role="tablist" aria-label="Frametime profile">
+              <div class="trace-switch" id="trace-mode-switch" role="tablist" aria-label="Frame-pacing profile">
                 <div class="trace-switch-thumb" id="trace-switch-thumb" aria-hidden="true"></div>
                 <button type="button" class="trace-tab" role="tab" aria-selected="false" data-mode="stock">Stock Windows</button>
                 <button type="button" class="trace-tab active" role="tab" aria-selected="true" data-mode="tuned">With BareFrame</button>
@@ -154,24 +154,24 @@
             </div>
 
             <div class="trace-canvas-wrap">
-              <canvas id="frametime-canvas" width="640" height="250" aria-label="Real-time frametime graph"></canvas>
-              <div class="trace-axis-label trace-axis-top mono">10 ms</div>
-              <div class="trace-axis-label trace-axis-ref mono">4.16 ms (240 Hz)</div>
+              <canvas id="frametime-canvas" width="640" height="250" aria-label="Interactive frame-pacing graph"></canvas>
+              <div class="trace-axis-label trace-axis-top mono">10 ms (stutter)</div>
+              <div class="trace-axis-label trace-axis-ref mono">4.16 ms (240 Hz line)</div>
               <div class="trace-axis-label trace-axis-bot mono">2 ms</div>
             </div>
 
             <div class="trace-readouts">
               <div class="readout-item">
-                <span class="readout-label">Average frame rate</span>
-                <span class="readout-value tabular" id="trace-fps">298 FPS</span>
+                <span class="readout-label">Frame-time smoothness</span>
+                <span class="readout-value tabular" id="trace-fps">Steady</span>
               </div>
               <div class="readout-item">
-                <span class="readout-label">Frames under 240 FPS</span>
-                <span class="readout-value tabular" id="trace-dips">5.2%</span>
+                <span class="readout-label">Peak frametime spike</span>
+                <span class="readout-value tabular" id="trace-dips">4.1 ms</span>
               </div>
               <div class="readout-item">
-                <span class="readout-label">Mean engine latency</span>
-                <span class="readout-value tabular" id="trace-lat">4.68 ms</span>
+                <span class="readout-label">OS timer resolution</span>
+                <span class="readout-value tabular" id="trace-lat">0.5 ms</span>
               </div>
             </div>
 
@@ -204,40 +204,40 @@
         </div>
       </section>
 
-      <!-- TAB 2: BENCHMARKS -->
-      <section id="telemetry" class="tab-view" role="tabpanel" aria-label="Benchmarks">
+      <!-- TAB 2: IMPACT (What Stock Windows Holds Back) -->
+      <section id="telemetry" class="tab-view" role="tabpanel" aria-label="Impact">
         <div class="view-inner">
           <div class="section-intro">
             <div>
-              <h2>Measured in real matches, not synthetic scores</h2>
+              <h2>Removes real Windows bottlenecks, not snake oil</h2>
               <p class="section-lead">
-                Every figure below comes directly from local VALORANT <code>ShooterGame.log</code> frame dumps captured on one mid-range desktop before and after each optimization stage.
+                Out of the box, Windows prioritizes background telemetry, power-saving sleep states, and virtualization over consistent frame pacing and crisp input. BareFrame fixes the OS defaults that cause micro-stutters on gaming PCs.
               </p>
             </div>
             <div class="rig-note">
-              <div class="rig-note-title">Test machine</div>
-              <p>Intel Core i5-14400F, RTX 4060, 32 GB DDR5-6000, ASUS PRIME B760M-A AX6 II, 400 Hz display on Windows 11. Low-end and high-end community test logs will be added next.</p>
+              <div class="rig-note-title">Adapts to your PC</div>
+              <p>Detects your CPU, NVIDIA/AMD/Intel GPU, RAM capacity, motherboard, and laptop battery automatically — applying only the changes that fit your hardware.</p>
             </div>
           </div>
 
           <div class="seg-row">
-            <div class="seg-control" id="bench-segmented" role="tablist" aria-label="Benchmark dataset">
+            <div class="seg-control" id="bench-segmented" role="tablist" aria-label="Optimization area">
               <div class="seg-thumb" id="segmented-thumb" aria-hidden="true"></div>
-              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-view="tdm">Team Deathmatch</button>
-              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-view="comp">5v5 Competitive</button>
-              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-view="dips">Clocks and memory</button>
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-view="tdm">CPU &amp; frame pacing</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-view="comp">Input &amp; network</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-view="dips">GPU, memory &amp; VBS</button>
             </div>
-            <span class="seg-source">Parsed from ShooterGame.log</span>
+            <span class="seg-source">Documented Windows 10 &amp; 11 settings</span>
           </div>
 
           <div class="compare-table-wrap">
             <table class="compare-table">
               <thead>
                 <tr>
-                  <th>Metric</th>
+                  <th>Area</th>
                   <th>Stock Windows</th>
                   <th>With BareFrame</th>
-                  <th>Result</th>
+                  <th>Why it matters</th>
                 </tr>
               </thead>
               <tbody id="compare-tbody"></tbody>
@@ -247,18 +247,18 @@
           <div class="stage-box">
             <div class="stage-box-top">
               <div>
-                <h3>Where each frame came from</h3>
+                <h3>How each layer builds your system score</h3>
                 <p id="scrubber-caption" class="stage-caption">
-                  Bare-Metal VBS=0 active. Only 5.2% of frames dipped below 240 FPS and 3,652 frames exceeded 480 FPS.
+                  Optional bare-metal VBS toggle removes hypervisor overhead for maximum CPU-bound frame pacing while keeping TPM 2.0 and Secure Boot enabled.
                 </p>
               </div>
               <div class="stage-figures">
-                <div class="stage-fps tabular" id="scrubber-fps">298 <small>FPS avg</small></div>
-                <span class="stage-delta tabular" id="scrubber-delta">−84% dips</span>
+                <div class="stage-fps tabular" id="scrubber-fps">100 <small>/100 score</small></div>
+                <span class="stage-delta tabular" id="scrubber-delta">Full bare-metal</span>
               </div>
             </div>
 
-            <div class="scrubber-track" id="scrubber-track" role="slider" tabindex="0" aria-label="Optimization stage" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4">
+            <div class="scrubber-track" id="scrubber-track" role="slider" tabindex="0" aria-label="Optimization layer" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4">
               <div class="scrubber-rail"></div>
               <div class="scrubber-fill" id="scrubber-fill"></div>
               <div class="scrubber-detents" id="scrubber-detents" aria-hidden="true">
@@ -270,11 +270,11 @@
               </div>
               <div class="scrubber-knob" id="scrubber-knob" aria-hidden="true"></div>
               <div class="scrubber-labels">
-                <button type="button" class="stage-stop" data-stage="0">Defaults</button>
-                <button type="button" class="stage-stop" data-stage="1">Windows settings</button>
-                <button type="button" class="stage-stop" data-stage="2">UEFI power limit</button>
-                <button type="button" class="stage-stop" data-stage="3">HVCI off</button>
-                <button type="button" class="stage-stop active" data-stage="4">VBS off</button>
+                <button type="button" class="stage-stop" data-stage="0">Stock Windows</button>
+                <button type="button" class="stage-stop" data-stage="1">CPU &amp; input</button>
+                <button type="button" class="stage-stop" data-stage="2">Network &amp; I/O</button>
+                <button type="button" class="stage-stop" data-stage="3">GPU &amp; debloat</button>
+                <button type="button" class="stage-stop active" data-stage="4">VBS off (opt-in)</button>
               </div>
             </div>
           </div>
@@ -288,7 +288,7 @@
             <div>
               <h2>All 24 Windows, input, network &amp; GPU settings, inspectable before you download</h2>
               <p class="section-lead">
-                Every setting uses documented Windows APIs and adapts to the program profile you select on first launch. Open any row to read the exact registry keys, commands, and Restore Defaults behavior from <code>src-tauri/src/tweaks.rs</code>.
+                Every setting uses documented Windows APIs and adapts to your hardware and game profile. Open any row to read the exact registry keys, commands, and Restore Defaults behavior from <code>src-tauri/src/tweaks.rs</code>.
               </p>
             </div>
             <div class="filter-group" id="tweak-filters" role="group" aria-label="Filter settings">
@@ -309,8 +309,8 @@
               <p>Verify sustained CPU clocks past the 28s boost window, run a live WebGL2 GPU shader &amp; thermal test, check RAM copy bandwidth and bit stability, and measure OS timer &amp; network jitter.</p>
             </div>
             <div class="tool-col">
-              <h3>Native Rust 3D graphics, Statistics &amp; Background apps</h3>
-              <p>Configures Global NVIDIA (NVAPI DRS), AMD, and Intel 3D settings in milliseconds, parses VALORANT <code>ShooterGame.log</code> files locally, and closes background clutter with zero Electron overhead.</p>
+              <h3>3D graphics presets, RAM cleaner &amp; DNS benchmark</h3>
+              <p>Configures Global NVIDIA (NVAPI DRS), AMD, and Intel 3D settings in milliseconds, purges Standby RAM and stale shader caches, tests live DNS latency, and closes background apps with zero Electron overhead.</p>
             </div>
           </div>
         </div>
@@ -367,11 +367,21 @@
         <div class="view-inner faq-layout">
           <div>
             <h2>Common questions</h2>
-            <p class="section-lead">Straight answers on anti-cheats, rolling back, hardware detection, and SmartScreen.</p>
+            <p class="section-lead">Straight answers on game compatibility, anti-cheats, rolling back, and SmartScreen.</p>
           </div>
 
           <div class="faq-list">
             <details class="faq-item" open>
+              <summary>
+                <span>Does BareFrame work for games outside the built-in profiles?</span>
+                <span class="faq-icon" aria-hidden="true"></span>
+              </summary>
+              <p>
+                Yes. Choosing <strong>All games (global)</strong> optimizes Windows system-wide—CPU scheduling, timer resolution, 1:1 mouse input, network latency, NVMe I/O, GPU MSI-X, and Windows debloat—benefiting every game on your PC. Game profiles simply add extra executable priority and display config tweaks for popular titles.
+              </p>
+            </details>
+
+            <details class="faq-item">
               <summary>
                 <span>Is BareFrame safe with Vanguard, FACEIT AC, EAC, and BattlEye?</span>
                 <span class="faq-icon" aria-hidden="true"></span>
@@ -397,7 +407,7 @@
                 <span class="faq-icon" aria-hidden="true"></span>
               </summary>
               <p>
-                Yes. BareFrame checks your CPU, NVIDIA or AMD GPU, RAM capacity, motherboard vendor, and battery presence at runtime. Laptops keep default dynamic tick behavior to protect battery life, and memory compression is only disabled on systems with 16 GB of RAM or more.
+                Yes. BareFrame checks your CPU, NVIDIA, AMD, or Intel GPU, RAM capacity, motherboard vendor, and battery presence at runtime. Laptops keep default dynamic tick behavior to protect battery life, and memory compression is only disabled on systems with 16 GB of RAM or more.
               </p>
             </details>
 
