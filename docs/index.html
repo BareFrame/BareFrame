@@ -3,439 +3,790 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BareFrame Beta — Windows frame-pacing utility for competitive PC games</title>
-  <meta name="description" content="Free, MIT open-source Native Rust Windows 10 and 11 utility that applies 24 reversible CPU, input, network, GPU, and game config adjustments with automatic backups." />
-  <link rel="icon" type="image/png" href="assets/bareframe-pfp.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Saira:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <title>BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11</title>
+  <meta name="description" content="Free, MIT open-source Rust utility for Windows 10 and 11. Applies 24 reversible CPU, input, network, and GPU optimizations with an automatic System Restore Point and one-click Restore Defaults." />
+  <meta name="theme-color" content="#1b2330" />
+  <link rel="canonical" href="https://bareframe.github.io/BareFrame/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BareFrame" />
+  <meta property="og:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
+  <meta property="og:description" content="24 reversible Windows 10 &amp; 11 CPU, input, network, and GPU optimizations written in native Rust — with automatic System Restore Point backups and one-click undo." />
+  <meta property="og:url" content="https://bareframe.github.io/BareFrame/" />
+  <meta property="og:image" content="https://bareframe.github.io/BareFrame/assets/bareframe-banner.png" />
+  <meta property="og:image:width" content="1376" />
+  <meta property="og:image:height" content="768" />
+  <meta property="og:image:alt" content="BareFrame — Open-Source Rust FPS and Latency Optimizer for Windows 10 and 11" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
+  <meta name="twitter:description" content="Free, MIT open-source Windows 10/11 utility in native Rust (~2.7 MB). 24 reversible optimizations, 3D driver presets, RAM/shader cleaner, and one-click undo." />
+  <meta name="twitter:image" content="https://bareframe.github.io/BareFrame/assets/bareframe-banner.png" />
+  <meta name="twitter:image:alt" content="BareFrame — Open-Source Rust FPS and Latency Optimizer for Windows 10 and 11" />
+
+  <!-- Preload Primary Self-Hosted Font & Favicons -->
+  <link rel="preload" href="assets/fonts/saira-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="icon" href="assets/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
+
+  <!-- Structured Data (SoftwareApplication) -->
+  <script type="application/ld+json" id="app-jsonld">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "BareFrame",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "softwareVersion": "0.2.3",
+    "isAccessibleForFree": true,
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://bareframe.github.io/BareFrame/",
+    "downloadUrl": "https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe",
+    "codeRepository": "https://github.com/BareFrame/BareFrame",
+    "description": "Open-source Rust utility for Windows 10 and 11 that applies 24 reversible CPU, input, network, and GPU optimizations with an automatic System Restore Point and one-click Restore Defaults.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
 </head>
 <body>
-  <div class="site-shell" id="top">
-    <!-- Left Frosted Side Tabs -->
-    <aside class="sidebar" aria-label="Site navigation">
-      <div class="sidebar-top">
-        <a href="#overview" class="brand" data-tab-link="overview" aria-label="BareFrame home">
-          <img src="assets/bareframe-pfp.png" alt="BareFrame" class="brand-mark" width="28" height="28" />
-          <div class="brand-text">
-            <span class="brand-name">BareFrame</span>
-            <span class="brand-badges">
-              <span class="beta-label">Beta</span>
-              <span class="version-label">v0.2.3</span>
-            </span>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- 1. Sticky Navigation -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand-link" id="brand-home-link">
+        <picture>
+          <source srcset="assets/icon-64.avif" type="image/avif" />
+          <source srcset="assets/icon-64.webp" type="image/webp" />
+          <img src="assets/bareframe-pfp.png" alt="BareFrame logo" class="brand-img" width="28" height="28" />
+        </picture>
+        <span>BareFrame</span>
+        <span class="brand-tag" data-bf-version>v0.2.3</span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Primary navigation">
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#tweaks" class="nav-link">Tweaks</a>
+        <a href="#safety" class="nav-link">Safety</a>
+        <a href="#faq" class="nav-link">FAQ</a>
+        <a href="https://github.com/BareFrame/BareFrame" class="nav-link" target="_blank" rel="noopener noreferrer">
+          <span>GitHub</span>
+          <svg class="nav-ext-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 11L11 5" />
+            <path d="M6 5h5v5" />
+          </svg>
+        </a>
+      </nav>
+
+      <div class="header-cta-group">
+        <a href="#download" class="btn btn-primary btn-sm" id="nav-download-btn">Download</a>
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobile-menu-btn"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 5.5h14M3 10h14M3 14.5h14" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer">
+      <nav class="mobile-nav-list" aria-label="Mobile navigation">
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#tweaks" class="nav-link">Tweaks</a>
+        <a href="#safety" class="nav-link">Safety</a>
+        <a href="#faq" class="nav-link">FAQ</a>
+        <a href="https://github.com/BareFrame/BareFrame" class="nav-link" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#download" class="nav-link">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- 2. Hero Section -->
+    <section class="hero-section" id="top" aria-labelledby="hero-heading">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1 class="hero-title" id="hero-heading">Clean Windows tuning for steady frames and raw input.</h1>
+          <p class="hero-subhead">
+            Open-source Rust utility for Windows 10 &amp; 11 that configures 24 documented CPU, input, network, and GPU settings — backed by an automatic System Restore Point and one-click undo.
+          </p>
+
+          <div class="hero-cta-row">
+            <a
+              href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe"
+              class="btn btn-primary"
+              id="hero-dl-installer"
+            >
+              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2.5v7.5" />
+                <path d="M4.75 7L8 10.25 11.25 7" />
+                <path d="M2.5 13h11" />
+              </svg>
+              <span>Download installer</span>
+            </a>
+            <a
+              href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Portable.exe"
+              class="btn btn-secondary"
+              id="hero-dl-portable"
+            >
+              <span>Download portable</span>
+            </a>
           </div>
-        </a>
 
-        <nav class="side-nav" id="side-nav" role="tablist" aria-orientation="vertical" aria-label="Sections">
-          <div class="side-active-pill" id="side-active-pill" aria-hidden="true"></div>
-          <div class="side-hover-pill" id="side-hover-pill" aria-hidden="true"></div>
-
-          <button type="button" class="side-tab active" role="tab" aria-selected="true" data-tab="overview">
-            <svg class="side-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="6" height="6" rx="1.5" />
-              <rect x="11" y="3" width="6" height="6" rx="1.5" />
-              <rect x="3" y="11" width="6" height="6" rx="1.5" />
-              <rect x="11" y="11" width="6" height="6" rx="1.5" />
-            </svg>
-            <span>Overview</span>
-          </button>
-
-          <button type="button" class="side-tab" role="tab" aria-selected="false" data-tab="telemetry">
-            <svg class="side-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="5" y1="15" x2="5" y2="10" />
-              <line x1="10" y1="15" x2="10" y2="5" />
-              <line x1="15" y1="15" x2="15" y2="8" />
-            </svg>
-            <span>Impact</span>
-          </button>
-
-          <button type="button" class="side-tab" role="tab" aria-selected="false" data-tab="changes">
-            <svg class="side-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="4" y1="6" x2="16" y2="6" />
-              <circle cx="8" cy="6" r="2" fill="#171e2a" />
-              <line x1="4" y1="14" x2="16" y2="14" />
-              <circle cx="13" cy="14" r="2" fill="#171e2a" />
-            </svg>
-            <span>Performance</span>
-            <span class="side-count mono">24</span>
-          </button>
-
-          <button type="button" class="side-tab" role="tab" aria-selected="false" data-tab="download">
-            <svg class="side-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10 3.5v9" />
-              <polyline points="6.5 9.5 10 13 13.5 9.5" />
-              <path d="M4 15.5h12" />
-            </svg>
-            <span>Download</span>
-          </button>
-
-          <button type="button" class="side-tab" role="tab" aria-selected="false" data-tab="questions">
-            <svg class="side-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="10" cy="10" r="7" />
-              <path d="M8.3 8a1.9 1.9 0 0 1 3.5.9c0 1.2-1.8 1.4-1.8 2.6" />
-              <circle cx="10" cy="14.2" r="0.6" fill="currentColor" stroke="none" />
-            </svg>
-            <span>FAQ</span>
-          </button>
-        </nav>
-      </div>
-
-      <div class="sidebar-bottom">
-        <a href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe" class="btn btn-primary btn-side-dl">
-          Download installer
-        </a>
-        <div class="side-ext-links">
-          <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener">GitHub</a>
-          <a href="https://ko-fi.com/bareframe" target="_blank" rel="noopener" class="side-kofi">Ko-fi</a>
-          <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener">Signing</a>
+          <p class="hero-meta tabular">
+            Free &middot; MIT &middot; No telemetry &middot; 2.7 MB &middot; <span data-bf-version>v0.2.3</span>
+          </p>
+          <p class="hero-smartscreen-note">
+            Code signing via SignPath Foundation is pending approval — Windows SmartScreen may show an unknown-publisher prompt. <a href="#safety" class="text-link">Read safety &amp; rollback details</a>.
+          </p>
         </div>
-        <div class="side-license">Windows 10 &amp; 11 (64-bit), MIT</div>
-      </div>
-    </aside>
 
-    <!-- Main Tabbed Workspace -->
-    <main class="workspace" id="workspace">
-      <div class="scroll-progress-rail" aria-hidden="true">
-        <div id="scroll-progress-bar" class="scroll-progress-bar"></div>
-      </div>
+        <!-- CSS-Built BareFrame Desktop Interface Preview (Zero Fabricated Metrics) -->
+        <div class="app-mockup" role="img" aria-label="Preview of the BareFrame desktop application interface showing backup creation, default tweaks, and optional toggles">
+          <div class="mockup-titlebar" aria-hidden="true">
+            <div class="mockup-brand">
+              <picture>
+                <source srcset="assets/icon-64.avif" type="image/avif" />
+                <source srcset="assets/icon-64.webp" type="image/webp" />
+                <img src="assets/bareframe-pfp.png" alt="" class="mockup-brand-icon" width="18" height="18" />
+              </picture>
+              <span>BareFrame</span>
+              <span class="mockup-pill mockup-pill-accent">Beta</span>
+              <span class="mockup-pill" data-bf-version>v0.2.3</span>
+            </div>
+            <div class="mockup-win-right">
+              <span class="mockup-status-chip">Local &middot; No telemetry</span>
+              <div class="mockup-dots">
+                <span>&mdash;</span>
+                <span>&#9633;</span>
+                <span>&#10005;</span>
+              </div>
+            </div>
+          </div>
 
-      <!-- TAB 1: OVERVIEW (Hero + Interactive Frametime Preview) -->
-      <section id="overview" class="tab-view active" role="tabpanel" aria-label="Overview">
-        <div class="view-inner hero-layout">
-          <div class="hero-copy">
-            <div class="hero-beta-note">Public beta (v0.2.3 · Native Rust)</div>
-            <h1 class="hero-title">Steady frames on stock Windows.</h1>
-
-            <p class="hero-lead">
-              BareFrame tunes 24 documented Windows, CPU, 1:1 mouse input, network, NVMe, and GPU settings in one click — plus built-in Standby RAM &amp; shader cache cleaning, Global 3D graphics presets, and live DNS benchmarking. Built for any Windows gaming PC, with automatic backups and one-click undo.
-            </p>
-
-            <div class="hero-actions">
-              <a href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe" class="btn btn-primary">
-                Download installer
-              </a>
-              <a href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Portable.exe" class="btn btn-secondary">
-                Download portable
-              </a>
-              <button type="button" class="plain-link" data-tab-link="changes">
-                Inspect all 24 settings
-              </button>
+          <div class="mockup-body" aria-hidden="true">
+            <div class="mockup-sidebar">
+              <div>
+                <div class="mockup-profile-box">
+                  <span class="mockup-profile-lbl">Game profile</span>
+                  <span class="mockup-profile-val">All games (global)</span>
+                </div>
+                <div class="mockup-nav">
+                  <div class="mockup-nav-item"><span>Overview</span></div>
+                  <div class="mockup-nav-item is-active"><span>Performance</span><span class="mono">24</span></div>
+                  <div class="mockup-nav-item"><span>3D graphics</span></div>
+                  <div class="mockup-nav-item"><span>Stress tests</span></div>
+                  <div class="mockup-nav-item"><span>Statistics</span></div>
+                  <div class="mockup-nav-item"><span>Background apps</span></div>
+                </div>
+              </div>
+              <div class="mockup-side-foot">Backups: ~\BareFrame</div>
             </div>
 
-            <ul class="hero-facts" aria-label="Platform compatibility">
+            <div class="mockup-main">
+              <div class="mockup-backup-bar">
+                <span class="mockup-backup-text"><strong>Step 1 before apply:</strong> System Restore Point + <code>.reg</code> &amp; config backup</span>
+                <span class="mockup-mini-btn">Restore Defaults</span>
+              </div>
+
+              <div class="mockup-tweak-list">
+                <div class="mockup-tweak-row">
+                  <div class="mockup-tweak-info">
+                    <span class="mockup-tweak-name">Game thread scheduling</span>
+                    <span class="mockup-tweak-sub">CPU &amp; power &middot; Restart required</span>
+                  </div>
+                  <div class="mockup-tweak-right">
+                    <span class="mockup-pill mockup-pill-accent">HIGH</span>
+                    <span class="mockup-switch is-on"></span>
+                  </div>
+                </div>
+
+                <div class="mockup-tweak-row">
+                  <div class="mockup-tweak-info">
+                    <span class="mockup-tweak-name">1:1 linear mouse response</span>
+                    <span class="mockup-tweak-sub">Input &amp; USB &middot; Instant</span>
+                  </div>
+                  <div class="mockup-tweak-right">
+                    <span class="mockup-pill mockup-pill-accent">HIGH</span>
+                    <span class="mockup-switch is-on"></span>
+                  </div>
+                </div>
+
+                <div class="mockup-tweak-row">
+                  <div class="mockup-tweak-info">
+                    <span class="mockup-tweak-name">TCP Nagle's algorithm &amp; QoS reserve</span>
+                    <span class="mockup-tweak-sub">Hardware &amp; network &middot; Instant</span>
+                  </div>
+                  <div class="mockup-tweak-right">
+                    <span class="mockup-pill mockup-pill-accent">HIGH</span>
+                    <span class="mockup-switch is-on"></span>
+                  </div>
+                </div>
+
+                <div class="mockup-tweak-row">
+                  <div class="mockup-tweak-info">
+                    <span class="mockup-tweak-name">Memory Integrity (VBS)</span>
+                    <span class="mockup-tweak-sub">Memory &amp; security &middot; Opt-in (off by default)</span>
+                  </div>
+                  <div class="mockup-tweak-right">
+                    <span class="mockup-pill">Optional</span>
+                    <span class="mockup-switch"></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mockup-footer">
+                <span class="mono">20 default &middot; 4 optional off</span>
+                <span class="mockup-apply-pill">Apply selected</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Trust Strip -->
+    <div class="trust-strip" role="region" aria-label="Project trust highlights">
+      <div class="container">
+        <ul class="trust-list">
+          <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>100% free &amp; open source (MIT)</span></li>
+          <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>Runs locally &middot; zero usage telemetry</span></li>
+          <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>Creates a System Restore Point first</span></li>
+          <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>Native Rust engine (~2.7 MB, no Electron)</span></li>
+          <li class="trust-item">
+            <a href="https://github.com/BareFrame/BareFrame" class="text-link" target="_blank" rel="noopener noreferrer">Inspect the source on GitHub &rarr;</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 4. Features Bento Grid -->
+    <section id="features" class="section" aria-labelledby="features-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Capabilities</span>
+          <h2 class="section-title" id="features-heading">Built in native Rust to replace scattered batch scripts.</h2>
+          <p class="section-desc">
+            Every optimization, cleaner, driver preset, and hardware stress test runs locally from a 2.7 MB Tauri v2 executable — with inspectable source code and deterministic rollback.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-span-2">
+            <div class="bento-head">
+              <span class="bento-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="3.5" y1="6" x2="16.5" y2="6" />
+                  <circle cx="7.5" cy="6" r="2" />
+                  <line x1="3.5" y1="14" x2="16.5" y2="14" />
+                  <circle cx="12.5" cy="14" r="2" />
+                </svg>
+              </span>
+              <span class="bento-meta">20 default + 4 optional</span>
+            </div>
+            <h3 class="bento-title">24 categorized Windows &amp; hardware optimizations</h3>
+            <p class="bento-desc">
+              Designed to reduce input latency and background frame-time stalls across six system layers: MMCSS thread scheduling, system timer resolution, 1:1 mouse curves, HID queue sizing, TCP/Ethernet/Wi-Fi packet handling, NVMe &amp; GPU MSI-X interrupts, and Windows 11 debloat. Four enthusiast settings remain opt-in and off until you enable them.
+            </p>
+            <div class="bento-tags">
+              <span class="chip">CPU &amp; power</span>
+              <span class="chip">Input &amp; USB</span>
+              <span class="chip">Hardware &amp; network</span>
+              <span class="chip">Game &amp; graphics</span>
+              <span class="chip">Windows debloat</span>
+              <span class="chip">Memory &amp; security</span>
+            </div>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-head">
+              <span class="bento-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 2.5L4 5v4.8c0 4 2.6 6.9 6 7.7 3.4-.8 6-3.7 6-7.7V5l-6-2.5z" />
+                  <polyline points="7.5 10.2 9.3 12 12.8 8.3" />
+                </svg>
+              </span>
+              <span class="bento-meta">Backup first</span>
+            </div>
+            <h3 class="bento-title">Automatic Restore Point &amp; one-click undo</h3>
+            <p class="bento-desc">
+              Creates a Windows System Restore Point and exports timestamped <code>.reg</code> and game config copies to <code>Documents\BareFrame\backups\</code> before applying changes, with live step progress and a Restore Defaults button.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-head">
+              <span class="bento-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="10 3 17 7 10 11 3 7 10 3" />
+                  <polyline points="3 11 10 15 17 11" />
+                  <polyline points="3 14.5 10 18.5 17 14.5" />
+                </svg>
+              </span>
+              <span class="bento-meta">NVIDIA &middot; AMD &middot; Intel</span>
+            </div>
+            <h3 class="bento-title">Global 3D graphics presets</h3>
+            <p class="bento-desc">
+              Auto-detects your GPU vendor and writes <strong>Ultra low</strong>, <strong>Low</strong>, <strong>Stock</strong>, or <strong>Native</strong> Global 3D settings directly via NVIDIA <code>nvapi64.dll</code> DRS, AMD Adrenalin UMD, or Intel 3D keys — with engine-aware adjustments for your active game.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-head">
+              <span class="bento-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="14" height="5" rx="1.2" />
+                  <rect x="3" y="11" width="14" height="5" rx="1.2" />
+                  <line x1="6" y1="6.5" x2="6.01" y2="6.5" />
+                  <line x1="6" y1="13.5" x2="6.01" y2="13.5" />
+                </svg>
+              </span>
+              <span class="bento-meta">Memory &amp; UDP DNS</span>
+            </div>
+            <h3 class="bento-title">Standby RAM, shader cleaner &amp; DNS benchmark</h3>
+            <p class="bento-desc">
+              Purges Windows Standby RAM lists via <code>NtSetSystemInformation</code>, clears unlocked DirectX, NVIDIA, AMD, and Temp shader caches, and benchmarks Cloudflare, Google, Quad9, and OpenDNS in parallel over UDP port 53.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-head">
+              <span class="bento-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="2.5 12 6 12 8.5 5 11.5 15 14 10 17.5 10" />
+                </svg>
+              </span>
+              <span class="bento-meta">4 diagnostics</span>
+            </div>
+            <h3 class="bento-title">Built-in hardware stress tests</h3>
+            <p class="bento-desc">
+              Verify system stability locally with a 35s sustained CPU clock/throttle test, 20s WebGL2 GPU shader &amp; thermal sensor test, 12s 6-pass RAM copy bandwidth &amp; bit check, and a 10s OS timer wake jitter + ping test.
+            </p>
+          </article>
+
+          <article class="bento-card bento-span-2">
+            <div class="bento-head">
+              <span class="bento-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="15.5" x2="5" y2="10" />
+                  <line x1="10" y1="15.5" x2="10" y2="4.5" />
+                  <line x1="15" y1="15.5" x2="15" y2="7.5" />
+                </svg>
+              </span>
+              <span class="bento-meta">Offline log parser &amp; process trim</span>
+            </div>
+            <h3 class="bento-title">Local VALORANT log stats &amp; background-app closer</h3>
+            <p class="bento-desc">
+              Parses local VALORANT <code>ShooterGame*.log</code> files offline to summarize session frame pacing without hooking into game processes, and closes non-essential background CPU/RAM apps before matches while keeping active game launchers untouched.
+            </p>
+            <div class="bento-tags">
+              <span class="chip">Offline log reader</span>
+              <span class="chip">Zero memory hooks</span>
+              <span class="chip">Preserves Steam / Epic / EA / Ubisoft</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Interactive Tweak Explorer -->
+    <section id="tweaks" class="section" aria-labelledby="tweaks-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Transparency &middot; 20 Default + 4 Optional</span>
+          <h2 class="section-title" id="tweaks-heading">Inspect all 24 tweaks before you run a thing.</h2>
+          <p class="section-desc">
+            Every optimization in BareFrame maps directly to <code>src-tauri/src/tweaks.rs</code> (shown below using the <strong>All games</strong> global profile). Browse the 6 categories, search by keyword, and check what Restore Defaults does for each setting.
+          </p>
+        </div>
+
+        <div class="explorer-shell" id="tweak-explorer">
+          <div class="explorer-toolbar">
+            <div class="search-wrap">
+              <label for="tweak-search-input" class="sr-only">Search all 24 tweaks</label>
+              <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8.8" cy="8.8" r="5.5" />
+                <line x1="13" y1="13" x2="17" y2="17" />
+              </svg>
+              <input
+                type="search"
+                id="tweak-search-input"
+                class="search-input"
+                placeholder="Search 24 tweaks (e.g. MMCSS, mouse, MSI-X, VBS, Edge)…"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="explorer-toolbar-right">
+              <span id="tweak-status-count" class="explorer-status tabular" aria-live="polite">Showing 3 of 24 tweaks</span>
+              <button type="button" class="filter-toggle-btn" id="tweak-show-all-btn" aria-pressed="false">View all 24</button>
+              <button type="button" class="filter-toggle-btn" id="tweak-opt-only-btn" aria-pressed="false">Optional only (4)</button>
+            </div>
+          </div>
+
+          <div class="group-tabs" id="tweak-tablist" role="tablist" aria-label="Optimization categories"></div>
+
+          <div id="tweak-tabpanel" role="tabpanel" aria-live="polite">
+            <div class="tweaks-grid" id="tweaks-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. How It Works -->
+    <section id="how-it-works" class="section" aria-labelledby="how-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Workflow</span>
+          <h2 class="section-title" id="how-heading">How BareFrame works in four steps.</h2>
+          <p class="section-desc">
+            No background daemon, no forced account, and no hidden changes — run BareFrame when you want to configure or revert settings, then close it.
+          </p>
+        </div>
+
+        <ol class="steps-grid">
+          <li class="step-card">
+            <span class="step-num">STEP 01</span>
+            <h3 class="step-title">Scan hardware &amp; profile</h3>
+            <p class="step-desc">Detects your CPU, NVIDIA/AMD/Intel GPU, RAM capacity, laptop battery, and installed games locally at startup.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-num">STEP 02</span>
+            <h3 class="step-title">Review 24 settings</h3>
+            <p class="step-desc">20 conservative defaults are pre-selected; 4 optional enthusiast tweaks stay unchecked unless you explicitly opt in.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-num">STEP 03</span>
+            <h3 class="step-title">Backup &amp; apply</h3>
+            <p class="step-desc">Creates a Windows System Restore Point and timestamped registry/config backups first, then streams live step-by-step output.</p>
+          </li>
+          <li class="step-card">
+            <span class="step-num">STEP 04</span>
+            <h3 class="step-title">Undo anytime</h3>
+            <p class="step-desc">Click Restore Defaults inside BareFrame (or use Windows System Restore) and restart to return modified settings to Windows defaults.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 7. Safety and Undo Section -->
+    <section id="safety" class="section" aria-labelledby="safety-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Safety &amp; Rollback</span>
+          <h2 class="section-title" id="safety-heading">What BareFrame changes and how to undo it.</h2>
+          <p class="section-desc">
+            System tuning tools deserve scrutiny. Here is exactly what BareFrame touches on your PC, what it leaves alone, and how to roll everything back cleanly.
+          </p>
+        </div>
+
+        <div class="safety-grid">
+          <div class="safety-main-card">
+            <h3>Plain-language summary of system changes</h3>
+            <p>
+              BareFrame modifies standard Windows system settings using PowerShell, Win32 APIs, and GPU driver configuration interfaces. Before applying tweaks, it calls <code>Checkpoint-Computer</code> to create a Windows System Restore Point and exports backup copies of registry keys and game config files into <code>Documents\BareFrame\backups\</code>.
+            </p>
+            <ul class="safety-list">
               <li>
-                <span class="fact-key">Works everywhere</span>
-                <span class="fact-val">Windows 10 &amp; 11 (Intel, AMD, NVIDIA, laptops &amp; desktops) with zero background services</span>
+                <strong>What it modifies:</strong> Windows registry keys (MMCSS scheduler, mouse curve, HID input queue depth, Game Bar/DVR, Copilot/Widgets policies), Windows services (<code>SysMain</code>, <code>DiagTrack</code>, <code>WerSvc</code>, optional idle services), active power plan settings, USB/HID and Ethernet/Wi-Fi power-saving properties, PCIe MSI-X interrupt flags, and local display config files for selected game profiles.
               </li>
               <li>
-                <span class="fact-key">Game profiles</span>
-                <span class="fact-val">Global mode for every PC game, plus tailored profiles for VALORANT, CS2, Fortnite, Apex &amp; R6</span>
+                <strong>How to undo it:</strong> Click <strong>Restore Defaults</strong> inside BareFrame and restart Windows to revert modified registry values, power plans, adapter properties, and service startup types. Original game <code>.ini</code> / <code>videoconfig.txt</code> files and <code>.reg</code> snapshots remain saved in <code>Documents\BareFrame\backups\</code>.
               </li>
               <li>
-                <span class="fact-key">Anti-cheat safe</span>
-                <span class="fact-val">Works with Vanguard, FACEIT AC, EAC, and BattlEye (zero kernel drivers or memory hooks)</span>
+                <strong>Read the list &amp; treat optional tweaks carefully:</strong> Review the 24 tweaks above before applying. Leave the 4 optional (<strong>Opt-in</strong>) tweaks off unless you understand their trade-offs — for example, disabling Memory Integrity (VBS) pauses WSL2/Hyper-V virtualization, and locking NVIDIA P-State 0 increases desktop idle GPU power draw.
+              </li>
+              <li>
+                <strong>Game processes &amp; anti-cheat rules:</strong> BareFrame does not install kernel drivers, hook DirectX, or inject into or modify running game processes, and it leaves TPM 2.0 and Secure Boot enabled. Always follow your game's and competitive platform's rules (for example, leave VBS/Memory Integrity enabled if your account or league requires it).
               </li>
             </ul>
           </div>
 
-          <!-- Signature Bold Element: Interactive Frame-Pacing Preview -->
-          <div id="preview" class="trace-stage" aria-label="Interactive frame-pacing comparison">
-            <div class="trace-head">
-              <div>
-                <div class="trace-title">Frame-pacing preview</div>
-                <div class="trace-sub" id="trace-subtitle">Illustrative comparison of stock Windows stutters vs. tuned frame delivery</div>
-              </div>
-              <div class="trace-switch" id="trace-mode-switch" role="tablist" aria-label="Frame-pacing profile">
-                <div class="trace-switch-thumb" id="trace-switch-thumb" aria-hidden="true"></div>
-                <button type="button" class="trace-tab" role="tab" aria-selected="false" data-mode="stock">Stock Windows</button>
-                <button type="button" class="trace-tab active" role="tab" aria-selected="true" data-mode="tuned">With BareFrame</button>
-              </div>
-            </div>
+          <div class="safety-side-stack">
+            <aside class="callout-box" aria-labelledby="recovery-title">
+              <h3 class="callout-title" id="recovery-title">
+                <span>If something goes wrong</span>
+              </h3>
+              <ol class="callout-steps">
+                <li>Open BareFrame, click <strong>Restore Defaults</strong>, and restart your PC.</li>
+                <li>Or press <kbd>Win</kbd> + <kbd>R</kbd>, run <code>rstrui.exe</code> (Windows System Restore), and select the <strong>BareFrame Before Apply</strong> restore point — or import saved <code>.reg</code> backups from <code>Documents\BareFrame\backups\</code>.</li>
+                <li>Still seeing an issue? <a href="https://github.com/BareFrame/BareFrame/issues/new" class="text-link" target="_blank" rel="noopener noreferrer">Open a GitHub issue</a> with your Windows build and hardware specs.</li>
+              </ol>
+            </aside>
 
-            <div class="trace-canvas-wrap">
-              <canvas id="frametime-canvas" width="640" height="250" aria-label="Interactive frame-pacing graph"></canvas>
-              <div class="trace-axis-label trace-axis-top mono">10 ms (stutter)</div>
-              <div class="trace-axis-label trace-axis-ref mono">4.16 ms (240 Hz line)</div>
-              <div class="trace-axis-label trace-axis-bot mono">2 ms</div>
-            </div>
-
-            <div class="trace-readouts">
-              <div class="readout-item">
-                <span class="readout-label">Frame-time smoothness</span>
-                <span class="readout-value tabular" id="trace-fps">Steady</span>
-              </div>
-              <div class="readout-item">
-                <span class="readout-label">Peak frametime spike</span>
-                <span class="readout-value tabular" id="trace-dips">4.1 ms</span>
-              </div>
-              <div class="readout-item">
-                <span class="readout-label">OS timer resolution</span>
-                <span class="readout-value tabular" id="trace-lat">0.5 ms</span>
-              </div>
-            </div>
-
-            <div class="trace-footer">
-              <label class="vbs-inline" for="demo-vbs-chk">
-                <span class="apple-switch">
-                  <input type="checkbox" id="demo-vbs-chk" checked />
-                  <span class="switch-track"><span class="switch-thumb"></span></span>
-                </span>
-                <span>Turn off Memory Integrity (VBS) — optional, keeps TPM 2.0 and Secure Boot on</span>
-              </label>
-              <button id="btn-run-dry" type="button" class="btn-inline">Preview activity log</button>
-            </div>
-
-            <div id="dry-run-collapse" class="dry-run-collapse">
-              <div class="dry-run-collapse-inner">
-                <div id="dry-run-drawer" class="dry-run-drawer">
-                  <div class="dry-run-bar-row">
-                    <span id="demo-progress-text">Preparing backup…</span>
-                    <span id="demo-progress-pct" class="mono tabular">0%</span>
-                  </div>
-                  <div class="dry-run-rail">
-                    <div id="demo-progress-bar" class="dry-run-fill"></div>
-                  </div>
-                  <pre id="demo-console" class="dry-run-console mono"></pre>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 2: IMPACT (What Stock Windows Holds Back) -->
-      <section id="telemetry" class="tab-view" role="tabpanel" aria-label="Impact">
-        <div class="view-inner">
-          <div class="section-intro">
-            <div>
-              <h2>Removes real Windows bottlenecks, not snake oil</h2>
-              <p class="section-lead">
-                Out of the box, Windows prioritizes background telemetry, power-saving sleep states, and virtualization over consistent frame pacing and crisp input. BareFrame fixes the OS defaults that cause micro-stutters on gaming PCs.
-              </p>
-            </div>
-            <div class="rig-note">
-              <div class="rig-note-title">Adapts to your PC</div>
-              <p>Detects your CPU, NVIDIA/AMD/Intel GPU, RAM capacity, motherboard, and laptop battery automatically — applying only the changes that fit your hardware.</p>
-            </div>
-          </div>
-
-          <div class="seg-row">
-            <div class="seg-control" id="bench-segmented" role="tablist" aria-label="Optimization area">
-              <div class="seg-thumb" id="segmented-thumb" aria-hidden="true"></div>
-              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-view="tdm">CPU &amp; frame pacing</button>
-              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-view="comp">Input &amp; network</button>
-              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-view="dips">GPU, memory &amp; VBS</button>
-            </div>
-            <span class="seg-source">Documented Windows 10 &amp; 11 settings</span>
-          </div>
-
-          <div class="compare-table-wrap">
-            <table class="compare-table">
-              <thead>
-                <tr>
-                  <th>Area</th>
-                  <th>Stock Windows</th>
-                  <th>With BareFrame</th>
-                  <th>Why it matters</th>
-                </tr>
-              </thead>
-              <tbody id="compare-tbody"></tbody>
-            </table>
-          </div>
-
-          <div class="stage-box">
-            <div class="stage-box-top">
-              <div>
-                <h3>How each layer builds your system score</h3>
-                <p id="scrubber-caption" class="stage-caption">
-                  Optional bare-metal VBS toggle removes hypervisor overhead for maximum CPU-bound frame pacing while keeping TPM 2.0 and Secure Boot enabled.
-                </p>
-              </div>
-              <div class="stage-figures">
-                <div class="stage-fps tabular" id="scrubber-fps">100 <small>/100 score</small></div>
-                <span class="stage-delta tabular" id="scrubber-delta">Full bare-metal</span>
-              </div>
-            </div>
-
-            <div class="scrubber-track" id="scrubber-track" role="slider" tabindex="0" aria-label="Optimization layer" aria-valuemin="0" aria-valuemax="4" aria-valuenow="4">
-              <div class="scrubber-rail"></div>
-              <div class="scrubber-fill" id="scrubber-fill"></div>
-              <div class="scrubber-detents" id="scrubber-detents" aria-hidden="true">
-                <span class="detent-dot active"></span>
-                <span class="detent-dot active"></span>
-                <span class="detent-dot active"></span>
-                <span class="detent-dot active"></span>
-                <span class="detent-dot active"></span>
-              </div>
-              <div class="scrubber-knob" id="scrubber-knob" aria-hidden="true"></div>
-              <div class="scrubber-labels">
-                <button type="button" class="stage-stop" data-stage="0">Stock Windows</button>
-                <button type="button" class="stage-stop" data-stage="1">CPU &amp; input</button>
-                <button type="button" class="stage-stop" data-stage="2">Network &amp; I/O</button>
-                <button type="button" class="stage-stop" data-stage="3">GPU &amp; debloat</button>
-                <button type="button" class="stage-stop active" data-stage="4">VBS off (opt-in)</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 3: PERFORMANCE SETTINGS -->
-      <section id="changes" class="tab-view" role="tabpanel" aria-label="Performance Settings">
-        <div class="view-inner">
-          <div class="section-intro">
-            <div>
-              <h2>All 24 Windows, input, network &amp; GPU settings, inspectable before you download</h2>
-              <p class="section-lead">
-                Every setting uses documented Windows APIs and adapts to your hardware and game profile. Open any row to read the exact registry keys, commands, and Restore Defaults behavior from <code>src-tauri/src/tweaks.rs</code>.
-              </p>
-            </div>
-            <div class="filter-group" id="tweak-filters" role="group" aria-label="Filter settings">
-              <div class="filter-pill" id="filter-pill" aria-hidden="true"></div>
-              <button type="button" class="filter-chip active" data-cat="all">All (24)</button>
-              <button type="button" class="filter-chip" data-cat="Kernel & CPU">CPU &amp; input</button>
-              <button type="button" class="filter-chip" data-cat="Power & Hardware">Hardware &amp; GPU</button>
-              <button type="button" class="filter-chip" data-cat="Network & Memory">Network &amp; storage</button>
-              <button type="button" class="filter-chip" data-cat="Gaming & Opt-In">Debloat &amp; security</button>
-            </div>
-          </div>
-
-          <div id="manifest-rows" class="manifest-list"></div>
-
-          <div class="tools-prose">
-            <div class="tool-col">
-              <h3>Built-in CPU, GPU, RAM &amp; latency stress tests</h3>
-              <p>Verify sustained CPU clocks past the 28s boost window, run a live WebGL2 GPU shader &amp; thermal test, check RAM copy bandwidth and bit stability, and measure OS timer &amp; network jitter.</p>
-            </div>
-            <div class="tool-col">
-              <h3>3D graphics presets, RAM cleaner &amp; DNS benchmark</h3>
-              <p>Configures Global NVIDIA (NVAPI DRS), AMD, and Intel 3D settings in milliseconds, purges Standby RAM and stale shader caches, tests live DNS latency, and closes background apps with zero Electron overhead.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 4: DOWNLOAD & SIGNPATH COMPLIANCE -->
-      <section id="download" class="tab-view" role="tabpanel" aria-label="Download">
-        <div class="view-inner download-layout">
-          <div class="download-main">
-            <h2>Download BareFrame Beta (v0.2.3)</h2>
-            <p class="section-lead">
-              Built in Native Rust for instant startup and tiny footprint. Use the Windows installer for Start Menu shortcuts and automatic in-app updates, or grab the standalone portable binary.
-            </p>
-
-            <div class="download-actions">
-              <a href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe" class="btn btn-primary">
-                Download installer (BareFrame-Setup.exe)
-              </a>
-              <a href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Portable.exe" class="btn btn-secondary">
-                Download portable (BareFrame-Portable.exe)
-              </a>
-            </div>
-
-            <div class="download-details">
-              <span>Windows 10 and 11 (64-bit)</span>
-              <span>2.7 MB Native Rust installer (zero Electron bloat)</span>
-              <span>MIT open-source</span>
-              <a href="https://github.com/BareFrame/BareFrame/releases" target="_blank" rel="noopener">All releases</a>
-              <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener">Source repository</a>
-            </div>
-
-            <!-- Mandatory SignPath Foundation Attribution -->
-            <div class="signpath-block">
+            <aside class="callout-box callout-warn" aria-labelledby="unsigned-title">
+              <h3 class="callout-title" id="unsigned-title">
+                <span>Unsigned installer notice</span>
+                <span class="callout-badge">Signing pending</span>
+              </h3>
               <p>
-                Free code signing provided by <a href="https://signpath.io/" target="_blank" rel="noopener">SignPath.io</a>, certificate by <a href="https://signpath.org/" target="_blank" rel="noopener">SignPath Foundation</a>. See our <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener">Code Signing &amp; Privacy Policy</a>.
+                Windows SmartScreen may display a <em>&ldquo;Windows protected your PC&rdquo;</em> warning because our open-source code-signing application with <a href="https://signpath.io/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath.io</a> / <a href="https://signpath.org/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath Foundation</a> is currently <strong>application pending</strong> (builds are not yet code-signed). Only download BareFrame from the official <a href="https://github.com/BareFrame/BareFrame/releases" class="text-link" target="_blank" rel="noopener noreferrer">GitHub Releases</a> page or build it from source.
               </p>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. Supported Games, GPUs & Windows -->
+    <section id="compatibility" class="section" aria-labelledby="compat-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Compatibility</span>
+          <h2 class="section-title" id="compat-heading">Supported games, GPUs, and Windows builds.</h2>
+          <p class="section-desc">
+            Use <strong>All games (global)</strong> for system-wide Windows optimization on any title, or pick one of five game profiles for executable priorities, folder exclusions, and local config tuning.
+          </p>
+        </div>
+
+        <div class="compat-grid">
+          <div class="compat-card">
+            <h3>Game profiles + Global mode</h3>
+            <ul class="compat-items">
+              <li><span class="compat-name">All games (global)</span><span class="compat-detail">System-wide</span></li>
+              <li><span class="compat-name">VALORANT</span><span class="compat-detail">UE4 &middot; DX11</span></li>
+              <li><span class="compat-name">Counter-Strike 2</span><span class="compat-detail">Source 2 &middot; DX11/Vulkan</span></li>
+              <li><span class="compat-name">Fortnite</span><span class="compat-detail">UE5 &middot; DX12 / Perf</span></li>
+              <li><span class="compat-name">Apex Legends</span><span class="compat-detail">Source &middot; DX11/DX12</span></li>
+              <li><span class="compat-name">Rainbow Six Siege</span><span class="compat-detail">AnvilNext &middot; DX11/DX12</span></li>
+            </ul>
+          </div>
+
+          <div class="compat-card">
+            <h3>Graphics hardware</h3>
+            <ul class="compat-items">
+              <li><span class="compat-name">NVIDIA GeForce</span><span class="compat-detail">NVAPI DRS &middot; MSI-X</span></li>
+              <li><span class="compat-name">AMD Radeon</span><span class="compat-detail">Adrenalin UMD &middot; MSI-X</span></li>
+              <li><span class="compat-name">Intel Arc / Graphics</span><span class="compat-detail">Global 3D presets</span></li>
+            </ul>
+          </div>
+
+          <div class="compat-card">
+            <h3>Operating system &amp; PC types</h3>
+            <ul class="compat-items">
+              <li><span class="compat-name">Windows 11 (64-bit)</span><span class="compat-detail">Supported</span></li>
+              <li><span class="compat-name">Windows 10 (64-bit)</span><span class="compat-detail">Supported</span></li>
+              <li><span class="compat-name">Desktops &amp; laptops</span><span class="compat-detail">Battery &amp; RAM aware</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. Frequently Asked Questions -->
+    <section id="faq" class="section" aria-labelledby="faq-heading">
+      <div class="container faq-grid">
+        <div>
+          <span class="section-kicker">FAQ</span>
+          <h2 class="section-title" id="faq-heading">Common questions, answered plainly.</h2>
+          <p class="section-desc">
+            Direct answers on system safety, game rules, undoing changes, SmartScreen prompts, privacy, and choosing a download.
+          </p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary class="faq-summary">
+              <span>Is it safe?</span>
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 7.5 10 12.5 15 7.5" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                BareFrame uses documented Windows APIs, PowerShell cmdlets, and registry keys rather than opaque third-party kernel drivers, and creates a System Restore Point plus timestamped backups in <code>Documents\BareFrame\backups\</code> before applying changes. Because it modifies OS-level settings, read the tweak descriptions first and leave the 4 optional tweaks off unless you need them.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-summary">
+              <span>Will it get me banned?</span>
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 7.5 10 12.5 15 7.5" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                BareFrame's tweaks configure Windows, driver, network, and local display settings — they never inject code into, hook, or modify running game processes, and TPM 2.0 and Secure Boot stay enabled. No third-party tool can make a blanket guarantee for every anti-cheat or league policy: always follow your game's rules, and keep optional Memory Integrity (VBS) enabled if your account or platform (such as FACEIT AC or Vanguard restrictions) requires it.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-summary">
+              <span>How do I undo it?</span>
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 7.5 10 12.5 15 7.5" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Open BareFrame, click <strong>Restore Defaults</strong>, and restart Windows. You can also roll back via Windows System Restore (<code>rstrui.exe</code>) using the checkpoint created before apply, or restore individual exported <code>.reg</code> and game config files from <code>Documents\BareFrame\backups\</code>. For 3D graphics presets, select the <strong>Stock</strong> preset to restore factory driver defaults.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-summary">
+              <span>Why does Windows warn about the file?</span>
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 7.5 10 12.5 15 7.5" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Windows SmartScreen flags unrecognized executables that do not yet carry an established code-signing certificate. Our open-source signing application with SignPath.io / SignPath Foundation is currently <strong>application pending</strong>, so releases are not yet code-signed. Verify that you downloaded BareFrame directly from <a href="https://github.com/BareFrame/BareFrame/releases" class="text-link" target="_blank" rel="noopener noreferrer">github.com/BareFrame/BareFrame/releases</a>, where every binary is built transparently by GitHub Actions.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-summary">
+              <span>Does it collect data?</span>
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 7.5 10 12.5 15 7.5" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                No. BareFrame runs 100% locally with zero analytics, accounts, or usage telemetry. Its only network request is a read-only check against GitHub Releases (<code>api.github.com/repos/BareFrame/BareFrame/releases/latest</code>) to check if a newer version is available, plus optional UDP DNS latency pings when you run the DNS benchmark tool. See our <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" class="text-link" target="_blank" rel="noopener noreferrer">Code Signing &amp; Privacy Policy</a>.
+              </p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary class="faq-summary">
+              <span>Installer vs. portable?</span>
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 7.5 10 12.5 15 7.5" />
+              </svg>
+            </summary>
+            <div class="faq-answer">
+              <p>
+                Both contain the exact same Native Rust engine and features. <strong>BareFrame-Setup.exe</strong> (~2.7 MB NSIS installer) adds Start Menu shortcuts, standard Windows Add/Remove Programs uninstallation, and smooth in-app updates. <strong>BareFrame-Portable.exe</strong> runs directly from any folder or USB drive without installation.
+              </p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. Download Section -->
+    <section id="download" class="section" aria-labelledby="download-heading">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Get BareFrame</span>
+          <h2 class="section-title" id="download-heading">Download BareFrame Beta <span class="mono" data-bf-version>v0.2.3</span></h2>
+          <p class="section-desc">
+            100% free under the MIT License. Requires 64-bit Windows 10 or Windows 11 (WebView2 runtime is preinstalled on Windows 11 and current Windows 10 systems) and Administrator permission when applying system tweaks.
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <div class="dl-card dl-card-primary">
+            <div class="dl-card-top">
+              <span class="section-kicker">Recommended</span>
+              <h3>Windows Installer</h3>
+              <p>~2.7 MB NSIS setup with Start Menu shortcut, clean uninstaller, and automatic update checks.</p>
+            </div>
+            <div class="dl-card-foot">
+              <a
+                href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe"
+                class="btn btn-primary"
+                id="dl-section-installer"
+              >
+                <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 2.5v7.5" />
+                  <path d="M4.75 7L8 10.25 11.25 7" />
+                  <path d="M2.5 13h11" />
+                </svg>
+                <span>Download installer</span>
+              </a>
+              <span class="dl-filename">BareFrame-Setup.exe</span>
             </div>
           </div>
 
-          <aside class="support-column">
-            <h3>Free forever, no paid tiers</h3>
-            <p>
-              BareFrame has no accounts, subscriptions, or locked tweak packs. If it smoothed out your frame times and you want to support ongoing hardware testing and signing costs, Ko-fi takes a 0% platform fee.
-            </p>
-            <a href="https://ko-fi.com/bareframe" target="_blank" rel="noopener" class="btn btn-cobalt">
-              Support on Ko-fi
-            </a>
-          </aside>
+          <div class="dl-card">
+            <div class="dl-card-top">
+              <span class="section-kicker">No install</span>
+              <h3>Standalone Portable</h3>
+              <p>Single-file executable you can run from any directory with zero installation footprint.</p>
+            </div>
+            <div class="dl-card-foot">
+              <a
+                href="https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Portable.exe"
+                class="btn btn-secondary"
+                id="dl-section-portable"
+              >
+                <span>Download portable</span>
+              </a>
+              <span class="dl-filename">BareFrame-Portable.exe</span>
+            </div>
+          </div>
         </div>
-      </section>
 
-      <!-- TAB 5: QUESTIONS -->
-      <section id="questions" class="tab-view" role="tabpanel" aria-label="Questions">
-        <div class="view-inner faq-layout">
+        <div class="dl-meta-bar">
           <div>
-            <h2>Common questions</h2>
-            <p class="section-lead">Straight answers on game compatibility, anti-cheats, rolling back, and SmartScreen.</p>
+            <strong>SmartScreen heads-up:</strong> Code signing via SignPath.io / SignPath Foundation is <em>application pending</em>. Download only from official GitHub Releases.
           </div>
-
-          <div class="faq-list">
-            <details class="faq-item" open>
-              <summary>
-                <span>Does BareFrame work for games outside the built-in profiles?</span>
-                <span class="faq-icon" aria-hidden="true"></span>
-              </summary>
-              <p>
-                Yes. Choosing <strong>All games (global)</strong> optimizes Windows system-wide—CPU scheduling, timer resolution, 1:1 mouse input, network latency, NVMe I/O, GPU MSI-X, and Windows debloat—benefiting every game on your PC. Game profiles simply add extra executable priority and display config tweaks for popular titles.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>
-                <span>Is BareFrame safe with Vanguard, FACEIT AC, EAC, and BattlEye?</span>
-                <span class="faq-icon" aria-hidden="true"></span>
-              </summary>
-              <p>
-                Yes. BareFrame only configures documented Windows settings (registry keys, power plans, services, network adapter properties, and local program config files). It never installs kernel drivers, touches game memory, or disables TPM 2.0 or Secure Boot. If you disable Virtualization-Based Security (VBS) &amp; Memory Integrity and your specific account prompts for Memory Integrity, click Restore Defaults and restart Windows.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>
-                <span>Can I undo every change cleanly?</span>
-                <span class="faq-icon" aria-hidden="true"></span>
-              </summary>
-              <p>
-                Before changing any setting, BareFrame creates a Windows System Restore Point and saves timestamped registry and config copies to <code>Documents\BareFrame\backups\</code>. Clicking Restore Defaults inside the app restores Windows defaults cleanly.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>
-                <span>Does it adapt to Intel, AMD, and laptops?</span>
-                <span class="faq-icon" aria-hidden="true"></span>
-              </summary>
-              <p>
-                Yes. BareFrame checks your CPU, NVIDIA, AMD, or Intel GPU, RAM capacity, motherboard vendor, and battery presence at runtime. Laptops keep default dynamic tick behavior to protect battery life, and memory compression is only disabled on systems with 16 GB of RAM or more.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>
-                <span>Why might Windows SmartScreen show a warning right now?</span>
-                <span class="faq-icon" aria-hidden="true"></span>
-              </summary>
-              <p>
-                Windows flags new open-source binaries until a code-signing certificate is active and reputation builds. Our SignPath Foundation open-source code-signing application is underway. Every release is compiled transparently by GitHub Actions directly from the public repository.
-              </p>
-            </details>
-
-            <details class="faq-item">
-              <summary>
-                <span>Does BareFrame keep running in the background?</span>
-                <span class="faq-icon" aria-hidden="true"></span>
-              </summary>
-              <p>
-                No. BareFrame does not install a background service, startup task, or telemetry daemon. Once you apply tweaks, close the app and the Windows settings remain active with zero background CPU or RAM overhead.
-              </p>
-            </details>
+          <div class="dl-meta-links">
+            <a href="https://github.com/BareFrame/BareFrame/releases" class="text-link" target="_blank" rel="noopener noreferrer">All releases &amp; changelogs</a>
+            <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" class="text-link" target="_blank" rel="noopener noreferrer">Code Signing Policy</a>
+            <a href="https://ko-fi.com/bareframe" class="text-link" target="_blank" rel="noopener noreferrer">Optional tip on Ko-fi (0% fee)</a>
           </div>
         </div>
-      </section>
-    </main>
-  </div>
+      </div>
+    </section>
+  </main>
 
-  <script src="app.js"></script>
+  <!-- 11. Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand-row">
+          <picture>
+            <source srcset="assets/icon-64.avif" type="image/avif" />
+            <source srcset="assets/icon-64.webp" type="image/webp" />
+            <img src="assets/bareframe-pfp.png" alt="BareFrame" class="brand-img" width="24" height="24" loading="lazy" />
+          </picture>
+          <strong>BareFrame</strong>
+          <span class="brand-tag" data-bf-version>v0.2.3</span>
+        </div>
+
+        <nav class="footer-links" aria-label="Footer links">
+          <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+          <a href="https://github.com/BareFrame/BareFrame/releases" target="_blank" rel="noopener noreferrer">All Releases</a>
+          <a href="https://github.com/BareFrame/BareFrame/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+          <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener noreferrer">Code Signing &amp; Privacy Policy</a>
+          <a href="https://ko-fi.com/bareframe" target="_blank" rel="noopener noreferrer">Support on Ko-fi</a>
+        </nav>
+      </div>
+
+      <div class="footer-bottom">
+        <p>
+          Free code signing provided by <a href="https://signpath.io/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath.io</a>, certificate by <a href="https://signpath.org/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath Foundation</a> (application pending).
+        </p>
+        <p>Not affiliated with Riot, Valve, Epic, NVIDIA, AMD, or Intel.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
 </body>
 </html>
