@@ -22,10 +22,10 @@
   const NEON_RATIO = 0.10;    // ~10% of ring dots in neon #CCFF00
   const ROTATION_SPEED = 0.042; // rad/s — slow, calm ring rotation
 
-  /* Palette (strictly on-brand) */
-  const COLOR_LIGHT_RING = '58, 63, 69';    // #3A3F45 on light grey canvas
+  /* Palette (60% #969696 · 30% #4A4A4A · 10% #CBFF00) */
+  const COLOR_LIGHT_RING = '74, 74, 74';    // #4A4A4A on #969696 canvas
   const COLOR_DARK_RING = '213, 216, 220';  // #D5D8DC on dark grey canvas
-  const COLOR_NEON = '204, 255, 0';         // #CCFF00
+  const COLOR_NEON = '203, 255, 0';         // #CBFF00
 
   const canvas = document.getElementById('particle-canvas');
   if (!canvas) return;

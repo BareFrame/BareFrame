@@ -64,39 +64,40 @@
    2. Design Tokens (:root)
    -------------------------------------------------------------------------- */
 :root {
-  /* Color Palette — Soft Grey Canvas + Crisp White Surfaces + Restrained Frosted Lime */
-  --bg: #eef1ed;
-  --surface: #ffffff;
-  --surface-alt: #e3e7e1;
-  --surface-frosted: rgba(238, 241, 237, 0.72);
+  /* 60-30-10 Color System: 60% #969696 Canvas · 30% #4A4A4A Surfaces · 10% #CBFF00 Accent */
+  --bg: #969696;
+  --surface: #4a4a4a;
+  --surface-alt: #3b3b3b;
+  --surface-frosted: rgba(74, 74, 74, 0.80);
 
-  --text: #111611;
-  --text-secondary: #353e35;
-  --text-muted: #4b554b;
-  --text-on-dark: #f5f7f4;
+  /* Text on 60% #969696 Canvas (WCAG AA+: 6.38:1 / 5.7:1 / 5.1:1) */
+  --text: #111111;
+  --text-secondary: #1e1e1e;
+  --text-muted: #262626;
+  --text-on-dark: #f5f5f5;
 
-  --border: #cfd7cc;
-  --border-control: #6f7a6c; /* >= 3.8:1 on #eef1ed and #ffffff (WCAG 2.2 AA >= 3:1) */
+  --border: #6e6e6e;
+  --border-control: #3a3a3a;
 
-  /* Lime Reserved Strictly for Primary Download CTAs, Active States & Status */
-  --lime: #b9f73b;
-  --lime-frosted: rgba(185, 247, 59, 0.78);
-  --lime-frosted-hover: rgba(174, 242, 46, 0.88);
-  --lime-frosted-active: rgba(154, 222, 28, 0.94);
-  --lime-border: #6a9e08;
-  --lime-ink: #101a05; /* 14.02:1 on --lime, 14.40:1 on frosted lime over white */
-  --lime-text: #3b6600; /* 6.80:1 on #fff, 6.32:1 on --surface */
-  --lime-soft: #eefcd2;
+  /* 10% Electric Neon Lime Accent (#CBFF00) */
+  --lime: #cbff00;
+  --lime-frosted: rgba(203, 255, 0, 0.86);
+  --lime-frosted-hover: rgba(214, 255, 51, 0.95);
+  --lime-frosted-active: rgba(182, 230, 0, 0.98);
+  --lime-border: #8eb300;
+  --lime-ink: #111605; /* 16.5:1 on #cbff00 */
+  --lime-text: #141a00; /* High contrast link ink on #969696 canvas */
+  --lime-soft: rgba(203, 255, 0, 0.18);
 
-  /* Semantic Status Tokens */
-  --warn-bg: #fef5dc;
-  --warn-text: #6e4700;
-  --warn-border: #b37a00;
-  --danger-bg: #fdecec;
-  --danger-text: #8c1d18;
-  --danger-border: #c53030;
-  --focus-ring: #2e5900; /* 8.25:1 on #fff */
-  --dot-pattern: rgba(17, 22, 17, 0.085);
+  /* Semantic Status Tokens (legible on #4A4A4A charcoal surfaces) */
+  --warn-bg: rgba(251, 191, 36, 0.16);
+  --warn-text: #fde68a;
+  --warn-border: #d97706;
+  --danger-bg: rgba(248, 113, 113, 0.16);
+  --danger-text: #fecaca;
+  --danger-border: #ef4444;
+  --focus-ring: #cbff00;
+  --dot-pattern: rgba(74, 74, 74, 0.25);
 
   /* Strict 8px Spacing Scale (4, 8, 12, 16, 24, 32, 48, 64, 96, 128) */
   --space-1: 4px;
@@ -2149,6 +2150,87 @@ main,
   gap: var(--space-2);
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   5.12 30% Charcoal Surface (#4A4A4A) Contrast Scope
+   -------------------------------------------------------------------------- */
+.site-header,
+.mobile-drawer,
+.app-mockup,
+.trust-bar,
+.bento-card,
+.explorer-bar,
+.tweak-row,
+.safety-card,
+.compat-card,
+.faq-item,
+.download-card,
+.auth-card,
+.site-footer,
+.btn-secondary {
+  --text: #f5f5f5;
+  --text-secondary: #dedede;
+  --text-muted: #c8c8c8;
+  --border: #636363;
+  --border-control: #828282;
+  --lime-text: #cbff00;
+  --lime-soft: rgba(203, 255, 0, 0.16);
+  --lime-ink: #cbff00;
+  color: var(--text);
+}
+
+/* Inset rows, inputs & controls nested inside #4A4A4A surfaces use #3B3B3B */
+.site-header .brand-tag,
+.site-header .menu-toggle,
+.site-header .nav-link:hover,
+.app-mockup .mockup-profile-box,
+.app-mockup .mockup-tweak-row,
+.app-mockup .mockup-mini-btn,
+.app-mockup .mockup-pill:not(.mockup-pill-accent),
+.explorer-bar .search-input,
+.explorer-bar .filter-chip:not(.active),
+.auth-card .form-input,
+.auth-card .form-textarea,
+.auth-card .auth-mode-tabs,
+.auth-card .preset-sync-box,
+.site-footer .brand-tag,
+.download-card .verify-box,
+.tweak-row .tweak-undo-note {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.site-header .nav-link:hover {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--lime);
+  color: #ffffff;
+}
+
+.btn-secondary:active:not(:disabled) {
+  background: #303030;
+}
+
+/* Solid / frosted 10% #CBFF00 CTAs always keep deep #111605 ink */
+.btn-primary,
+.app-mockup .mockup-apply-pill,
+.explorer-bar .filter-chip.active {
+  --lime-ink: #111605;
+  color: #111605;
+}
+
+.explorer-bar .filter-chip.active {
+  background: var(--lime);
+  border-color: var(--lime-border);
+}
+
+.app-mockup .mockup-toggle.is-on {
+  background: var(--lime);
+  border-color: var(--lime-border);
 }
 
 /* --------------------------------------------------------------------------
