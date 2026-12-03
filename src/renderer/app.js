@@ -190,7 +190,7 @@ function moveNavPill(btn, immediate = false) {
   else navPillY.animateTo(targetY);
 }
 
-const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'throttle', 'telemetry', 'boost', 'safety', 'account'];
+const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'gamesettings', 'throttle', 'telemetry', 'boost', 'safety', 'account'];
 let currentTabId = 'overview';
 
 function switchTab(tabId) {
@@ -223,6 +223,7 @@ function switchTab(tabId) {
     if (!dnsState.loaded) runDnsBench(true);
   }
   if (tabId === 'gpu3d') loadGpu3d();
+  if (tabId === 'gamesettings') loadGameSettings();
   if (tabId === 'telemetry' && !state.telemetry) loadTelemetry();
   if (tabId === 'boost') loadHogs();
   if (tabId === 'account') renderAuthUi();
@@ -248,7 +249,7 @@ const scoreSpring = new Spring1D(0, {
     scoreEl.textContent = String(rounded);
     scoreEl.className = `score-num ${rounded >= 80 ? 'is-good' : rounded < 55 ? 'is-low' : ''}`.trim();
     barFill.style.width = `${clamped.toFixed(1)}%`;
-    barFill.style.background = rounded >= 80 ? '#10B981' : rounded >= 55 ? '#FBBF24' : '#F96A1B';
+    barFill.style.background = rounded >= 80 ? '#6A9E08' : rounded >= 55 ? '#B37A00' : '#111611';
   },
 });
 
@@ -915,18 +916,18 @@ function renderThrottleChart(samples, isLive = false) {
       ${gridVals
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
-      <polyline fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
-      ${isLive && lastSample ? `<circle class="live-sample-ring" cx="${xOf(lastSample.sec)}" cy="${yOf(lastSample.avgMHz)}" r="5" fill="none" stroke="#F96A1B" stroke-width="1.5"/>` : ''}
+      <polyline fill="none" stroke="#3B6600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+      ${isLive && lastSample ? `<circle class="live-sample-ring" cx="${xOf(lastSample.sec)}" cy="${yOf(lastSample.avgMHz)}" r="5" fill="none" stroke="#6A9E08" stroke-width="1.5"/>` : ''}
       ${samples
         .map(
           (s) => `
-        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgMHz)}" r="4" fill="#F96A1B" stroke="#1B2330" stroke-width="1.5"/>
-        <text x="${xOf(s.sec)}" y="${yOf(s.avgMHz) - 9}" fill="#F3F6FB" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.avgMHz)}</text>
-        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="middle">T+${Number(s.sec)}s</text>`
+        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgMHz)}" r="4" fill="#6A9E08" stroke="#FFFFFF" stroke-width="1.5"/>
+        <text x="${xOf(s.sec)}" y="${yOf(s.avgMHz) - 9}" fill="#111611" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.avgMHz)}</text>
+        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="middle">T+${Number(s.sec)}s</text>`
         )
         .join('')}
     </svg>`;
@@ -1177,8 +1178,8 @@ function renderRamChart(samples) {
       ${[0, Math.round(maxGBs / 2), Math.round(maxGBs)]
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
       ${samples
@@ -1186,11 +1187,11 @@ function renderRamChart(samples) {
           const cx = padL + i * slotW + slotW / 2;
           const top = yOf(s.copyGBs);
           const h = H - padB - top;
-          const fill = s.errors > 0 ? '#EF4444' : '#F96A1B';
+          const fill = s.errors > 0 ? '#DC2626' : '#6A9E08';
           return `
             <rect class="chart-bar-anim" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5" fill="${fill}" />
-            <text x="${cx}" y="${top - 6}" fill="#F3F6FB" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.copyGBs)}</text>
-            <text x="${cx}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">Pass ${Number(s.pass)}</text>`;
+            <text x="${cx}" y="${top - 6}" fill="#111611" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.copyGBs)}</text>
+            <text x="${cx}" y="${H - 6}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">Pass ${Number(s.pass)}</text>`;
         })
         .join('')}
     </svg>`;
@@ -1248,18 +1249,18 @@ function renderLatencyChart(samples, isLive = false) {
       ${[0, Number((maxMs / 2).toFixed(1)), Number(maxMs.toFixed(1))]
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="end">${v}ms</text>`
+        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="end">${v}ms</text>`
         )
         .join('')}
-      <polyline fill="none" stroke="rgba(249,106,27,0.72)" stroke-width="1.6" stroke-dasharray="4,3" points="${p99Pts}" />
-      <polyline fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${avgPts}" />
-      ${isLive && last ? `<circle class="live-sample-ring" cx="${xOf(last.sec)}" cy="${yOf(last.avgJitterMs)}" r="4.5" fill="none" stroke="#F96A1B" stroke-width="1.5"/>` : ''}
+      <polyline fill="none" stroke="#B37A00" stroke-width="1.6" stroke-dasharray="4,3" points="${p99Pts}" />
+      <polyline fill="none" stroke="#3B6600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${avgPts}" />
+      ${isLive && last ? `<circle class="live-sample-ring" cx="${xOf(last.sec)}" cy="${yOf(last.avgJitterMs)}" r="4.5" fill="none" stroke="#6A9E08" stroke-width="1.5"/>` : ''}
       ${samples
         .map(
           (s) => `
-        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgJitterMs)}" r="3.5" fill="#6EE7B7" stroke="#1B2330" stroke-width="1.3"/>
-        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${Number(s.sec)}s</text>`
+        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgJitterMs)}" r="3.5" fill="#6A9E08" stroke="#FFFFFF" stroke-width="1.3"/>
+        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${Number(s.sec)}s</text>`
         )
         .join('')}
     </svg>`;
@@ -1621,8 +1622,8 @@ function renderTelemetry(data) {
         .filter((v) => v <= maxFps)
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yFps(v)}" x2="${W - padR}" y2="${yFps(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 8}" y="${yFps(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <line x1="${padL}" y1="${yFps(v)}" x2="${W - padR}" y2="${yFps(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
+        <text x="${padL - 8}" y="${yFps(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
       ${sessions
@@ -1633,10 +1634,10 @@ function renderTelemetry(data) {
           const isLast = i === sessions.length - 1;
           return `
             <rect class="chart-bar-anim" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5"
-                  fill="${isLast ? '#10B981' : 'rgba(249,106,27,0.82)'}" />
-            <text x="${cx}" y="${top - 7}" fill="${isLast ? '#6EE7B7' : '#F3F6FB'}" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" font-weight="600" text-anchor="middle">${Number(m.avgFps)}</text>
-            <text x="${cx}" y="${H - 15}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${escapeHtml(m.dateLabel)}</text>
-            <text x="${cx}" y="${H - 3}" fill="#A4B3C9" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${Number(m.pctUnder240)}% &lt;240</text>`;
+                  fill="${isLast ? '#6A9E08' : '#111611'}" fill-opacity="${isLast ? '1' : '0.78'}" />
+            <text x="${cx}" y="${top - 7}" fill="${isLast ? '#2A4D00' : '#111611'}" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" font-weight="600" text-anchor="middle">${Number(m.avgFps)}</text>
+            <text x="${cx}" y="${H - 15}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${escapeHtml(m.dateLabel)}</text>
+            <text x="${cx}" y="${H - 3}" fill="#353E35" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${Number(m.pctUnder240)}% &lt;240</text>`;
         })
         .join('')}
     </svg>`;
@@ -2224,10 +2225,230 @@ $('btn-update-later').onclick = () => {
 };
 $('btn-update-install').onclick = triggerInstallUpdate;
 
+// ---------------- IN-GAME SETTINGS (PRESETS + LIVE CONFIG EDITOR) ----------------
+const GS_SUPPORTED_GAMES = ['valorant', 'cs2', 'fortnite', 'apex', 'r6'];
+const gameSettingsState = {
+  targetGameId: 'valorant',
+  catalog: null,
+  selectedPresetId: 'pro',
+  draftValues: {},
+};
+
+function syncGameSettingsTabLabel() {
+  const g = getActiveGame();
+  const lbl = $('nav-gamesettings-label');
+  if (!lbl) return;
+  lbl.textContent = g.id === 'all' ? 'Game settings' : `${g.shortName} settings`;
+}
+
+async function loadGameSettings(overrideGameId = null) {
+  if (!window.frameforge || typeof window.frameforge.getGameSettingsCatalog !== 'function') return;
+  if (overrideGameId && GS_SUPPORTED_GAMES.includes(overrideGameId)) {
+    gameSettingsState.targetGameId = overrideGameId;
+  } else if (state.gameId && GS_SUPPORTED_GAMES.includes(state.gameId)) {
+    gameSettingsState.targetGameId = state.gameId;
+  }
+
+  try {
+    const cat = await window.frameforge.getGameSettingsCatalog(gameSettingsState.targetGameId);
+    gameSettingsState.catalog = cat;
+    const presetToPick =
+      cat.activePresetId && cat.presets.some((p) => p.id === cat.activePresetId)
+        ? cat.activePresetId
+        : 'pro';
+    gameSettingsState.selectedPresetId = presetToPick;
+
+    // Initialize editable draft values from live disk config where present, falling back to selected preset
+    const basePreset = cat.presets.find((p) => p.id === presetToPick) || cat.presets[0];
+    const draft = {};
+    for (const f of cat.fields) {
+      const liveVal = f.currentValue;
+      const validLive = liveVal != null && f.options.some((o) => o.value === liveVal);
+      draft[f.key] = validLive ? liveVal : (basePreset?.values?.[f.key] ?? f.options[0]?.value ?? '');
+    }
+    gameSettingsState.draftValues = draft;
+    renderGameSettings();
+  } catch (err) {
+    showToast(`Could not load game settings: ${err.message}`);
+  }
+}
+
+function detectMatchingPresetId(cat, draft) {
+  for (const p of cat.presets) {
+    const allMatch = cat.fields.every((f) => p.values[f.key] === draft[f.key]);
+    if (allMatch) return p.id;
+  }
+  return 'custom';
+}
+
+function renderGameSettings() {
+  const cat = gameSettingsState.catalog;
+  if (!cat) return;
+
+  $('gs-title').textContent = `${cat.gameName} settings`;
+  $('gs-subtitle').textContent = `Edit ${cat.shortName} local config presets (${cat.configFormat}) with automatic backup & restore`;
+
+  document.querySelectorAll('#gs-game-tabs .vendor-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.gsGame === cat.gameId);
+  });
+
+  $('gs-config-title').textContent = `${cat.gameName} local config`;
+  const foundBadge = $('gs-found-badge');
+  if (cat.configFound) {
+    foundBadge.textContent = `${cat.configPaths.length} file${cat.configPaths.length === 1 ? '' : 's'} detected`;
+    foundBadge.className = 'pill-ok';
+    $('gs-config-path').textContent = cat.configPaths[0];
+  } else {
+    foundBadge.textContent = 'Not found yet';
+    foundBadge.className = 'pill-opt';
+    $('gs-config-path').textContent = `Launch ${cat.gameName} once so it creates its local config file, then click Refresh.`;
+  }
+
+  $('gs-format-badge').textContent = cat.configFormat;
+
+  const activePill = $('gs-active-pill');
+  if (cat.activePresetId) {
+    const pObj = cat.presets.find((p) => p.id === cat.activePresetId);
+    activePill.textContent = pObj ? `Last applied: ${pObj.name}` : 'Last applied: Custom';
+    activePill.className = 'pill-ok';
+  } else {
+    activePill.textContent = 'Stock / unedited';
+    activePill.className = 'pill-neutral';
+  }
+
+  const matchedPreset = detectMatchingPresetId(cat, gameSettingsState.draftValues);
+  const allowedBadgeClasses = new Set(['pill-red', 'pill-blue', 'pill-ok', 'pill-opt', 'pill-neutral']);
+
+  const presetsGrid = $('gs-presets-grid');
+  presetsGrid.innerHTML = cat.presets
+    .map((p) => {
+      const selected = p.id === gameSettingsState.selectedPresetId && matchedPreset === p.id;
+      const badgeCls = allowedBadgeClasses.has(p.badgeClass) ? p.badgeClass : 'pill-neutral';
+      return `
+      <button type="button" class="preset-card ${selected ? 'selected' : ''}" data-gs-preset="${escapeHtml(p.id)}">
+        <div>
+          <div class="preset-card-top">
+            <span class="preset-card-name">${escapeHtml(p.name)}</span>
+            <span class="${badgeCls}">${escapeHtml(p.tag)}</span>
+          </div>
+          <div class="preset-card-desc">${escapeHtml(p.summary)}</div>
+        </div>
+        <div class="preset-card-foot">
+          <span>${cat.fields.length} settings</span>
+          <span>${selected ? 'Selected' : 'Load preset'}</span>
+        </div>
+      </button>`;
+    })
+    .join('');
+
+  presetsGrid.querySelectorAll('.preset-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const pid = card.dataset.gsPreset;
+      const chosen = cat.presets.find((p) => p.id === pid);
+      if (!chosen) return;
+      gameSettingsState.selectedPresetId = pid;
+      gameSettingsState.draftValues = Object.assign({}, chosen.values);
+      renderGameSettings();
+    });
+  });
+
+  const activePresetObj = cat.presets.find((p) => p.id === matchedPreset);
+  $('gs-editor-title').textContent = activePresetObj
+    ? `${activePresetObj.name} — ${cat.shortName} settings`
+    : `Custom — ${cat.shortName} settings`;
+  $('gs-editor-sub').textContent = cat.hasBackup
+    ? 'Original pre-BareFrame backup saved. Modify any setting below and click Apply.'
+    : 'A backup of your original config will be saved to Documents\\BareFrame\\backups\\ before writing.';
+
+  const fieldsGrid = $('gs-fields-grid');
+  fieldsGrid.innerHTML = cat.fields
+    .map((f) => {
+      const curVal = gameSettingsState.draftValues[f.key] ?? '';
+      const optsHtml = f.options
+        .map(
+          (o) =>
+            `<option value="${escapeHtml(o.value)}" ${o.value === curVal ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+        )
+        .join('');
+      const diffFromLive = f.currentValue != null && f.currentValue !== curVal;
+      return `
+      <div class="gs-field-row ${diffFromLive ? 'is-modified' : ''}">
+        <div class="gs-field-info">
+          <div class="gs-field-top">
+            <label class="gs-field-label" for="gs-sel-${escapeHtml(f.key)}">${escapeHtml(f.label)}</label>
+            ${f.category ? `<span class="pill-neutral">${escapeHtml(f.category)}</span>` : ''}
+          </div>
+          <div class="gs-field-desc">${escapeHtml(f.description)}</div>
+        </div>
+        <select id="gs-sel-${escapeHtml(f.key)}" class="gs-select" data-gs-key="${escapeHtml(f.key)}">${optsHtml}</select>
+      </div>`;
+    })
+    .join('');
+
+  fieldsGrid.querySelectorAll('.gs-select').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      gameSettingsState.draftValues[sel.dataset.gsKey] = sel.value;
+      gameSettingsState.selectedPresetId = detectMatchingPresetId(cat, gameSettingsState.draftValues);
+      renderGameSettings();
+    });
+  });
+
+  const applyBtn = $('btn-gs-apply');
+  const restoreBtn = $('btn-gs-restore');
+  applyBtn.disabled = false;
+  restoreBtn.disabled = false;
+  applyBtn.textContent = activePresetObj ? `Apply ${activePresetObj.name}` : `Apply custom ${cat.shortName} settings`;
+}
+
+async function applyGameSettingsChoice(restoreBackup = false) {
+  const cat = gameSettingsState.catalog;
+  if (!cat) return;
+  const applyBtn = $('btn-gs-apply');
+  const restoreBtn = $('btn-gs-restore');
+  const statusEl = $('gs-status-msg');
+
+  applyBtn.disabled = true;
+  restoreBtn.disabled = true;
+  applyBtn.textContent = restoreBackup ? 'Restoring…' : 'Applying…';
+  statusEl.classList.add('hidden');
+
+  try {
+    const matched = detectMatchingPresetId(cat, gameSettingsState.draftValues);
+    const res = await window.frameforge.applyGameSettings({
+      gameId: cat.gameId,
+      presetId: restoreBackup ? 'stock' : matched,
+      values: restoreBackup
+        ? (cat.presets.find((p) => p.id === 'stock')?.values || gameSettingsState.draftValues)
+        : gameSettingsState.draftValues,
+      restoreBackup,
+    });
+    statusEl.textContent = res.message;
+    statusEl.classList.remove('hidden');
+    showToast(res.message);
+    await loadGameSettings(cat.gameId);
+  } catch (err) {
+    statusEl.textContent = err.message;
+    statusEl.classList.remove('hidden');
+    showToast(`Game settings error: ${err.message}`);
+  } finally {
+    applyBtn.disabled = false;
+    restoreBtn.disabled = false;
+    renderGameSettings();
+  }
+}
+
+document.querySelectorAll('#gs-game-tabs .vendor-tab').forEach((btn) => {
+  btn.addEventListener('click', () => loadGameSettings(btn.dataset.gsGame));
+});
+$('btn-gs-refresh').onclick = () => loadGameSettings(gameSettingsState.targetGameId);
+$('btn-gs-apply').onclick = () => applyGameSettingsChoice(false);
+$('btn-gs-restore').onclick = () => applyGameSettingsChoice(true);
+
 // ---------------- GAME PROFILE SELECTOR ----------------
 function applyGameUi() {
   const g = getActiveGame();
   $('sidebar-game-name').textContent = g.shortName;
+  syncGameSettingsTabLabel();
   $('overview-title').textContent = g.id === 'all' ? 'Overview' : g.name;
   $('overview-subtitle').textContent =
     `${g.antiCheat} · automatic System Restore Point and 28 reversible Windows, input, network & GPU settings`;
@@ -2334,6 +2555,9 @@ async function confirmGameSelection() {
   await loadAudit();
   if ($('tab-boost').classList.contains('active')) loadHogs();
   loadGpu3d(false);
+  if (GS_SUPPORTED_GAMES.includes(state.gameId)) {
+    loadGameSettings(state.gameId);
+  }
   if (changed) showToast(`Profile switched to ${getActiveGame().name}.`);
 }
 

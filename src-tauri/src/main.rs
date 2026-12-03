@@ -2,6 +2,7 @@
 
 mod audit;
 mod boost;
+mod game_settings;
 mod games;
 mod gpu3d;
 mod stress;
@@ -134,6 +135,25 @@ fn gpu3d_catalog(vendor: Option<String>, game_id: Option<String>) -> gpu3d::Gpu3
 #[tauri::command]
 async fn gpu3d_apply(opts: gpu3d::ApplyGpu3dInput) -> Result<gpu3d::ApplyGpu3dResponse, String> {
     tokio::task::spawn_blocking(move || gpu3d::apply_gpu3d_preset(opts))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn game_settings_catalog(
+    game_id: Option<String>,
+) -> Result<game_settings::GameSettingsCatalog, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || game_settings::get_game_settings_catalog(&gid))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn game_settings_apply(
+    opts: game_settings::ApplyGameSettingsInput,
+) -> Result<game_settings::ApplyGameSettingsResponse, String> {
+    tokio::task::spawn_blocking(move || game_settings::apply_game_settings(opts))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -367,6 +387,8 @@ fn main() {
             gpu3d_detect,
             gpu3d_catalog,
             gpu3d_apply,
+            game_settings_catalog,
+            game_settings_apply,
             bios_guide,
             bios_reboot,
             system_reboot,
@@ -392,6 +414,52 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_game_settings_catalogs_and_patchers() {
+        for gid in ["valorant", "cs2", "fortnite", "apex", "r6"] {
+            let cat = game_settings::get_game_settings_catalog(gid);
+            assert_eq!(cat.game_id, gid);
+            assert_eq!(cat.presets.len(), 4);
+            assert!(cat.fields.len() >= 9);
+            for p in &cat.presets {
+                for f in &cat.fields {
+                    let val = p.values.get(&f.key).expect("preset covers every field");
+                    assert!(
+                        f.options.iter().any(|o| &o.value == val),
+                        "Invalid preset value {} for {}.{}",
+                        val,
+                        gid,
+                        f.key
+                    );
+                }
+            }
+        }
+
+        let ini = "[ScalabilityGroups]\nsg.ShadowQuality=3\n";
+        let patched_ini = game_settings::patch_ini_content(
+            ini,
+            &[
+                ("ScalabilityGroups".into(), "sg.ShadowQuality".into(), "0".into()),
+                ("ScalabilityGroups".into(), "sg.TextureQuality".into(), "1".into()),
+            ],
+        );
+        let parsed_ini = game_settings::parse_ini_values(&patched_ini);
+        assert_eq!(parsed_ini.get("sg.ShadowQuality").map(String::as_str), Some("0"));
+        assert_eq!(parsed_ini.get("sg.TextureQuality").map(String::as_str), Some("1"));
+
+        let kv = "\"video.cfg\"\n{\n\t\"setting.mat_vsync\"\t\t\"1\"\n}\n";
+        let patched_kv = game_settings::patch_kv_content(
+            kv,
+            &[
+                ("setting.mat_vsync".into(), "0".into()),
+                ("setting.r_low_latency".into(), "2".into()),
+            ],
+        );
+        let parsed_kv = game_settings::parse_kv_values(&patched_kv);
+        assert_eq!(parsed_kv.get("setting.mat_vsync").map(String::as_str), Some("0"));
+        assert_eq!(parsed_kv.get("setting.r_low_latency").map(String::as_str), Some("2"));
+    }
 
     #[test]
     fn test_semver_comparison() {

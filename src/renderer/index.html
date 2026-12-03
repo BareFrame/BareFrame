@@ -57,9 +57,9 @@
           <button class="nav-item" data-tab="tweaks" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="4" y1="6" x2="16" y2="6" />
-              <circle cx="8" cy="6" r="2" fill="#171e2a" />
+              <circle cx="8" cy="6" r="2" fill="#ffffff" />
               <line x1="4" y1="14" x2="16" y2="14" />
-              <circle cx="13" cy="14" r="2" fill="#171e2a" />
+              <circle cx="13" cy="14" r="2" fill="#ffffff" />
             </svg>
             <span>Performance</span>
             <span id="nav-tweaks-badge" class="nav-badge">—</span>
@@ -72,6 +72,17 @@
               <polyline points="3 14.5 10 18.5 17 14.5" />
             </svg>
             <span>3D graphics</span>
+          </button>
+
+          <button class="nav-item" data-tab="gamesettings" type="button">
+            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="6" width="15" height="9" rx="3" />
+              <line x1="6.5" y1="8.7" x2="6.5" y2="12.3" />
+              <line x1="4.7" y1="10.5" x2="8.3" y2="10.5" />
+              <circle cx="13.2" cy="9.6" r="0.8" fill="currentColor" />
+              <circle cx="15" cy="11.4" r="0.8" fill="currentColor" />
+            </svg>
+            <span id="nav-gamesettings-label">Game settings</span>
           </button>
 
           <button class="nav-item" data-tab="throttle" type="button">
@@ -409,6 +420,55 @@
           </div>
           <div id="gpu3d-settings-grid" class="gpu3d-settings-grid"></div>
           <div id="gpu3d-status-msg" class="gpu3d-status-msg hidden"></div>
+        </div>
+      </section>
+
+      <!-- IN-GAME SETTINGS TAB (PRESETS + LIVE CONFIG EDITOR FOR ALL 5 GAMES) -->
+      <section id="tab-gamesettings" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h1 id="gs-title">In-game settings</h1>
+            <p id="gs-subtitle" class="subtitle">Choose an esports preset or edit individual local config settings with automatic backup</p>
+          </div>
+          <div class="header-actions">
+            <div class="gpu3d-vendor-tabs" id="gs-game-tabs" role="tablist" aria-label="Game config profiles">
+              <button type="button" class="vendor-tab" data-gs-game="valorant">VALORANT</button>
+              <button type="button" class="vendor-tab" data-gs-game="cs2">CS2</button>
+              <button type="button" class="vendor-tab" data-gs-game="fortnite">Fortnite</button>
+              <button type="button" class="vendor-tab" data-gs-game="apex">Apex</button>
+              <button type="button" class="vendor-tab" data-gs-game="r6">R6 Siege</button>
+            </div>
+            <button id="btn-gs-refresh" class="btn-secondary btn-sm" type="button">Refresh</button>
+          </div>
+        </div>
+
+        <div class="card gpu3d-status-card">
+          <div class="gpu3d-status-left">
+            <div class="gpu3d-status-title-row">
+              <span class="card-title" id="gs-config-title">Detecting config file…</span>
+              <span id="gs-found-badge" class="pill-neutral">Checking…</span>
+              <span id="gs-active-pill" class="pill-neutral">Current config</span>
+            </div>
+            <div id="gs-config-path" class="subtitle mono">Scanning local game configuration folders…</div>
+          </div>
+          <span class="pill-neutral" id="gs-format-badge">Config</span>
+        </div>
+
+        <div class="gpu3d-presets-grid" id="gs-presets-grid"></div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title" id="gs-editor-title">In-game configuration</div>
+              <div class="subtitle" id="gs-editor-sub">Select a preset above or fine-tune any setting below before applying</div>
+            </div>
+            <div class="header-actions">
+              <button id="btn-gs-restore" class="btn-ghost btn-sm" type="button">Restore backup / Stock</button>
+              <button id="btn-gs-apply" class="btn-primary" type="button">Apply settings</button>
+            </div>
+          </div>
+          <div id="gs-fields-grid" class="gs-fields-grid"></div>
+          <div id="gs-status-msg" class="gpu3d-status-msg hidden"></div>
         </div>
       </section>
 

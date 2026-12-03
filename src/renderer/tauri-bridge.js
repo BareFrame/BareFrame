@@ -83,8 +83,12 @@
 
     detectGpuDriver: () => call('gpu3d_detect'),
     getGpu3dCatalog: (vendor, gameId) =>
-      call('gpu3d_catalog', { vendor: vendor || 'nvidia', gameId: gameId || 'valorant' }),
+      call('gpu3d_catalog', { vendor: vendor || 'nvidia', gameId: gameId || 'all' }),
     applyGpu3dPreset: (opts) => call('gpu3d_apply', { opts: opts || {} }),
+
+    getGameSettingsCatalog: (gameId) =>
+      call('game_settings_catalog', { gameId: gameId || 'valorant' }),
+    applyGameSettings: (opts) => call('game_settings_apply', { opts: opts || {} }),
 
     getBiosGuide: (vendor, model) => call('bios_guide', { vendor: vendor || '', model: model || '' }),
     rebootToBios: () => call('bios_reboot'),
