@@ -5,7 +5,7 @@
    - Accessible 6-group tablist, live search, mobile nav, and scroll reveal
    ========================================================================== */
 
-const APP_VERSION = '0.2.5';
+const APP_VERSION = '0.2.3';
 
 /* --------------------------------------------------------------------------
    1. Canonical 24 Tweaks (Sourced from src-tauri/src/tweaks.rs + games.rs)
@@ -23,7 +23,7 @@ const TWEAK_GROUPS = [
 ];
 
 const TWEAKS = [
-  // ==================== 1. CPU & POWER (5) ====================
+  // ==================== 1. CPU & POWER (3) ====================
   {
     id: 'mmcss_scheduler',
     name: 'Game thread scheduling',
@@ -57,30 +57,8 @@ const TWEAKS = [
       'Activates Ultimate or High Performance power plan, disables processor core parking, sets Aggressive boost mode, prefers P-cores on hybrid CPUs, and disables PCIe Link State Power Management.',
     undo: 'Switches back to the Windows Balanced power plan and restores default USB selective suspend, PCIe link state, and hybrid scheduling policies.',
   },
-  {
-    id: 'cpu_idle_states',
-    name: 'CPU C-state demotion & boost policy',
-    group: 'CPU & power',
-    impact: 'HIGH',
-    requiresReboot: false,
-    optIn: false,
-    description:
-      'Tunes hidden AC processor idle demotion/promotion thresholds (IDLEDEMOTE=100%, IDLEPROMOTE=100%), minimum AC processor state (100%), and boost policy (100%) on desktops so cores avoid deep C6 wake latency mid-frame while preserving thermal protection.',
-    undo: 'Restores default Windows processor idle demotion/promotion thresholds (40%/60%), minimum throttle (5%), and boost policy (60%).',
-  },
-  {
-    id: 'audio_mmcss_lowlat',
-    name: 'Low-latency Pro Audio & WASAPI scheduler',
-    group: 'CPU & power',
-    impact: 'MED',
-    requiresReboot: true,
-    optIn: false,
-    description:
-      'Elevates Multimedia Class Scheduler Tasks\\Audio and Tasks\\Pro Audio to High scheduling category, SFIO High, and 1 ms Clock Rate (10000) to prevent WASAPI spatial-audio thread starvation and DPC audio crackle during CPU spikes.',
-    undo: 'Restores default MMCSS Tasks\\Audio (Medium/Normal) and Tasks\\Pro Audio task priorities.',
-  },
 
-  // ==================== 2. INPUT & USB (5) ====================
+  // ==================== 2. INPUT & USB (4) ====================
   {
     id: 'raw_mouse_input',
     name: '1:1 linear mouse response',
@@ -102,17 +80,6 @@ const TWEAKS = [
     description:
       'Tightens mouclass MouseDataQueueSize and kbdclass KeyboardDataQueueSize from 100 down to 32 packets while preserving all Windows HID class driver parameters — reducing input buffer latency while staying drop-free on 1000–8000 Hz peripherals.',
     undo: 'Restores MouseDataQueueSize=100 and KeyboardDataQueueSize=100 while verifying all default mouclass and kbdclass driver parameters.',
-  },
-  {
-    id: 'csrss_priority',
-    name: 'CSRSS raw input dispatch priority',
-    group: 'Input & USB',
-    impact: 'HIGH',
-    requiresReboot: true,
-    optIn: false,
-    description:
-      'Sets Image File Execution Options PerfOptions for csrss.exe (CpuPriorityClass=4 High, IoPriority=3 High) so the Windows Client/Server Runtime Subsystem dispatches raw WM_INPUT mouse and keyboard messages without background thread preemption.',
-    undo: 'Deletes HKLM\\...\\Image File Execution Options\\csrss.exe\\PerfOptions to restore default CSRSS priority.',
   },
   {
     id: 'accessibility_hotkeys',
@@ -183,7 +150,7 @@ const TWEAKS = [
     undo: 'Restores default NTFS 8.3 short-filename behavior (fsutil 8dot3name set 2) and NTFS encryption setting (disableencryption 0).',
   },
 
-  // ==================== 4. GAME & GRAPHICS (8) ====================
+  // ==================== 4. GAME & GRAPHICS (7) ====================
   {
     id: 'gpu_msi',
     name: 'GPU interrupt mode (MSI-X)',
@@ -205,17 +172,6 @@ const TWEAKS = [
     description:
       'Enables Hardware-Accelerated GPU Scheduling (HwSchMode=2) and Windows DirectX Flip-Model Optimizations for Windowed Games (SwapEffectUpgradeEnable=1) for near-zero borderless latency.',
     undo: 'Removes the SwapEffectUpgradeEnable=1 token from DirectXUserGlobalSettings while preserving other DirectX user preferences.',
-  },
-  {
-    id: 'dxgkrnl_frame_latency',
-    name: 'DirectX kernel (dxgkrnl) latency tolerance',
-    group: 'Game & graphics',
-    impact: 'HIGH',
-    requiresReboot: true,
-    optIn: false,
-    description:
-      'Configures dxgkrnl GraphicsDrivers\\Power transition tolerances (MonitorLatencyTolerance=1, D3TransitionLatency=1, LatencyToleranceIdle=1) and TdrDelay=10 so GPU PCIe links and render engines avoid deep mid-match sleep transitions.',
-    undo: 'Deletes GraphicsDrivers\\Power latency tolerance overrides and TdrDelay to restore stock dxgkrnl power transitions.',
   },
   {
     id: 'user_gaming',
@@ -644,30 +600,7 @@ function initScrollMotionAndNavSpy() {
   }
 }
 
-function initHeaderAccountState() {
-  if (!window.BareFrameAuth) return;
-  const syncLinks = () => {
-    const summary = window.BareFrameAuth.getSessionSummary();
-    document.querySelectorAll('[data-bf-auth-link]').forEach((el) => {
-      if (summary.signedIn && summary.user) {
-        const label = summary.user.displayName || summary.user.email || 'Account';
-        el.textContent = label.length > 16 ? `${label.slice(0, 15)}…` : label;
-        el.classList.add('is-signed-in');
-      } else {
-        el.textContent = 'Sign in';
-        el.classList.remove('is-signed-in');
-      }
-    });
-  };
-  syncLinks();
-  window.BareFrameAuth.onChange(syncLinks);
-}
-
-window.BAREFRAME_TWEAKS = Object.freeze(TWEAKS);
-window.BAREFRAME_VERSION = APP_VERSION;
-
 syncVersionLabels();
 initMobileNav();
 initTweakExplorer();
 initScrollMotionAndNavSpy();
-initHeaderAccountState();

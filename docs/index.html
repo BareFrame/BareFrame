@@ -3,17 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11</title>
-  <meta name="description" content="Free, MIT open-source Rust utility for Windows 10 and 11. Applies 28 reversible CPU, scheduler, input, network, and GPU optimizations in one fast streamed batch with an automatic System Restore Point and one-click Restore Defaults." />
+  <meta name="description" content="Free, MIT open-source Rust utility for Windows 10 and 11. Applies 24 reversible CPU, input, network, and GPU optimizations with an automatic System Restore Point and one-click Restore Defaults." />
   <meta name="theme-color" content="#1b2330" />
   <link rel="canonical" href="https://bareframe.github.io/BareFrame/" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BareFrame" />
-  <meta property="og:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10–11" />
-  <meta property="og:description" content="28 reversible Windows 10–11 CPU, scheduler, input, network, and GPU optimizations written in native Rust — with automatic System Restore Point backups and one-click undo." />
+  <meta property="og:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
+  <meta property="og:description" content="24 reversible Windows 10 &amp; 11 CPU, input, network, and GPU optimizations written in native Rust — with automatic System Restore Point backups and one-click undo." />
   <meta property="og:url" content="https://bareframe.github.io/BareFrame/" />
   <meta property="og:image" content="https://bareframe.github.io/BareFrame/assets/bareframe-banner.png" />
   <meta property="og:image:width" content="1376" />
@@ -22,18 +21,18 @@
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10–11" />
-  <meta name="twitter:description" content="Free, MIT open-source Windows 10–11 utility in native Rust (~2.7 MB). 28 reversible optimizations, 3D driver presets, RAM/shader cleaner, and one-click undo." />
+  <meta name="twitter:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
+  <meta name="twitter:description" content="Free, MIT open-source Windows 10/11 utility in native Rust (~2.7 MB). 24 reversible optimizations, 3D driver presets, RAM/shader cleaner, and one-click undo." />
   <meta name="twitter:image" content="https://bareframe.github.io/BareFrame/assets/bareframe-banner.png" />
   <meta name="twitter:image:alt" content="BareFrame — Open-Source Rust FPS and Latency Optimizer for Windows 10 and 11" />
 
-  <!-- Preload Self-Hosted Fonts & Favicons -->
+  <!-- Preload Primary Self-Hosted Font & Favicons -->
   <link rel="preload" href="assets/fonts/saira-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css" />
 
   <!-- Structured Data (SoftwareApplication) -->
   <script type="application/ld+json" id="app-jsonld">
@@ -43,13 +42,13 @@
     "name": "BareFrame",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11",
-    "softwareVersion": "0.2.5",
+    "softwareVersion": "0.2.3",
     "isAccessibleForFree": true,
     "license": "https://opensource.org/licenses/MIT",
     "url": "https://bareframe.github.io/BareFrame/",
     "downloadUrl": "https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe",
     "codeRepository": "https://github.com/BareFrame/BareFrame",
-    "description": "Open-source Rust utility for Windows 10 and 11 that applies 28 reversible CPU, scheduler, input, network, and GPU optimizations with an automatic System Restore Point and one-click Restore Defaults.",
+    "description": "Open-source Rust utility for Windows 10 and 11 that applies 24 reversible CPU, input, network, and GPU optimizations with an automatic System Restore Point and one-click Restore Defaults.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -59,7 +58,6 @@
   </script>
 </head>
 <body>
-  <canvas id="particle-canvas" class="particle-canvas" aria-hidden="true"></canvas>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <!-- 1. Sticky Navigation -->
@@ -72,7 +70,7 @@
           <img src="assets/bareframe-pfp.png" alt="BareFrame logo" class="brand-img" width="28" height="28" />
         </picture>
         <span>BareFrame</span>
-        <span class="brand-tag" data-bf-version>v0.2.5</span>
+        <span class="brand-tag" data-bf-version>v0.2.3</span>
       </a>
 
       <nav class="primary-nav" aria-label="Primary navigation">
@@ -82,7 +80,7 @@
         <a href="#faq" class="nav-link">FAQ</a>
         <a href="https://github.com/BareFrame/BareFrame" class="nav-link" target="_blank" rel="noopener noreferrer">
           <span>GitHub</span>
-          <svg class="nav-ext-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="nav-ext-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 11L11 5" />
             <path d="M6 5h5v5" />
           </svg>
@@ -90,8 +88,7 @@
       </nav>
 
       <div class="header-cta-group">
-        <a href="auth.html" class="btn btn-secondary btn-sm nav-signin-btn" id="nav-signin-btn" data-bf-auth-link>Sign in</a>
-        <a href="#download" class="btn btn-secondary btn-sm" id="nav-download-btn">Download</a>
+        <a href="#download" class="btn btn-primary btn-sm" id="nav-download-btn">Download</a>
         <button
           type="button"
           class="menu-toggle"
@@ -100,7 +97,7 @@
           aria-expanded="false"
           aria-controls="mobile-drawer"
         >
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
             <path d="M3 5.5h14M3 10h14M3 14.5h14" />
           </svg>
         </button>
@@ -113,7 +110,6 @@
         <a href="#tweaks" class="nav-link">Tweaks</a>
         <a href="#safety" class="nav-link">Safety</a>
         <a href="#faq" class="nav-link">FAQ</a>
-        <a href="auth.html" class="nav-link" data-bf-auth-link>Sign in</a>
         <a href="https://github.com/BareFrame/BareFrame" class="nav-link" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="#download" class="nav-link">Download</a>
       </nav>
@@ -123,11 +119,11 @@
   <main id="main-content">
     <!-- 2. Hero Section -->
     <section class="hero-section" id="top" aria-labelledby="hero-heading">
-      <div class="container grid-12">
+      <div class="container hero-grid">
         <div class="hero-copy">
           <h1 class="hero-title" id="hero-heading">Clean Windows tuning for steady frames and raw input.</h1>
           <p class="hero-subhead">
-            Open-source Rust utility for Windows 10–11 that applies 28 low-level CPU, scheduler, input, network, and GPU optimizations in one fast streamed batch — backed by an automatic System Restore Point and one-click undo.
+            Open-source Rust utility for Windows 10 &amp; 11 that configures 24 documented CPU, input, network, and GPU settings — backed by an automatic System Restore Point and one-click undo.
           </p>
 
           <div class="hero-cta-row">
@@ -136,7 +132,7 @@
               class="btn btn-primary"
               id="hero-dl-installer"
             >
-              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 2.5v7.5" />
                 <path d="M4.75 7L8 10.25 11.25 7" />
                 <path d="M2.5 13h11" />
@@ -153,7 +149,7 @@
           </div>
 
           <p class="hero-meta tabular">
-            Free &middot; MIT &middot; No telemetry &middot; 2.7 MB &middot; <span data-bf-version>v0.2.5</span>
+            Free &middot; MIT &middot; No telemetry &middot; 2.7 MB &middot; <span data-bf-version>v0.2.3</span>
           </p>
           <p class="hero-smartscreen-note">
             Code signing via SignPath Foundation is pending approval — Windows SmartScreen may show an unknown-publisher prompt. <a href="#safety" class="text-link">Read safety &amp; rollback details</a>.
@@ -171,7 +167,7 @@
               </picture>
               <span>BareFrame</span>
               <span class="mockup-pill mockup-pill-accent">Beta</span>
-              <span class="mockup-pill" data-bf-version>v0.2.5</span>
+              <span class="mockup-pill" data-bf-version>v0.2.3</span>
             </div>
             <div class="mockup-win-right">
               <span class="mockup-status-chip">Local &middot; No telemetry</span>
@@ -188,15 +184,15 @@
               <div>
                 <div class="mockup-profile-box">
                   <span class="mockup-profile-lbl">Game profile</span>
-                  <span class="mockup-profile-val">All games</span>
+                  <span class="mockup-profile-val">All games (global)</span>
                 </div>
                 <div class="mockup-nav">
                   <div class="mockup-nav-item"><span>Overview</span></div>
-                  <div class="mockup-nav-item is-active"><span>Performance</span><span class="mono">28</span></div>
+                  <div class="mockup-nav-item is-active"><span>Performance</span><span class="mono">24</span></div>
                   <div class="mockup-nav-item"><span>3D graphics</span></div>
                   <div class="mockup-nav-item"><span>Stress tests</span></div>
-                  <div class="mockup-nav-item"><span>Safety &amp; undo</span></div>
-                  <div class="mockup-nav-item"><span>Account</span></div>
+                  <div class="mockup-nav-item"><span>Statistics</span></div>
+                  <div class="mockup-nav-item"><span>Background apps</span></div>
                 </div>
               </div>
               <div class="mockup-side-foot">Backups: ~\BareFrame</div>
@@ -204,15 +200,15 @@
 
             <div class="mockup-main">
               <div class="mockup-backup-bar">
-                <span class="mockup-backup-text"><strong>Step 1 before apply:</strong> System Restore Point + parallel <code>.reg</code> backup</span>
+                <span class="mockup-backup-text"><strong>Step 1 before apply:</strong> System Restore Point + <code>.reg</code> &amp; config backup</span>
                 <span class="mockup-mini-btn">Restore Defaults</span>
               </div>
 
               <div class="mockup-tweak-list">
                 <div class="mockup-tweak-row">
                   <div class="mockup-tweak-info">
-                    <span class="mockup-tweak-name">CPU C-state demotion &amp; boost policy</span>
-                    <span class="mockup-tweak-sub">CPU &amp; power &middot; Instant (desktops)</span>
+                    <span class="mockup-tweak-name">Game thread scheduling</span>
+                    <span class="mockup-tweak-sub">CPU &amp; power &middot; Restart required</span>
                   </div>
                   <div class="mockup-tweak-right">
                     <span class="mockup-pill mockup-pill-accent">HIGH</span>
@@ -222,8 +218,8 @@
 
                 <div class="mockup-tweak-row">
                   <div class="mockup-tweak-info">
-                    <span class="mockup-tweak-name">CSRSS raw input dispatch priority</span>
-                    <span class="mockup-tweak-sub">Input &amp; USB &middot; Restart required</span>
+                    <span class="mockup-tweak-name">1:1 linear mouse response</span>
+                    <span class="mockup-tweak-sub">Input &amp; USB &middot; Instant</span>
                   </div>
                   <div class="mockup-tweak-right">
                     <span class="mockup-pill mockup-pill-accent">HIGH</span>
@@ -233,8 +229,8 @@
 
                 <div class="mockup-tweak-row">
                   <div class="mockup-tweak-info">
-                    <span class="mockup-tweak-name">DirectX kernel (dxgkrnl) latency tolerance</span>
-                    <span class="mockup-tweak-sub">Game &amp; graphics &middot; Restart required</span>
+                    <span class="mockup-tweak-name">TCP Nagle's algorithm &amp; QoS reserve</span>
+                    <span class="mockup-tweak-sub">Hardware &amp; network &middot; Instant</span>
                   </div>
                   <div class="mockup-tweak-right">
                     <span class="mockup-pill mockup-pill-accent">HIGH</span>
@@ -255,7 +251,7 @@
               </div>
 
               <div class="mockup-footer">
-                <span class="mono">24 default &middot; 4 optional off</span>
+                <span class="mono">20 default &middot; 4 optional off</span>
                 <span class="mockup-apply-pill">Apply selected</span>
               </div>
             </div>
@@ -290,22 +286,22 @@
           </p>
         </div>
 
-        <div class="grid-12">
-          <article class="bento-card bento-span-8">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-2">
             <div class="bento-head">
               <span class="bento-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="3.5" y1="6" x2="16.5" y2="6" />
                   <circle cx="7.5" cy="6" r="2" />
                   <line x1="3.5" y1="14" x2="16.5" y2="14" />
                   <circle cx="12.5" cy="14" r="2" />
                 </svg>
               </span>
-              <span class="bento-meta">24 default + 4 optional</span>
+              <span class="bento-meta">20 default + 4 optional</span>
             </div>
-            <h3 class="bento-title">28 categorized Windows &amp; hardware optimizations</h3>
+            <h3 class="bento-title">24 categorized Windows &amp; hardware optimizations</h3>
             <p class="bento-desc">
-              Designed to reduce input latency and background frame-time stalls across six system layers: MMCSS thread &amp; Pro Audio scheduling, CPU C-state demotion/boost policy, CSRSS raw-input priority, 1:1 mouse curves, HID queue sizing, TCP/Ethernet/Wi-Fi packet handling, dxgkrnl latency tolerances, NVMe &amp; GPU MSI-X interrupts, and Windows 11 debloat. Four enthusiast settings remain opt-in and off until you enable them.
+              Designed to reduce input latency and background frame-time stalls across six system layers: MMCSS thread scheduling, system timer resolution, 1:1 mouse curves, HID queue sizing, TCP/Ethernet/Wi-Fi packet handling, NVMe &amp; GPU MSI-X interrupts, and Windows 11 debloat. Four enthusiast settings remain opt-in and off until you enable them.
             </p>
             <div class="bento-tags">
               <span class="chip">CPU &amp; power</span>
@@ -320,7 +316,7 @@
           <article class="bento-card">
             <div class="bento-head">
               <span class="bento-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M10 2.5L4 5v4.8c0 4 2.6 6.9 6 7.7 3.4-.8 6-3.7 6-7.7V5l-6-2.5z" />
                   <polyline points="7.5 10.2 9.3 12 12.8 8.3" />
                 </svg>
@@ -329,14 +325,14 @@
             </div>
             <h3 class="bento-title">Automatic Restore Point &amp; one-click undo</h3>
             <p class="bento-desc">
-              Creates a Windows System Restore Point and exports timestamped <code>.reg</code> and game config copies in parallel to <code>Documents\BareFrame\backups\</code> before streaming changes in a single fast batch, with live step progress and a Restore Defaults button.
+              Creates a Windows System Restore Point and exports timestamped <code>.reg</code> and game config copies to <code>Documents\BareFrame\backups\</code> before applying changes, with live step progress and a Restore Defaults button.
             </p>
           </article>
 
           <article class="bento-card">
             <div class="bento-head">
               <span class="bento-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <polygon points="10 3 17 7 10 11 3 7 10 3" />
                   <polyline points="3 11 10 15 17 11" />
                   <polyline points="3 14.5 10 18.5 17 14.5" />
@@ -353,7 +349,7 @@
           <article class="bento-card">
             <div class="bento-head">
               <span class="bento-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="4" width="14" height="5" rx="1.2" />
                   <rect x="3" y="11" width="14" height="5" rx="1.2" />
                   <line x1="6" y1="6.5" x2="6.01" y2="6.5" />
@@ -371,7 +367,7 @@
           <article class="bento-card">
             <div class="bento-head">
               <span class="bento-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="2.5 12 6 12 8.5 5 11.5 15 14 10 17.5 10" />
                 </svg>
               </span>
@@ -383,10 +379,10 @@
             </p>
           </article>
 
-          <article class="bento-card bento-span-8">
+          <article class="bento-card bento-span-2">
             <div class="bento-head">
               <span class="bento-icon-wrap" aria-hidden="true">
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="5" y1="15.5" x2="5" y2="10" />
                   <line x1="10" y1="15.5" x2="10" y2="4.5" />
                   <line x1="15" y1="15.5" x2="15" y2="7.5" />
@@ -412,8 +408,8 @@
     <section id="tweaks" class="section" aria-labelledby="tweaks-heading">
       <div class="container">
         <div class="section-header">
-          <span class="section-kicker">Transparency &middot; 24 Default + 4 Optional</span>
-          <h2 class="section-title" id="tweaks-heading">Inspect all 28 tweaks before you run a thing.</h2>
+          <span class="section-kicker">Transparency &middot; 20 Default + 4 Optional</span>
+          <h2 class="section-title" id="tweaks-heading">Inspect all 24 tweaks before you run a thing.</h2>
           <p class="section-desc">
             Every optimization in BareFrame maps directly to <code>src-tauri/src/tweaks.rs</code> (shown below using the <strong>All games</strong> global profile). Browse the 6 categories, search by keyword, and check what Restore Defaults does for each setting.
           </p>
@@ -422,8 +418,8 @@
         <div class="explorer-shell" id="tweak-explorer">
           <div class="explorer-toolbar">
             <div class="search-wrap">
-              <label for="tweak-search-input" class="sr-only">Search all 28 tweaks</label>
-              <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <label for="tweak-search-input" class="sr-only">Search all 24 tweaks</label>
+              <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="8.8" cy="8.8" r="5.5" />
                 <line x1="13" y1="13" x2="17" y2="17" />
               </svg>
@@ -431,14 +427,14 @@
                 type="search"
                 id="tweak-search-input"
                 class="search-input"
-                placeholder="Search 28 tweaks (e.g. C-state, CSRSS, dxgkrnl, MSI-X, VBS)…"
+                placeholder="Search 24 tweaks (e.g. MMCSS, mouse, MSI-X, VBS, Edge)…"
                 autocomplete="off"
               />
             </div>
 
             <div class="explorer-toolbar-right">
-              <span id="tweak-status-count" class="explorer-status tabular" aria-live="polite">Showing 5 of 28 tweaks</span>
-              <button type="button" class="filter-toggle-btn" id="tweak-show-all-btn" aria-pressed="false">View all 28</button>
+              <span id="tweak-status-count" class="explorer-status tabular" aria-live="polite">Showing 3 of 24 tweaks</span>
+              <button type="button" class="filter-toggle-btn" id="tweak-show-all-btn" aria-pressed="false">View all 24</button>
               <button type="button" class="filter-toggle-btn" id="tweak-opt-only-btn" aria-pressed="false">Optional only (4)</button>
             </div>
           </div>
@@ -463,7 +459,7 @@
           </p>
         </div>
 
-        <ol class="steps-grid grid-12">
+        <ol class="steps-grid">
           <li class="step-card">
             <span class="step-num">STEP 01</span>
             <h3 class="step-title">Scan hardware &amp; profile</h3>
@@ -471,13 +467,13 @@
           </li>
           <li class="step-card">
             <span class="step-num">STEP 02</span>
-            <h3 class="step-title">Review 28 settings</h3>
-            <p class="step-desc">24 conservative defaults are pre-selected; 4 optional enthusiast tweaks stay unchecked unless you explicitly opt in.</p>
+            <h3 class="step-title">Review 24 settings</h3>
+            <p class="step-desc">20 conservative defaults are pre-selected; 4 optional enthusiast tweaks stay unchecked unless you explicitly opt in.</p>
           </li>
           <li class="step-card">
             <span class="step-num">STEP 03</span>
             <h3 class="step-title">Backup &amp; apply</h3>
-            <p class="step-desc">Creates a Windows System Restore Point and parallel registry/config backups first, then streams all tweaks in one fast batch.</p>
+            <p class="step-desc">Creates a Windows System Restore Point and timestamped registry/config backups first, then streams live step-by-step output.</p>
           </li>
           <li class="step-card">
             <span class="step-num">STEP 04</span>
@@ -499,7 +495,7 @@
           </p>
         </div>
 
-        <div class="grid-12">
+        <div class="safety-grid">
           <div class="safety-main-card">
             <h3>Plain-language summary of system changes</h3>
             <p>
@@ -507,16 +503,16 @@
             </p>
             <ul class="safety-list">
               <li>
-                <strong>What it modifies:</strong> Windows registry keys (MMCSS scheduler, CSRSS priority, dxgkrnl latency tolerances, mouse curve, HID input queue depth, Game Bar/DVR, Copilot/Widgets policies), Windows services (<code>SysMain</code>, <code>DiagTrack</code>, <code>WerSvc</code>, optional idle services), active power plan settings, USB/HID and Ethernet/Wi-Fi power-saving properties, PCIe MSI-X interrupt flags, and local display config files for selected game profiles.
+                <strong>What it modifies:</strong> Windows registry keys (MMCSS scheduler, mouse curve, HID input queue depth, Game Bar/DVR, Copilot/Widgets policies), Windows services (<code>SysMain</code>, <code>DiagTrack</code>, <code>WerSvc</code>, optional idle services), active power plan settings, USB/HID and Ethernet/Wi-Fi power-saving properties, PCIe MSI-X interrupt flags, and local display config files for selected game profiles.
               </li>
               <li>
                 <strong>How to undo it:</strong> Click <strong>Restore Defaults</strong> inside BareFrame and restart Windows to revert modified registry values, power plans, adapter properties, and service startup types. Original game <code>.ini</code> / <code>videoconfig.txt</code> files and <code>.reg</code> snapshots remain saved in <code>Documents\BareFrame\backups\</code>.
               </li>
               <li>
-                <strong>Read the list &amp; treat optional tweaks carefully:</strong> Review the 28 tweaks above before applying. Leave the 4 optional (<strong>Opt-in</strong>) tweaks off unless you understand their trade-offs — for example, disabling Memory Integrity (VBS) pauses WSL2/Hyper-V virtualization, and locking NVIDIA P-State 0 increases desktop idle GPU power draw.
+                <strong>Read the list &amp; treat optional tweaks carefully:</strong> Review the 24 tweaks above before applying. Leave the 4 optional (<strong>Opt-in</strong>) tweaks off unless you understand their trade-offs — for example, disabling Memory Integrity (VBS) pauses WSL2/Hyper-V virtualization, and locking NVIDIA P-State 0 increases desktop idle GPU power draw.
               </li>
               <li>
-                <strong>Game processes &amp; anti-cheat rules:</strong> BareFrame does not install kernel drivers, hook DirectX, or inject into or modify running game processes, and it leaves TPM 2.0 and Secure Boot enabled. Always follow your game’s and competitive platform’s rules (for example, leave VBS/Memory Integrity enabled if your account or league requires it).
+                <strong>Game processes &amp; anti-cheat rules:</strong> BareFrame does not install kernel drivers, hook DirectX, or inject into or modify running game processes, and it leaves TPM 2.0 and Secure Boot enabled. Always follow your game's and competitive platform's rules (for example, leave VBS/Memory Integrity enabled if your account or league requires it).
               </li>
             </ul>
           </div>
@@ -539,7 +535,7 @@
                 <span class="callout-badge">Signing pending</span>
               </h3>
               <p>
-                Windows SmartScreen may display a <em>“Windows protected your PC”</em> warning because our open-source code-signing application with <a href="https://signpath.io/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath.io</a> / <a href="https://signpath.org/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath Foundation</a> is currently <strong>application pending</strong> (builds are not yet code-signed). Only download BareFrame from the official <a href="https://github.com/BareFrame/BareFrame/releases" class="text-link" target="_blank" rel="noopener noreferrer">GitHub Releases</a> page or build it from source.
+                Windows SmartScreen may display a <em>&ldquo;Windows protected your PC&rdquo;</em> warning because our open-source code-signing application with <a href="https://signpath.io/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath.io</a> / <a href="https://signpath.org/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath Foundation</a> is currently <strong>application pending</strong> (builds are not yet code-signed). Only download BareFrame from the official <a href="https://github.com/BareFrame/BareFrame/releases" class="text-link" target="_blank" rel="noopener noreferrer">GitHub Releases</a> page or build it from source.
               </p>
             </aside>
           </div>
@@ -558,7 +554,7 @@
           </p>
         </div>
 
-        <div class="grid-12">
+        <div class="compat-grid">
           <div class="compat-card">
             <h3>Game profiles + Global mode</h3>
             <ul class="compat-items">
@@ -594,8 +590,8 @@
 
     <!-- 9. Frequently Asked Questions -->
     <section id="faq" class="section" aria-labelledby="faq-heading">
-      <div class="container grid-12">
-        <div class="faq-intro">
+      <div class="container faq-grid">
+        <div>
           <span class="section-kicker">FAQ</span>
           <h2 class="section-title" id="faq-heading">Common questions, answered plainly.</h2>
           <p class="section-desc">
@@ -607,7 +603,7 @@
           <details class="faq-item" open>
             <summary class="faq-summary">
               <span>Is it safe?</span>
-              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="5 7.5 10 12.5 15 7.5" />
               </svg>
             </summary>
@@ -621,13 +617,13 @@
           <details class="faq-item">
             <summary class="faq-summary">
               <span>Will it get me banned?</span>
-              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="5 7.5 10 12.5 15 7.5" />
               </svg>
             </summary>
             <div class="faq-answer">
               <p>
-                BareFrame’s tweaks configure Windows, driver, network, and local display settings — they never inject code into, hook, or modify running game processes, and TPM 2.0 and Secure Boot stay enabled. No third-party tool can make a blanket guarantee for every anti-cheat or league policy: always follow your game’s rules, and keep optional Memory Integrity (VBS) enabled if your account or platform (such as FACEIT AC or Vanguard restrictions) requires it.
+                BareFrame's tweaks configure Windows, driver, network, and local display settings — they never inject code into, hook, or modify running game processes, and TPM 2.0 and Secure Boot stay enabled. No third-party tool can make a blanket guarantee for every anti-cheat or league policy: always follow your game's rules, and keep optional Memory Integrity (VBS) enabled if your account or platform (such as FACEIT AC or Vanguard restrictions) requires it.
               </p>
             </div>
           </details>
@@ -635,7 +631,7 @@
           <details class="faq-item">
             <summary class="faq-summary">
               <span>How do I undo it?</span>
-              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="5 7.5 10 12.5 15 7.5" />
               </svg>
             </summary>
@@ -649,7 +645,7 @@
           <details class="faq-item">
             <summary class="faq-summary">
               <span>Why does Windows warn about the file?</span>
-              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="5 7.5 10 12.5 15 7.5" />
               </svg>
             </summary>
@@ -663,13 +659,13 @@
           <details class="faq-item">
             <summary class="faq-summary">
               <span>Does it collect data?</span>
-              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="5 7.5 10 12.5 15 7.5" />
               </svg>
             </summary>
             <div class="faq-answer">
               <p>
-                No. BareFrame runs locally with zero analytics or usage telemetry, and requires no account to download or optimize. Its only automatic network request is a read-only check against GitHub Releases (<code>api.github.com/repos/BareFrame/BareFrame/releases/latest</code>) with SHA-256 verification, plus optional UDP DNS pings when you run the DNS benchmark or optional encrypted preset sync if you choose to <a href="auth.html" class="text-link">sign in</a>. See our <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" class="text-link" target="_blank" rel="noopener noreferrer">Code Signing &amp; Privacy Policy</a>.
+                No. BareFrame runs 100% locally with zero analytics, accounts, or usage telemetry. Its only network request is a read-only check against GitHub Releases (<code>api.github.com/repos/BareFrame/BareFrame/releases/latest</code>) to check if a newer version is available, plus optional UDP DNS latency pings when you run the DNS benchmark tool. See our <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" class="text-link" target="_blank" rel="noopener noreferrer">Code Signing &amp; Privacy Policy</a>.
               </p>
             </div>
           </details>
@@ -677,7 +673,7 @@
           <details class="faq-item">
             <summary class="faq-summary">
               <span>Installer vs. portable?</span>
-              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="faq-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="5 7.5 10 12.5 15 7.5" />
               </svg>
             </summary>
@@ -696,13 +692,13 @@
       <div class="container">
         <div class="section-header">
           <span class="section-kicker">Get BareFrame</span>
-          <h2 class="section-title" id="download-heading">Download BareFrame Beta <span class="mono" data-bf-version>v0.2.5</span></h2>
+          <h2 class="section-title" id="download-heading">Download BareFrame Beta <span class="mono" data-bf-version>v0.2.3</span></h2>
           <p class="section-desc">
             100% free under the MIT License. Requires 64-bit Windows 10 or Windows 11 (WebView2 runtime is preinstalled on Windows 11 and current Windows 10 systems) and Administrator permission when applying system tweaks.
           </p>
         </div>
 
-        <div class="grid-12">
+        <div class="download-grid">
           <div class="dl-card dl-card-primary">
             <div class="dl-card-top">
               <span class="section-kicker">Recommended</span>
@@ -715,7 +711,7 @@
                 class="btn btn-primary"
                 id="dl-section-installer"
               >
-                <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M8 2.5v7.5" />
                   <path d="M4.75 7L8 10.25 11.25 7" />
                   <path d="M2.5 13h11" />
@@ -770,11 +766,10 @@
             <img src="assets/bareframe-pfp.png" alt="BareFrame" class="brand-img" width="24" height="24" loading="lazy" />
           </picture>
           <strong>BareFrame</strong>
-          <span class="brand-tag" data-bf-version>v0.2.5</span>
+          <span class="brand-tag" data-bf-version>v0.2.3</span>
         </div>
 
         <nav class="footer-links" aria-label="Footer links">
-          <a href="auth.html">Account &amp; Sync</a>
           <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
           <a href="https://github.com/BareFrame/BareFrame/releases" target="_blank" rel="noopener noreferrer">All Releases</a>
           <a href="https://github.com/BareFrame/BareFrame/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
@@ -792,9 +787,6 @@
     </div>
   </footer>
 
-  <script src="particles.js?v=5" defer></script>
-  <script src="auth-config.js" defer></script>
-  <script src="auth.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>
