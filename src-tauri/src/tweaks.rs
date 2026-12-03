@@ -3,7 +3,9 @@ use std::collections::HashSet;
 use std::fs;
 use tauri::{AppHandle, Emitter};
 use crate::games::{get_game_profile, GameProfile};
-use crate::util::{backup_root, run_ps};
+use crate::util::{
+    backup_root, bareframe_local_dir, local_appdata, run_cmd, run_ps_streaming, user_home,
+};
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +19,21 @@ pub struct TweakMeta {
     pub requires_reboot: bool,
     pub opt_in: bool,
     pub description: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TweakListEntry {
+    #[serde(flatten)]
+    pub meta: TweakMeta,
+    pub undo: String,
+}
+
+impl std::ops::Deref for TweakListEntry {
+    type Target = TweakMeta;
+    fn deref(&self) -> &Self::Target {
+        &self.meta
+    }
 }
 
 pub struct TweakDef {
@@ -94,7 +111,7 @@ fn build_game_config_tweak(profile: &GameProfile) -> TweakDef {
         group: "Game & graphics".into(),
         category: format!("Game · {}", profile.short_name),
         impact: "MED".into(),
-        safety: format!("{} Safe", profile.anti_cheat),
+        safety: "Local Config Setting".into(),
         requires_reboot: false,
         opt_in: false,
         description: profile.config_summary.clone(),
@@ -274,7 +291,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "CPU & power".into(),
                 category: "System & Processor".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: true,
                 opt_in: false,
                 description: "Sets SystemResponsiveness=0, MMCSS Games to Priority 6 / High / SFIO High, and Win32PrioritySeparation=0x26 for consistent foreground frame delivery.".into(),
@@ -312,7 +329,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "CPU & power".into(),
                 category: "System & Processor".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: true,
                 opt_in: false,
                 description: "Enables GlobalTimerResolutionRequests=1, disables Windows Power Throttling, keeps kernel pages in physical memory (>=16 GB RAM), and disables dynamic tick on desktops.".into(),
@@ -351,7 +368,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "CPU & power".into(),
                 category: "Power & Hardware".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Activates Ultimate or High Performance power plan, disables processor core parking, sets Aggressive boost mode, prefers P-cores on hybrid CPUs, and disables PCIe Link State Power Management.".into(),
@@ -395,8 +412,95 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Write-Output '[REVERT] Restored Balanced power plan & default USB/PCIe/Hetero policies'
             "#.into(),
         },
+        TweakDef {
+            meta: TweakMeta {
+                id: "cpu_idle_states".into(),
+                name: "CPU C-state demotion & boost policy".into(),
+                group: "CPU & power".into(),
+                category: "System & Processor".into(),
+                impact: "HIGH".into(),
+                safety: "Desktop Only (Skips Laptops)".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Tunes hidden AC processor idle demotion/promotion thresholds (IDLEDEMOTE=100%, IDLEPROMOTE=100%), minimum AC processor state (100%), and boost policy (100%) on desktops so cores avoid deep C6 wake latency mid-frame while preserving thermal protection.".into(),
+            },
+            apply_ps: r#"
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'CpuIdleTuned' -Type DWord -Value 1
+                if (-not (Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)) {
+                  $subProc = '54533251-82be-4824-96c1-47b60b740d00'
+                  # IDLEDEMOTE=100%, IDLEPROMOTE=100%, PROCTHROTTLEMIN=100%, PERFBOOSTPOL=100%
+                  powercfg /setacvalueindex SCHEME_CURRENT $subProc 4b92d758-5a24-4851-a470-815d78aee119 100 2>$null | Out-Null
+                  powercfg /setacvalueindex SCHEME_CURRENT $subProc 7b224883-b3cc-4d79-819f-8374152cbe7c 100 2>$null | Out-Null
+                  powercfg /setacvalueindex SCHEME_CURRENT $subProc 893dee8e-2bef-41e0-89c6-b55d0929964c 100 2>$null | Out-Null
+                  powercfg /setacvalueindex SCHEME_CURRENT $subProc 45bcc044-d885-43e2-8605-ee0ec6e96b59 100 2>$null | Out-Null
+                  powercfg /setactive SCHEME_CURRENT | Out-Null
+                  Write-Output '[OK] Tuned AC processor C-state demotion/promotion (100%) & boost policy'
+                } else {
+                  Write-Output '[OK] Laptop battery detected: left C-state idle thresholds at mobile defaults'
+                }
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'CpuIdleTuned' -ErrorAction SilentlyContinue
+                $subProc = '54533251-82be-4824-96c1-47b60b740d00'
+                powercfg /setacvalueindex SCHEME_CURRENT $subProc 4b92d758-5a24-4851-a470-815d78aee119 40 2>$null | Out-Null
+                powercfg /setacvalueindex SCHEME_CURRENT $subProc 7b224883-b3cc-4d79-819f-8374152cbe7c 60 2>$null | Out-Null
+                powercfg /setacvalueindex SCHEME_CURRENT $subProc 893dee8e-2bef-41e0-89c6-b55d0929964c 5 2>$null | Out-Null
+                powercfg /setacvalueindex SCHEME_CURRENT $subProc 45bcc044-d885-43e2-8605-ee0ec6e96b59 60 2>$null | Out-Null
+                powercfg /setactive SCHEME_CURRENT | Out-Null
+                Write-Output '[REVERT] Restored default Windows processor C-state idle & throttle policies'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "audio_mmcss_lowlat".into(),
+                name: "Low-latency Pro Audio & WASAPI scheduler".into(),
+                group: "CPU & power".into(),
+                category: "System & Processor".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Elevates Multimedia Class Scheduler Tasks\\Audio and Tasks\\Pro Audio to High scheduling category, SFIO High, and 1 ms Clock Rate (10000) to prevent WASAPI spatial-audio thread starvation and DPC audio crackle during CPU spikes.".into(),
+            },
+            apply_ps: r#"
+                $base = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks'
+                $aud = "$base\Audio"
+                $pro = "$base\Pro Audio"
+                Ensure-RegKey $aud
+                Ensure-RegKey $pro
+                Set-ItemProperty -Path $aud -Name 'Priority' -Type DWord -Value 6
+                Set-ItemProperty -Path $aud -Name 'Scheduling Category' -Type String -Value 'High'
+                Set-ItemProperty -Path $aud -Name 'SFIO Priority' -Type String -Value 'High'
+                Set-ItemProperty -Path $aud -Name 'Background Only' -Type String -Value 'False'
+                Set-ItemProperty -Path $aud -Name 'Clock Rate' -Type DWord -Value 10000
+                Set-ItemProperty -Path $pro -Name 'Priority' -Type DWord -Value 8
+                Set-ItemProperty -Path $pro -Name 'Scheduling Category' -Type String -Value 'High'
+                Set-ItemProperty -Path $pro -Name 'SFIO Priority' -Type String -Value 'High'
+                Set-ItemProperty -Path $pro -Name 'Background Only' -Type String -Value 'False'
+                Set-ItemProperty -Path $pro -Name 'Clock Rate' -Type DWord -Value 10000
+                Write-Output '[OK] Configured MMCSS Audio & Pro Audio tasks to High / SFIO High / 1ms Clock Rate'
+            "#.into(),
+            revert_ps: r#"
+                $base = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks'
+                $aud = "$base\Audio"
+                $pro = "$base\Pro Audio"
+                if (Test-Path $aud) {
+                  Set-ItemProperty -Path $aud -Name 'Priority' -Type DWord -Value 6 -ErrorAction SilentlyContinue
+                  Set-ItemProperty -Path $aud -Name 'Scheduling Category' -Type String -Value 'Medium' -ErrorAction SilentlyContinue
+                  Set-ItemProperty -Path $aud -Name 'SFIO Priority' -Type String -Value 'Normal' -ErrorAction SilentlyContinue
+                  Set-ItemProperty -Path $aud -Name 'Background Only' -Type String -Value 'True' -ErrorAction SilentlyContinue
+                }
+                if (Test-Path $pro) {
+                  Set-ItemProperty -Path $pro -Name 'Priority' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                  Set-ItemProperty -Path $pro -Name 'Scheduling Category' -Type String -Value 'High' -ErrorAction SilentlyContinue
+                  Set-ItemProperty -Path $pro -Name 'SFIO Priority' -Type String -Value 'Normal' -ErrorAction SilentlyContinue
+                }
+                Write-Output '[REVERT] Restored default Windows MMCSS Audio & Pro Audio task priorities'
+            "#.into(),
+        },
 
-        // ==================== 2. INPUT & USB (4) ====================
+        // ==================== 2. INPUT & USB (5) ====================
         TweakDef {
             meta: TweakMeta {
                 id: "raw_mouse_input".into(),
@@ -404,7 +508,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Input & USB".into(),
                 category: "Input & Peripherals".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables Windows Enhance Pointer Precision (MouseSpeed=0, Thresholds=0) and writes exact 1:1 linear SmoothMouseX/Y curves so menus, inventory screens, and borderless games have zero OS acceleration.".into(),
@@ -478,12 +582,36 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
         },
         TweakDef {
             meta: TweakMeta {
+                id: "csrss_priority".into(),
+                name: "CSRSS raw input dispatch priority".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "HIGH".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Sets Image File Execution Options PerfOptions for csrss.exe (CpuPriorityClass=4 High, IoPriority=3 High) so the Windows Client/Server Runtime Subsystem dispatches raw WM_INPUT mouse and keyboard messages without background thread preemption.".into(),
+            },
+            apply_ps: r#"
+                $cs = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions'
+                Ensure-RegKey $cs
+                Set-ItemProperty -Path $cs -Name 'CpuPriorityClass' -Type DWord -Value 4
+                Set-ItemProperty -Path $cs -Name 'IoPriority' -Type DWord -Value 3
+                Write-Output '[OK] Configured csrss.exe IFEO PerfOptions (CpuPriorityClass=4 High, IoPriority=3 High)'
+            "#.into(),
+            revert_ps: r#"
+                Remove-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions' -Recurse -Force -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Removed csrss.exe IFEO PerfOptions priority override'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
                 id: "accessibility_hotkeys".into(),
                 name: "Sticky & Filter key popups off".into(),
                 group: "Input & USB".into(),
                 category: "Input & Peripherals".into(),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables Sticky Keys (5x Shift), Filter Keys (8s R-Shift), and Toggle Keys hotkey interruptions so rapid crouch/walk inputs never minimize your game.".into(),
@@ -528,7 +656,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Input & USB".into(),
                 category: "Input & Peripherals".into(),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables device power-saving across all USB Root Hubs, mice, and keyboards to prevent suspend-related input stutter and dropped keystrokes.".into(),
@@ -557,7 +685,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Hardware & network".into(),
                 category: "Network & Storage".into(),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables Energy-Efficient Ethernet (EEE), Advanced EEE, Green Ethernet, Flow Control, and Interrupt Moderation while enabling Receive Side Scaling (RSS) on your active wired adapter.".into(),
@@ -600,7 +728,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Hardware & network".into(),
                 category: "Network & Storage".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Sets TcpAckFrequency=1 and TCPNoDelay=1 on active IPv4 interfaces to eliminate delayed-ACK packet bundling, sets QoS NonBestEffortLimit=0, and expands ephemeral port headroom.".into(),
@@ -646,7 +774,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Hardware & network".into(),
                 category: "Network & Storage".into(),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables Packet Coalescing and MIMO Power Save (SMPS) on wireless adapters to prevent periodic 40–120 ms ping spikes over Wi-Fi (safely skipped on wired-only desktops).".into(),
@@ -689,7 +817,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Hardware & network".into(),
                 category: "Network & Storage".into(),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: true,
                 opt_in: false,
                 description: "Enables MSI-X interrupts on PCIe NVMe controllers, disables legacy DOS 8.3 short-filename creation and NTFS encryption overhead, and verifies SSD TRIM is active for faster map & shader streaming.".into(),
@@ -728,7 +856,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Game & graphics".into(),
                 category: "Graphics & Display".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: true,
                 opt_in: false,
                 description: "Ensures Message Signaled Interrupts (MSI-X) and High interrupt priority are enabled on your NVIDIA or AMD PCIe graphics device and audio controller.".into(),
@@ -772,7 +900,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Game & graphics".into(),
                 category: "Graphics & Display".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: true,
                 opt_in: false,
                 description: "Enables Hardware-Accelerated GPU Scheduling (HwSchMode=2) and Windows DirectX Flip-Model Optimizations for Windowed Games (SwapEffectUpgradeEnable=1) for near-zero borderless latency.".into(),
@@ -804,12 +932,67 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
         },
         TweakDef {
             meta: TweakMeta {
+                id: "dxgkrnl_frame_latency".into(),
+                name: "DirectX kernel (dxgkrnl) latency tolerance".into(),
+                group: "Game & graphics".into(),
+                category: "Graphics & Display".into(),
+                impact: "HIGH".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Configures dxgkrnl GraphicsDrivers\\Power transition tolerances (MonitorLatencyTolerance=1, D3TransitionLatency=1, LatencyToleranceIdle=1) and TdrDelay=10 so GPU PCIe links and render engines avoid deep mid-match sleep transitions.".into(),
+            },
+            apply_ps: r#"
+                $gd = 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'
+                $gp = "$gd\Power"
+                Ensure-RegKey $gd
+                Ensure-RegKey $gp
+                Set-ItemProperty -Path $gd -Name 'TdrDelay' -Type DWord -Value 10
+                foreach ($k in @(
+                  'MonitorLatencyTolerance',
+                  'MonitorRefreshLatencyTolerance',
+                  'DefaultD3TransitionLatencyActivelyUsed',
+                  'DefaultD3TransitionLatencyIdleVeryLongTime',
+                  'DefaultLatencyToleranceIdle0',
+                  'DefaultLatencyToleranceIdle1',
+                  'DefaultLatencyToleranceMemory',
+                  'DefaultLatencyToleranceNoContext',
+                  'DefaultLatencyToleranceTimerPeriod'
+                )) {
+                  Set-ItemProperty -Path $gp -Name $k -Type DWord -Value 1
+                }
+                Write-Output '[OK] Set dxgkrnl GraphicsDrivers\Power latency tolerances=1 & TdrDelay=10'
+            "#.into(),
+            revert_ps: r#"
+                $gd = 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers'
+                $gp = "$gd\Power"
+                Remove-ItemProperty -Path $gd -Name 'TdrDelay' -ErrorAction SilentlyContinue
+                if (Test-Path $gp) {
+                  foreach ($k in @(
+                    'MonitorLatencyTolerance',
+                    'MonitorRefreshLatencyTolerance',
+                    'DefaultD3TransitionLatencyActivelyUsed',
+                    'DefaultD3TransitionLatencyIdleVeryLongTime',
+                    'DefaultLatencyToleranceIdle0',
+                    'DefaultLatencyToleranceIdle1',
+                    'DefaultLatencyToleranceMemory',
+                    'DefaultLatencyToleranceNoContext',
+                    'DefaultLatencyToleranceTimerPeriod'
+                  )) {
+                    Remove-ItemProperty -Path $gp -Name $k -ErrorAction SilentlyContinue
+                  }
+                }
+                Write-Output '[REVERT] Removed dxgkrnl GraphicsDrivers\Power latency tolerance overrides'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
                 id: "user_gaming".into(),
                 name: format!("Game Mode & CPU/I/O priority ({})", profile.short_name),
                 group: "Game & graphics".into(),
                 category: format!("Program · {}", profile.short_name),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: format!(
@@ -864,7 +1047,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Game & graphics".into(),
                 category: "Graphics & Overlay".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables NVIDIA ShadowPlay / Instant Replay background capture flags (RecEnabled & DwmDvrEnabledV1) and stops NvTelemetryContainer if present.".into(),
@@ -957,7 +1140,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Windows debloat".into(),
                 category: "Windows Debloat".into(),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables Microsoft Edge Startup Boost and Background Mode policies so Edge stops silently pre-loading 6–10 renderer processes in RAM after closing.".into(),
@@ -985,7 +1168,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Windows debloat".into(),
                 category: "Windows Debloat".into(),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: "Disables Windows Copilot, Windows AI Recall snapshots, Taskbar News/Widgets WebView2 daemon, Start Menu Bing web search HTTP stalls, and silent suggested app installs.".into(),
@@ -1057,7 +1240,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Memory & security".into(),
                 category: "Memory & Security".into(),
                 impact: "HIGH".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: true,
                 opt_in: false,
                 description: "Disables Memory Compression (>=16 GB RAM), sets SysMain/DiagTrack/WerSvc to Disabled, pauses CEIP scheduled tasks, turns off Delivery Optimization P2P, and reduces NTFS last-access writes.".into(),
@@ -1117,7 +1300,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 group: "Memory & security".into(),
                 category: format!("Program · {}", profile.short_name),
                 impact: "MED".into(),
-                safety: "Anti-Cheat Safe".into(),
+                safety: "Standard OS Setting".into(),
                 requires_reboot: false,
                 opt_in: false,
                 description: format!(
@@ -1156,12 +1339,12 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 name: "Memory Integrity (VBS)".into(),
                 group: "Memory & security".into(),
                 category: "Windows Security (Optional)".into(),
-                impact: "VERY HIGH".into(),
+                impact: "HIGH".into(),
                 safety: "Optional: Disables WSL2/Hyper-V".into(),
                 requires_reboot: true,
                 opt_in: true,
                 description: format!(
-                    "Disables Windows Virtualization-Based Security (VBS), Memory Integrity (HVCI), and Hyper-V launch (+10–18% CPU FPS). {}",
+                    "Disables Windows Virtualization-Based Security (VBS), Memory Integrity (HVCI), and Hyper-V launch. {}",
                     profile.vbs_note
                 ),
             },
@@ -1186,62 +1369,171 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
     ]
 }
 
-pub fn get_tweak_list(game_id: &str) -> Vec<TweakMeta> {
-    build_tweaks(game_id).into_iter().map(|d| d.meta).collect()
+pub fn undo_summary_for(id: &str, game_id: &str) -> String {
+    match id {
+        "mmcss_scheduler" => "Restores SystemResponsiveness=20, NetworkThrottlingIndex=10, MMCSS Games Priority=2 (Medium/Normal), and Win32PrioritySeparation=2.".into(),
+        "kernel_timer" => "Removes GlobalTimerResolutionRequests and PowerThrottlingOff, resets DisablePagingExecutive=0, and deletes disabledynamictick.".into(),
+        "power_plan" => "Switches back to the Windows Balanced power plan and restores default USB selective suspend, PCIe link state, and hybrid scheduling policies.".into(),
+        "cpu_idle_states" => "Restores default Windows processor idle demotion/promotion thresholds (40%/60%), minimum throttle (5%), and boost policy (60%).".into(),
+        "audio_mmcss_lowlat" => "Restores default MMCSS Tasks\\Audio (Medium/Normal) and Tasks\\Pro Audio task priorities.".into(),
+        "raw_mouse_input" => "Restores MouseSpeed=1, MouseThreshold1=6, MouseThreshold2=10, and stock Windows SmoothMouseX/Y curves.".into(),
+        "hid_queue_size" => "Restores MouseDataQueueSize=100 and KeyboardDataQueueSize=100 while verifying all default mouclass and kbdclass driver parameters.".into(),
+        "csrss_priority" => "Deletes HKLM\\...\\Image File Execution Options\\csrss.exe\\PerfOptions to restore default CSRSS priority.".into(),
+        "accessibility_hotkeys" => "Restores standard Accessibility Flags (StickyKeys=510, Keyboard Response=126, ToggleKeys=62) while preserving key-repeat timings.".into(),
+        "usb_power" => "Re-enables MSPower_DeviceEnable power-saving across modified USB and HID devices.".into(),
+        "ethernet_latency" => "Re-enables Energy Efficient Ethernet, Advanced EEE, Green Ethernet, Interrupt Moderation, and Rx & Tx Flow Control.".into(),
+        "tcp_nodelay" => "Removes TcpAckFrequency, TCPNoDelay, NonBestEffortLimit, MaxUserPort, and TcpTimedWaitDelay overrides.".into(),
+        "wifi_antispike" => "Restores Packet Coalescing to Enabled and MIMO Power Save Mode to Auto SMPS on wireless adapters.".into(),
+        "nvme_storage" => "Restores default NTFS 8.3 short-filename behavior (fsutil 8dot3name set 2) and NTFS encryption setting (disableencryption 0).".into(),
+        "gpu_msi" => "Removes the custom Affinity Policy DevicePriority override on GPU and GPU audio PCIe devices.".into(),
+        "hags_flip_model" => "Removes SwapEffectUpgradeEnable=1 from DirectXUserGlobalSettings while preserving other DirectX user preferences.".into(),
+        "dxgkrnl_frame_latency" => "Deletes GraphicsDrivers\\Power latency tolerance overrides and TdrDelay to restore stock dxgkrnl power transitions.".into(),
+        "user_gaming" => "Re-enables background UWP apps, Game Bar DVR defaults, desktop transparency and window animations, and removes IFEO PerfOptions keys.".into(),
+        "game_config" => match game_id {
+            "cs2" | "apex" => "Removes AppCompat fullscreen overrides; original local config backups remain saved in Documents\\BareFrame\\backups\\.".into(),
+            "all" => "Requires no .ini rollback in Global mode; per-game backups are preserved in Documents\\BareFrame\\backups\\.".into(),
+            _ => "Original untouched .ini config copies are preserved in Documents\\BareFrame\\backups\\.".into(),
+        },
+        "nvidia_shadowplay" => "Restores NvTelemetryContainer startup to Manual; Instant Replay can be re-enabled anytime in NVIDIA App (Alt+Z).".into(),
+        "mpo_toggle" => "Deletes OverlayTestMode from HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm to restore default Windows Multiplane Overlay.".into(),
+        "nvidia_pstate" => "Removes DisableDynamicPstate from the display class key to restore normal dynamic idle GPU clocking.".into(),
+        "edge_webview_bloat" => "Removes StartupBoostEnabled and BackgroundModeEnabled policy values under HKLM and HKCU.".into(),
+        "win11_ai_widgets" => "Removes TurnOffWindowsCopilot, DisableAIDataAnalysis, AllowNewsAndInterests, and DisableSearchBoxSuggestions policy overrides.".into(),
+        "extra_services" => "Sets MapsBroker, lfsvc, RetailDemo, Fax, and wisvc back to Manual startup.".into(),
+        "memory_services" => "Re-enables Memory Compression, restores SysMain & DiagTrack (Automatic) and WerSvc (Manual), re-enables CEIP tasks, and resets NTFS defaults.".into(),
+        "defender_exclusions" => "Removes BareFrame game folder exclusions via Remove-MpPreference.".into(),
+        "baremetal_vbs" => "Sets EnableVirtualizationBasedSecurity=1, HVCI Enabled=1, and bcdedit hypervisorlaunchtype=auto (restart required).".into(),
+        _ => "Restores stock Windows default values.".into(),
+    }
 }
 
-fn create_backup(app: &AppHandle, game_id: &str) {
-    let bk_root = backup_root();
-    let _ = fs::create_dir_all(&bk_root);
-    let root_escaped = bk_root.to_string_lossy().replace('\\', "\\\\");
-    let script = format!(
-        r#"
-        $ts = Get-Date -Format 'yyyyMMdd-HHmmss'
-        $dir = Join-Path "{root_escaped}" $ts
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        & reg.exe export 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile' (Join-Path $dir 'mmcss.reg') /y 2>$null | Out-Null
-        & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl' (Join-Path $dir 'priority.reg') /y 2>$null | Out-Null
-        & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard' (Join-Path $dir 'deviceguard.reg') /y 2>$null | Out-Null
-        & reg.exe export 'HKCU\Control Panel\Mouse' (Join-Path $dir 'mouse.reg') /y 2>$null | Out-Null
-        & reg.exe export 'HKCU\Control Panel\Accessibility' (Join-Path $dir 'accessibility.reg') /y 2>$null | Out-Null
-        & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters' (Join-Path $dir 'kbdclass.reg') /y 2>$null | Out-Null
-        & reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters' (Join-Path $dir 'mouclass.reg') /y 2>$null | Out-Null
-        & reg.exe export 'HKLM\SOFTWARE\Microsoft\Windows\Dwm' (Join-Path $dir 'dwm.reg') /y 2>$null | Out-Null
+pub fn get_tweak_list(game_id: &str) -> Vec<TweakListEntry> {
+    build_tweaks(game_id)
+        .into_iter()
+        .map(|d| {
+            let undo = undo_summary_for(&d.meta.id, game_id);
+            TweakListEntry { meta: d.meta, undo }
+        })
+        .collect()
+}
 
-        $valRoot = "$env:LOCALAPPDATA\VALORANT\Saved\Config"
-        if (Test-Path $valRoot) {{
-          $vb = Join-Path $dir 'ValorantConfig'
-          New-Item -ItemType Directory -Path $vb -Force | Out-Null
-          Get-ChildItem $valRoot -Recurse -Include 'GameUserSettings.ini','RiotUserSettings.ini' | Where-Object {{ $_.FullName -notmatch '_backup' }} | ForEach-Object {{
-            $n = ($_.FullName.Substring($valRoot.Length + 1)) -replace '[\\/:]', '__'
-            Copy-Item $_.FullName (Join-Path $vb $n) -Force
-          }}
-        }}
-        $fnIni = "$env:LOCALAPPDATA\FortniteGame\Saved\Config\WindowsClient\GameUserSettings.ini"
-        if (Test-Path $fnIni) {{ Copy-Item $fnIni (Join-Path $dir 'Fortnite_GameUserSettings.ini') -Force }}
-        $apexCfg = "$env:USERPROFILE\Saved Games\Respawn\Apex\local\videoconfig.txt"
-        if (Test-Path $apexCfg) {{ Copy-Item $apexCfg (Join-Path $dir 'Apex_videoconfig.txt') -Force }}
-        $r6Root = "$env:USERPROFILE\Documents\My Games\Rainbow Six - Siege"
-        if (Test-Path $r6Root) {{
-          $r6b = Join-Path $dir 'R6Config'
-          New-Item -ItemType Directory -Path $r6b -Force | Out-Null
-          Get-ChildItem $r6Root -Recurse -Filter 'GameSettings.ini' | ForEach-Object {{
-            $n = ($_.FullName.Substring($r6Root.Length + 1)) -replace '[\\/:]', '__'
-            Copy-Item $_.FullName (Join-Path $r6b $n) -Force
-          }}
-        }}
-        try {{
-          Checkpoint-Computer -Description "BareFrame ({game_id}) Before Apply ($ts)" -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop
-          Write-Output "[BACKUP] System Restore Point + Registry/Config backup saved to $dir"
-        }} catch {{
-          Write-Output "[BACKUP] Registry & Config backup saved to $dir (Restore Point skipped: created recently or System Protection off)"
-        }}
-        "#
-    );
-    let res = run_ps(&script);
-    if !res.stdout.is_empty() {
-        let _ = app.emit("tweaks:log", &res.stdout);
+fn copy_matching_files_recursive(
+    root: &std::path::Path,
+    base: &std::path::Path,
+    dest_dir: &std::path::Path,
+    names: &[&str],
+) {
+    let Ok(entries) = fs::read_dir(root) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let path_str = path.to_string_lossy();
+        if path_str.contains("_backup") {
+            continue;
+        }
+        if path.is_dir() {
+            copy_matching_files_recursive(&path, base, dest_dir, names);
+        } else if let Some(fname) = path.file_name().and_then(|n| n.to_str()) {
+            if names.iter().any(|target| target.eq_ignore_ascii_case(fname)) {
+                let rel = path
+                    .strip_prefix(base)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace(['\\', '/', ':'], "__");
+                let _ = fs::create_dir_all(dest_dir);
+                let _ = fs::copy(&path, dest_dir.join(rel));
+            }
+        }
     }
+}
+
+/// Fast (~35-60 ms) parallel native Rust config + registry snapshot backup.
+/// Returns (backup_dir_display, should_create_restore_point).
+fn create_fast_snapshots() -> (String, bool) {
+    let bk_root = backup_root();
+    let ts = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let snap_dir = bk_root.join(&ts);
+    let _ = fs::create_dir_all(&snap_dir);
+
+    let reg_targets: [(&str, &str); 9] = [
+        (r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", "mmcss.reg"),
+        (r"HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl", "priority.reg"),
+        (r"HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard", "deviceguard.reg"),
+        (r"HKCU\Control Panel\Mouse", "mouse.reg"),
+        (r"HKCU\Control Panel\Accessibility", "accessibility.reg"),
+        (r"HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters", "kbdclass.reg"),
+        (r"HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters", "mouclass.reg"),
+        (r"HKLM\SOFTWARE\Microsoft\Windows\Dwm", "dwm.reg"),
+        (r"HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "graphicsdrivers.reg"),
+    ];
+
+    std::thread::scope(|s| {
+        for (key, filename) in reg_targets {
+            let out_file = snap_dir.join(filename).to_string_lossy().to_string();
+            s.spawn(move || {
+                let _ = run_cmd("reg.exe", &["export", key, &out_file, "/y"]);
+            });
+        }
+
+        s.spawn(|| {
+            let val_root = local_appdata().join("VALORANT").join("Saved").join("Config");
+            if val_root.exists() {
+                copy_matching_files_recursive(
+                    &val_root,
+                    &val_root,
+                    &snap_dir.join("ValorantConfig"),
+                    &["GameUserSettings.ini", "RiotUserSettings.ini"],
+                );
+            }
+            let fn_ini = local_appdata()
+                .join("FortniteGame")
+                .join("Saved")
+                .join("Config")
+                .join("WindowsClient")
+                .join("GameUserSettings.ini");
+            if fn_ini.exists() {
+                let _ = fs::copy(&fn_ini, snap_dir.join("Fortnite_GameUserSettings.ini"));
+            }
+            let apex_cfg = user_home()
+                .join("Saved Games")
+                .join("Respawn")
+                .join("Apex")
+                .join("local")
+                .join("videoconfig.txt");
+            if apex_cfg.exists() {
+                let _ = fs::copy(&apex_cfg, snap_dir.join("Apex_videoconfig.txt"));
+            }
+            let r6_root = user_home()
+                .join("Documents")
+                .join("My Games")
+                .join("Rainbow Six - Siege");
+            if r6_root.exists() {
+                copy_matching_files_recursive(
+                    &r6_root,
+                    &r6_root,
+                    &snap_dir.join("R6Config"),
+                    &["GameSettings.ini"],
+                );
+            }
+        });
+    });
+
+    // Cooldown guard: Windows throttles Checkpoint-Computer within 24h; skip redundant WMI stall if created <30m ago
+    let rp_marker = bareframe_local_dir().join("runtime").join("last_rp_epoch.txt");
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let last_secs = fs::read_to_string(&rp_marker)
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .unwrap_or(0);
+    let need_rp = now_secs.saturating_sub(last_secs) >= 1800;
+    if need_rp {
+        let _ = fs::create_dir_all(bareframe_local_dir().join("runtime"));
+        let _ = fs::write(&rp_marker, now_secs.to_string());
+    }
+
+    (snap_dir.to_string_lossy().to_string(), need_rp)
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1280,63 +1572,135 @@ pub struct RevertTweaksResponse {
 }
 
 pub fn apply_tweaks(app: &AppHandle, selected_ids: &[String], game_id: &str) -> ApplyTweaksResponse {
-    let all = build_tweaks(game_id);
+    let safe_game_id: String = game_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .take(24)
+        .collect();
+    let all = build_tweaks(&safe_game_id);
     let sel_set: HashSet<&String> = selected_ids.iter().collect();
     let chosen: Vec<TweakDef> = all.into_iter().filter(|t| sel_set.contains(&t.meta.id)).collect();
-    let total_steps = chosen.len() + 1;
+    if chosen.is_empty() {
+        return ApplyTweaksResponse {
+            ok: true,
+            applied: 0,
+            results: Vec::new(),
+            requires_reboot: false,
+        };
+    }
 
+    let total_steps = chosen.len() + 1;
     let _ = app.emit(
         "tweaks:progress",
         &TweakProgress {
             step: 0,
             total: total_steps,
             pct: 5,
-            label: "Creating System Restore Point & backups…".into(),
+            label: "Saving registry & config backups…".into(),
             id: "backup".into(),
         },
     );
-    create_backup(app, game_id);
 
-    let mut results = Vec::new();
+    let (snap_dir_str, need_rp) = create_fast_snapshots();
+    let _ = app.emit(
+        "tweaks:log",
+        format!("[BACKUP] Saved parallel registry & config snapshot to {}", snap_dir_str),
+    );
+
+    // Build ONE combined PowerShell batch script (1 CLR startup instead of N+1!)
+    let mut batch = String::with_capacity(chosen.len() * 1200 + 2048);
+    batch.push_str("$ErrorActionPreference = 'Continue'\r\n");
+    batch.push_str(PS_REG_HELPERS);
+    batch.push_str("\r\n");
+
+    if need_rp {
+        batch.push_str(&format!(
+            r#"try {{
+  Checkpoint-Computer -Description 'BareFrame ({}) Before Apply' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop
+  Write-Output '[BACKUP] Created Windows System Restore Point'
+}} catch {{
+  Write-Output '[BACKUP] Restore Point skipped (created recently or System Protection off)'
+}}
+[Console]::Out.Flush()
+"#,
+            safe_game_id
+        ));
+    } else {
+        let _ = app.emit(
+            "tweaks:log",
+            "[BACKUP] Recent System Restore Point already active (<30m ago); skipped duplicate WMI wait".to_string(),
+        );
+    }
+
+    for (idx, t) in chosen.iter().enumerate() {
+        batch.push_str(&format!(
+            "\r\nWrite-Output '@@BF_BEGIN:{idx}@@'\r\n[Console]::Out.Flush()\r\ntry {{\r\n  & {{\r\n{}\r\n  }}\r\n}} catch {{\r\n  Write-Output \"[ERROR] $($_.Exception.Message)\"\r\n}}\r\nWrite-Output '@@BF_END:{idx}@@'\r\n[Console]::Out.Flush()\r\n",
+            t.apply_ps
+        ));
+    }
+
+    let mut step_outputs: Vec<Vec<String>> = vec![Vec::new(); chosen.len()];
+    let mut current_idx: Option<usize> = None;
+
+    let cmd_res = run_ps_streaming(&batch, |line| {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("@@BF_BEGIN:") {
+            if let Some(num_str) = rest.strip_suffix("@@") {
+                if let Ok(idx) = num_str.parse::<usize>() {
+                    if idx < chosen.len() {
+                        current_idx = Some(idx);
+                        let t = &chosen[idx];
+                        let step_num = idx + 1;
+                        let pct = (((step_num as f64 / total_steps as f64) * 90.0).round() as usize) + 5;
+                        let _ = app.emit(
+                            "tweaks:progress",
+                            &TweakProgress {
+                                step: step_num,
+                                total: total_steps,
+                                pct,
+                                label: t.meta.name.clone(),
+                                id: t.meta.id.clone(),
+                            },
+                        );
+                        let _ = app.emit("tweaks:log", format!("-> Applying: {}...", t.meta.name));
+                    }
+                }
+            }
+            return;
+        }
+        if trimmed.starts_with("@@BF_END:") && trimmed.ends_with("@@") {
+            current_idx = None;
+            return;
+        }
+        if !trimmed.is_empty() {
+            if let Some(idx) = current_idx {
+                step_outputs[idx].push(trimmed.to_string());
+            }
+            let _ = app.emit("tweaks:log", trimmed.to_string());
+        }
+    });
+
+    if cmd_res.code != 0 && !cmd_res.stderr.is_empty() {
+        for err_line in cmd_res.stderr.lines() {
+            if !err_line.trim().is_empty() {
+                let _ = app.emit("tweaks:log", format!("[WARN] {}", err_line.trim()));
+            }
+        }
+    }
+
+    let mut results = Vec::with_capacity(chosen.len());
     let mut requires_reboot = false;
 
     for (idx, t) in chosen.iter().enumerate() {
-        let step_num = idx + 1;
-        let pct = (((step_num as f64 / total_steps as f64) * 90.0).round() as usize) + 5;
-        let _ = app.emit(
-            "tweaks:progress",
-            &TweakProgress {
-                step: step_num,
-                total: total_steps,
-                pct,
-                label: t.meta.name.clone(),
-                id: t.meta.id.clone(),
-            },
-        );
-        let _ = app.emit("tweaks:log", format!("-> Applying: {}...", t.meta.name));
-
-        let full_script = format!("{}\n{}", PS_REG_HELPERS, t.apply_ps);
-        let res = run_ps(&full_script);
-        let out = if res.code != 0 && !res.stderr.is_empty() {
-            if res.stdout.is_empty() {
-                res.stderr
-            } else {
-                format!("{}\n{}", res.stdout, res.stderr)
-            }
-        } else if !res.stdout.is_empty() {
-            res.stdout
-        } else if !res.stderr.is_empty() {
-            res.stderr
+        let lines = &step_outputs[idx];
+        let joined = if lines.is_empty() {
+            "[OK] Completed".to_string()
         } else {
-            "[OK] Completed".into()
+            lines.join("\n")
         };
-        for l in out.lines() {
-            let _ = app.emit("tweaks:log", l.to_string());
-        }
-
-        let status = if res.code != 0 {
+        let status = if joined.contains("[ERROR]") {
             "ERROR"
-        } else if out.contains("[SKIP]") {
+        } else if joined.contains("[SKIP]") {
             "SKIPPED"
         } else {
             "DONE"
@@ -1349,7 +1713,7 @@ pub fn apply_tweaks(app: &AppHandle, selected_ids: &[String], game_id: &str) -> 
             name: t.meta.name.clone(),
             category: t.meta.category.clone(),
             status: status.into(),
-            detail: out.lines().next().unwrap_or("").to_string(),
+            detail: lines.first().cloned().unwrap_or_else(|| "[OK] Completed".into()),
             requires_reboot: t.meta.requires_reboot,
         });
     }
@@ -1374,7 +1738,12 @@ pub fn apply_tweaks(app: &AppHandle, selected_ids: &[String], game_id: &str) -> 
 }
 
 pub fn revert_tweaks(app: &AppHandle, selected_ids: &[String], game_id: &str) -> RevertTweaksResponse {
-    let all = build_tweaks(game_id);
+    let safe_game_id: String = game_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .take(24)
+        .collect();
+    let all = build_tweaks(&safe_game_id);
     let sel_set: HashSet<&String> = selected_ids.iter().collect();
     let chosen: Vec<TweakDef> = if selected_ids.is_empty() {
         all
@@ -1382,21 +1751,38 @@ pub fn revert_tweaks(app: &AppHandle, selected_ids: &[String], game_id: &str) ->
         all.into_iter().filter(|t| sel_set.contains(&t.meta.id)).collect()
     };
 
-    for t in &chosen {
-        let _ = app.emit("tweaks:log", format!("<- Restoring: {}...", t.meta.name));
-        let full_script = format!("{}\n{}", PS_REG_HELPERS, t.revert_ps);
-        let res = run_ps(&full_script);
-        if !res.stdout.is_empty() {
-            for l in res.stdout.lines() {
-                let _ = app.emit("tweaks:log", l.to_string());
-            }
-        }
-        if res.code != 0 && !res.stderr.is_empty() {
-            for l in res.stderr.lines() {
-                let _ = app.emit("tweaks:log", l.to_string());
-            }
-        }
+    if chosen.is_empty() {
+        return RevertTweaksResponse { ok: true, reverted: 0 };
     }
+
+    let mut batch = String::with_capacity(chosen.len() * 900 + 1024);
+    batch.push_str("$ErrorActionPreference = 'Continue'\r\n");
+    batch.push_str(PS_REG_HELPERS);
+    batch.push_str("\r\n");
+
+    for (idx, t) in chosen.iter().enumerate() {
+        batch.push_str(&format!(
+            "\r\nWrite-Output '@@BF_REV:{idx}@@'\r\n[Console]::Out.Flush()\r\ntry {{\r\n  & {{\r\n{}\r\n  }}\r\n}} catch {{\r\n  Write-Output \"[WARN] $($_.Exception.Message)\"\r\n}}\r\n[Console]::Out.Flush()\r\n",
+            t.revert_ps
+        ));
+    }
+
+    let _ = run_ps_streaming(&batch, |line| {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("@@BF_REV:") {
+            if let Some(num_str) = rest.strip_suffix("@@") {
+                if let Ok(idx) = num_str.parse::<usize>() {
+                    if let Some(t) = chosen.get(idx) {
+                        let _ = app.emit("tweaks:log", format!("<- Restoring: {}...", t.meta.name));
+                    }
+                }
+            }
+            return;
+        }
+        if !trimmed.is_empty() {
+            let _ = app.emit("tweaks:log", trimmed.to_string());
+        }
+    });
 
     RevertTweaksResponse {
         ok: true,

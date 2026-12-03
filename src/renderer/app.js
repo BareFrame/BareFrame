@@ -1,11 +1,9 @@
 /* ==========================================================================
-   BareFrame Desktop — Renderer & Interruptible Spring Physics
-   Follows Apple Fluid Interfaces:
-   - Interruptible 1D critically-damped springs (damping 1.0, response 0.30–0.36)
-   - Pointer-down instant tab switching + spring active nav pill
-   - Spring-driven readiness bar & progress fill
-   - Scroll edge depth awareness + modal background dim/recess
-   - Reduced-motion compliance
+   BareFrame Desktop — Renderer, Hardened UI & Interruptible Spring Physics
+   - Interruptible 1D critically-damped springs (damping 1.0, response 0.28–0.42)
+   - Strict CSP compliance (zero inline style attributes) & full HTML escaping
+   - Interactive 28-tweak explorer with search, group filters & undo details
+   - Optional Account & Preset Sync (Supabase Auth + AES-256-GCM / PBKDF2 Vault)
    ========================================================================== */
 
 const prefersReducedMotion = () =>
@@ -88,6 +86,8 @@ const state = {
   audit: null,
   tweaks: [],
   selectedTweaks: new Set(),
+  tweakFilterGroup: 'ALL',
+  tweakSearchQuery: '',
   throttleSamples: [],
   telemetry: null,
   hogs: [],
@@ -96,14 +96,14 @@ const state = {
 
 function getActiveGame() {
   return state.games.find((g) => g.id === state.gameId) || state.games[0] || {
-    id: 'valorant',
-    name: 'VALORANT',
-    shortName: 'VALORANT',
-    antiCheat: 'Riot Vanguard',
-    tweakSummary: 'IFEO High, Defender exclusions & game config tweaks',
-    launchLabel: 'Launch VALORANT',
-    vbsNote: 'Leaves TPM 2.0 & Secure Boot enabled. Disables WSL2/Hyper-V until reverted.',
-    hasTelemetry: true,
+    id: 'all',
+    name: 'All games (global)',
+    shortName: 'All games',
+    antiCheat: 'Vanguard, FACEIT, EAC, BattlEye & Ricochet',
+    tweakSummary: 'Universal scheduler, input, network, GPU & Windows optimizations',
+    launchLabel: '',
+    vbsNote: 'Keeps TPM 2.0 & Secure Boot enabled. Pauses WSL2/Hyper-V until restored.',
+    hasTelemetry: false,
   };
 }
 
@@ -166,13 +166,13 @@ $('btn-max').onclick = () => window.frameforge.maximize();
 $('btn-close').onclick = () => window.frameforge.close();
 $('btn-open-backups').onclick = () => window.frameforge.openBackups();
 
-// Scroll Edge Awareness (§12)
+// Scroll Edge Awareness
 const mainContent = $('main-content');
 mainContent.addEventListener('scroll', () => {
   mainContent.classList.toggle('is-scrolled', mainContent.scrollTop > 8);
 }, { passive: true });
 
-// Interruptible Spring Navigation Indicator (§3, §4)
+// Interruptible Spring Navigation Indicator
 const navPill = $('nav-active-pill');
 const navPillY = new Spring1D(0, {
   damping: 1.0,
@@ -190,11 +190,11 @@ function moveNavPill(btn, immediate = false) {
   else navPillY.animateTo(targetY);
 }
 
-const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'throttle', 'telemetry', 'boost'];
+const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'throttle', 'telemetry', 'boost', 'safety', 'account'];
 let currentTabId = 'overview';
 
 function switchTab(tabId) {
-  if (tabId === currentTabId) return;
+  if (!TAB_ORDER.includes(tabId) || tabId === currentTabId) return;
   const prevIdx = TAB_ORDER.indexOf(currentTabId);
   const nextIdx = TAB_ORDER.indexOf(tabId);
   const dirClass = nextIdx >= prevIdx ? 'enter-down' : 'enter-up';
@@ -225,14 +225,15 @@ function switchTab(tabId) {
   if (tabId === 'gpu3d') loadGpu3d();
   if (tabId === 'telemetry' && !state.telemetry) loadTelemetry();
   if (tabId === 'boost') loadHogs();
+  if (tabId === 'account') renderAuthUi();
 }
 
-// Respond immediately on pointerdown for zero perceived latency (§1)
 document.querySelectorAll('.nav-item').forEach((btn) => {
   btn.addEventListener('pointerdown', () => switchTab(btn.dataset.tab));
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 });
 $('btn-quick-opt').onclick = () => switchTab('tweaks');
+$('btn-sidebar-account').onclick = () => switchTab('account');
 requestAnimationFrame(() => moveNavPill(document.querySelector('.nav-item.active'), true));
 
 // Spring-driven Readiness & Progress Bars
@@ -247,7 +248,7 @@ const scoreSpring = new Spring1D(0, {
     scoreEl.textContent = String(rounded);
     scoreEl.className = `score-num ${rounded >= 80 ? 'is-good' : rounded < 55 ? 'is-low' : ''}`.trim();
     barFill.style.width = `${clamped.toFixed(1)}%`;
-    barFill.style.background = rounded >= 80 ? '#1B56B8' : rounded >= 55 ? '#5C95EB' : '#F96A1B';
+    barFill.style.background = rounded >= 80 ? '#10B981' : rounded >= 55 ? '#FBBF24' : '#F96A1B';
   },
 });
 
@@ -261,12 +262,40 @@ const heroProgSpring = new Spring1D(0, {
   },
 });
 
+function syncHeroOptimizeLabel() {
+  const safeCount = state.tweaks.length ? state.tweaks.filter((t) => !t.optIn).length : 24;
+  const includeVbs = $('chk-hero-vbs').checked;
+  $('btn-hero-optimize').textContent = includeVbs
+    ? `Apply ${safeCount + 1} (incl. VBS off)`
+    : `Apply recommended (${safeCount})`;
+}
+
+$('chk-hero-vbs').addEventListener('change', () => {
+  if ($('chk-hero-vbs').checked) state.selectedTweaks.add('baremetal_vbs');
+  else state.selectedTweaks.delete('baremetal_vbs');
+  syncHeroOptimizeLabel();
+  syncSelectedTweaksCountUi();
+  const vbsRowChk = document.querySelector('#tweaks-list .tweak-check[data-id="baremetal_vbs"]');
+  if (vbsRowChk) vbsRowChk.checked = $('chk-hero-vbs').checked;
+});
+
+function syncSelectedTweaksCountUi() {
+  const count = state.selectedTweaks.size;
+  const applyBtn = $('btn-apply-tweaks');
+  if (applyBtn) {
+    applyBtn.textContent = count > 0 ? `Apply selected (${count})` : 'Apply selected';
+  }
+  const safeCount = state.tweaks.length ? state.tweaks.filter((t) => !t.optIn).length : 24;
+  const safeBtn = $('btn-select-safe');
+  if (safeBtn) safeBtn.textContent = `Recommended (${safeCount})`;
+}
+
 // ---------------- AUDIT / OVERVIEW ----------------
 async function loadAudit() {
   $('btn-rescan').disabled = true;
   $('btn-rescan').textContent = 'Scanning…';
   try {
-    const data = await window.frameforge.runAudit(state.gameId || 'valorant');
+    const data = await window.frameforge.runAudit(state.gameId || 'all');
     state.audit = data;
     renderAudit(data);
     renderTweaks();
@@ -284,12 +313,10 @@ function renderAudit(d) {
   if (d.isAdmin) {
     badge.textContent = 'Administrator';
     badge.className = 'admin-badge is-admin';
-    badge.style.cursor = 'default';
     badge.onclick = null;
   } else {
     badge.textContent = 'Standard user';
     badge.className = 'admin-badge no-admin';
-    badge.style.cursor = 'pointer';
     badge.title = 'Relaunch with Administrator privileges to apply system settings';
     badge.onclick = () => ensureAdmin('Enable Administrator Mode');
   }
@@ -297,10 +324,10 @@ function renderAudit(d) {
   scoreSpring.animateTo(d.score);
 
   $('score-verdict').textContent =
-    d.score >= 90 ? 'Configured' : d.score >= 70 ? 'Partially configured' : d.score >= 45 ? 'Attention recommended' : 'Windows defaults';
+    d.score >= 90 ? 'Configured' : d.score >= 70 ? 'Partially configured' : d.score >= 45 ? 'Opportunities available' : 'Windows defaults';
   const doneCount = Object.values(d.status).filter(Boolean).length;
   const totalCount = Object.keys(d.status).length;
-  $('score-sub').textContent = `${doneCount} of ${totalCount} settings applied`;
+  $('score-sub').textContent = `${doneCount} of ${totalCount} settings active`;
   $('nav-tweaks-badge').textContent = `${doneCount}/${totalCount}`;
 
   // Hardware
@@ -318,17 +345,17 @@ function renderAudit(d) {
   if (d.bottlenecks.length === 0) {
     const g = getActiveGame();
     countPill.textContent = 'All set';
-    countPill.className = 'pill-blue';
-    list.innerHTML = `<div class="empty-state" style="color:#5C95EB;">Everything looks good for ${g.shortName}.</div>`;
+    countPill.className = 'pill-ok';
+    list.innerHTML = `<div class="empty-state empty-state-ok">Recommended settings are active for ${escapeHtml(g.shortName)}.</div>`;
   } else {
-    countPill.textContent = `${d.bottlenecks.length} available`;
+    countPill.textContent = `${d.bottlenecks.length} detected`;
     countPill.className = 'pill-red';
     const sevLabel = { HIGH: 'High', MED: 'Medium', LOW: 'Low' };
     list.innerHTML = d.bottlenecks
       .map(
         (b) => `
       <div class="bottleneck-item">
-        <span class="${b.severity === 'HIGH' ? 'pill-red' : b.severity === 'MED' ? 'pill-opt' : 'pill-blue'}">${escapeHtml(sevLabel[b.severity] || b.severity)}</span>
+        <span class="${b.severity === 'HIGH' ? 'pill-red' : b.severity === 'MED' ? 'pill-opt' : 'pill-neutral'}">${escapeHtml(sevLabel[b.severity] || b.severity)}</span>
         <div>
           <div class="bottleneck-title">${escapeHtml(b.title)}</div>
           <div class="bottleneck-detail">${escapeHtml(b.detail)}</div>
@@ -341,22 +368,59 @@ function renderAudit(d) {
 
 $('btn-rescan').onclick = loadAudit;
 
-// ---------------- TWEAKS ----------------
+// ---------------- TWEAKS EXPLORER ----------------
 async function initTweaks() {
-  state.tweaks = await window.frameforge.getTweaks(state.gameId || 'valorant');
+  state.tweaks = await window.frameforge.getTweaks(state.gameId || 'all');
   state.selectedTweaks.clear();
   state.tweaks.forEach((t) => {
     if (!t.optIn) state.selectedTweaks.add(t.id);
   });
+  $('chk-hero-vbs').checked = false;
+  syncHeroOptimizeLabel();
+  syncSelectedTweaksCountUi();
+  updateFilterChipCounts();
   renderTweaks();
+}
+
+function updateFilterChipCounts() {
+  const total = state.tweaks.length;
+  const optCount = state.tweaks.filter((t) => t.optIn).length;
+  document.querySelectorAll('#tweak-filter-chips .filter-chip').forEach((chip) => {
+    const g = chip.dataset.group;
+    if (g === 'ALL') chip.textContent = `All (${total})`;
+    else if (g === 'OPTIONAL') chip.textContent = `Optional only (${optCount})`;
+  });
 }
 
 function renderTweaks() {
   const container = $('tweaks-list');
   if (!state.tweaks.length) return;
   const statusMap = state.audit?.status || {};
+  const q = state.tweakSearchQuery.trim().toLowerCase();
+  const groupFilter = state.tweakFilterGroup;
 
-  const impactLabel = { 'VERY HIGH': 'Very high', HIGH: 'High', MED: 'Medium', LOW: 'Low' };
+  const filtered = state.tweaks.filter((t) => {
+    if (groupFilter === 'OPTIONAL' && !t.optIn) return false;
+    if (groupFilter !== 'ALL' && groupFilter !== 'OPTIONAL' && t.group !== groupFilter) return false;
+    if (!q) return true;
+    const hay = `${t.name} ${t.group} ${t.description} ${t.undo || ''} ${t.id}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  const summaryEl = $('tweak-filter-summary');
+  if (summaryEl) {
+    summaryEl.textContent =
+      filtered.length === state.tweaks.length
+        ? `${state.tweaks.length} tweaks`
+        : `${filtered.length} of ${state.tweaks.length} shown`;
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="card empty-state">No tweaks match "${escapeHtml(state.tweakSearchQuery)}". Clear the search or pick All.</div>`;
+    return;
+  }
+
+  const impactLabel = { 'VERY HIGH': 'High', HIGH: 'High', MED: 'Medium', LOW: 'Low' };
   const GROUP_ORDER = [
     'CPU & power',
     'Input & USB',
@@ -367,7 +431,7 @@ function renderTweaks() {
   ];
   const grouped = new Map(GROUP_ORDER.map((g) => [g, []]));
 
-  for (const t of state.tweaks) {
+  for (const t of filtered) {
     const gName = t.group && grouped.has(t.group) ? t.group : 'Game & graphics';
     grouped.get(gName).push(t);
   }
@@ -381,27 +445,33 @@ function renderTweaks() {
           const done = Boolean(statusMap[t.id]);
           const checked = state.selectedTweaks.has(t.id) ? 'checked' : '';
           const impactCls = t.impact.includes('HIGH') ? 'pill-red' : 'pill-neutral';
+          const undoRow = t.undo
+            ? `<div class="tweak-undo-row"><strong>Undo:</strong>${escapeHtml(t.undo)}</div>`
+            : '';
           return `
           <div class="tweak-card ${t.optIn ? 'opt-in' : ''}">
             <div class="tweak-row-compact">
               <label class="tweak-check-wrap">
                 <span class="apple-switch">
-                  <input type="checkbox" class="tweak-check" data-id="${t.id}" ${checked} />
+                  <input type="checkbox" class="tweak-check" data-id="${escapeHtml(t.id)}" ${checked} />
                   <span class="switch-track"><span class="switch-thumb"></span></span>
                 </span>
-                <span class="tweak-name">${t.name}</span>
+                <span class="tweak-name">${escapeHtml(t.name)}</span>
               </label>
               <div class="tweak-badges">
-                <span class="${impactCls}">${impactLabel[t.impact] || t.impact}</span>
+                <span class="${impactCls}">${escapeHtml(impactLabel[t.impact] || t.impact)}</span>
                 ${t.optIn ? '<span class="pill-opt">Optional</span>' : ''}
                 ${t.requiresReboot ? '<span class="pill-neutral">Restart</span>' : ''}
-                <span class="${done ? 'pill-blue' : 'pill-neutral'}">${done ? 'Applied' : 'Default'}</span>
-                <button type="button" class="expand-btn" aria-expanded="false" title="Show details">+</button>
+                <span class="${done ? 'pill-ok' : 'pill-neutral'}">${done ? 'Applied' : 'Default'}</span>
+                <button type="button" class="expand-btn" aria-expanded="false" aria-label="Toggle tweak details" title="Show details &amp; undo behavior">+</button>
               </div>
             </div>
             <div class="tweak-drawer-collapse">
               <div class="tweak-drawer-inner">
-                <div class="tweak-desc-drawer">${t.description}</div>
+                <div class="tweak-desc-drawer">
+                  <div>${escapeHtml(t.description)}</div>
+                  ${undoRow}
+                </div>
               </div>
             </div>
           </div>`;
@@ -411,7 +481,7 @@ function renderTweaks() {
       return `
       <div class="tweak-group">
         <div class="tweak-group-head">
-          <span class="tweak-group-title">${groupName}</span>
+          <span class="tweak-group-title">${escapeHtml(groupName)}</span>
           <span class="tweak-group-meta mono tabular">${appliedCount}/${items.length} applied</span>
         </div>
         <div class="tweak-group-items">${cardsHtml}</div>
@@ -421,8 +491,14 @@ function renderTweaks() {
 
   container.querySelectorAll('.tweak-check').forEach((chk) => {
     chk.onchange = () => {
-      if (chk.checked) state.selectedTweaks.add(chk.dataset.id);
-      else state.selectedTweaks.delete(chk.dataset.id);
+      const id = chk.dataset.id;
+      if (chk.checked) state.selectedTweaks.add(id);
+      else state.selectedTweaks.delete(id);
+      if (id === 'baremetal_vbs') {
+        $('chk-hero-vbs').checked = chk.checked;
+        syncHeroOptimizeLabel();
+      }
+      syncSelectedTweaksCountUi();
     };
   });
 
@@ -436,6 +512,21 @@ function renderTweaks() {
     };
   });
 }
+
+$('tweak-search-input').addEventListener('input', (e) => {
+  state.tweakSearchQuery = e.target.value || '';
+  renderTweaks();
+});
+
+document.querySelectorAll('#tweak-filter-chips .filter-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    state.tweakFilterGroup = chip.dataset.group || 'ALL';
+    document.querySelectorAll('#tweak-filter-chips .filter-chip').forEach((c) => {
+      c.classList.toggle('active', c === chip);
+    });
+    renderTweaks();
+  });
+});
 
 function triggerSwitchTween(inputEl) {
   const sw = inputEl && inputEl.closest('.apple-switch');
@@ -458,6 +549,9 @@ $('btn-select-safe').onclick = () => {
   state.tweaks.forEach((t) => {
     if (!t.optIn) state.selectedTweaks.add(t.id);
   });
+  $('chk-hero-vbs').checked = false;
+  syncHeroOptimizeLabel();
+  syncSelectedTweaksCountUi();
   const checks = document.querySelectorAll('#tweaks-list .tweak-check');
   if (checks.length) {
     checks.forEach((chk) => {
@@ -500,7 +594,7 @@ function renderResultsBreakdown(res) {
   const list = $('hero-results-list');
   $('hero-results-title').textContent = `Configuration complete (${res.applied} settings applied)`;
   $('hero-results-sub').textContent = res.requiresReboot
-    ? 'Expand any row for details. Restart Windows once so processor and security changes take effect.'
+    ? 'Expand any row for details. Restart Windows once so scheduler, interrupt, or security changes take effect.'
     : 'All applied settings are active now. Expand any row for details.';
 
   list.innerHTML = (res.results || [])
@@ -528,7 +622,7 @@ async function ensureAdmin(actionLabel) {
   if (state.audit?.isAdmin) return true;
   const ok = await confirmModal(
     'Administrator permission needed',
-    `BareFrame runs in standard mode so Statistics and Background apps open without prompts. "${actionLabel}" changes Windows system settings — approve Windows User Account Control once for this session.`
+    `BareFrame launches in standard mode so Statistics and Background apps open without prompts. "${actionLabel}" changes Windows system settings — approve Windows User Account Control once for this session.`
   );
   if (!ok) return false;
   showToast('Requesting Administrator permission…');
@@ -541,7 +635,7 @@ $('btn-hero-optimize').onclick = async () => {
   if (!(await ensureAdmin('Apply recommended settings'))) return;
   const includeVbs = $('chk-hero-vbs').checked;
   const ids = state.tweaks
-    .filter((t) => !t.optIn || (t.id === 'baremetal_vbs' ? includeVbs : state.selectedTweaks.has(t.id)))
+    .filter((t) => !t.optIn || (t.id === 'baremetal_vbs' && includeVbs))
     .map((t) => t.id);
 
   if (includeVbs) {
@@ -555,12 +649,12 @@ $('btn-hero-optimize').onclick = async () => {
   $('hero-idle-state').classList.add('hidden');
   $('hero-results-card').classList.add('hidden');
   $('hero-progress-state').classList.remove('hidden');
-  heroProgSpring.setImmediate(3);
-  $('hero-progress-label').textContent = 'Creating System Restore Point & registry/config backups…';
-  resetConsole(`Applying configuration (${ids.length} settings)…`);
+  heroProgSpring.setImmediate(4);
+  $('hero-progress-label').textContent = 'Creating parallel registry/config backups & Restore Point…';
+  resetConsole(`Applying configuration (${ids.length} settings in streamed batch)…`);
 
   try {
-    const res = await window.frameforge.applyTweaks(ids, state.gameId || 'valorant');
+    const res = await window.frameforge.applyTweaks(ids, state.gameId || 'all');
     heroProgSpring.animateTo(100);
     $('hero-progress-label').textContent = `Completed (${res.applied} settings applied)`;
     renderResultsBreakdown(res);
@@ -576,11 +670,18 @@ $('btn-hero-optimize').onclick = async () => {
     setTimeout(() => {
       $('hero-progress-state').classList.add('hidden');
       $('hero-idle-state').classList.remove('hidden');
-    }, 900);
+    }, 700);
   }
 };
 
 $('btn-hero-revert').onclick = () => $('btn-revert-all').click();
+$('btn-safety-revert').onclick = () => $('btn-revert-all').click();
+$('btn-safety-backups').onclick = () => window.frameforge.openBackups();
+$('btn-safety-issue').onclick = () =>
+  window.frameforge.openExternal('https://github.com/BareFrame/BareFrame/issues');
+$('btn-safety-policy').onclick = () =>
+  window.frameforge.openExternal('https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md');
+
 $('btn-results-reboot').onclick = () => $('btn-reboot-now').click();
 $('btn-results-bios').onclick = () => {
   switchTab('tweaks');
@@ -598,14 +699,14 @@ $('btn-apply-tweaks').onclick = async () => {
   if (ids.includes('baremetal_vbs')) {
     const ok = await confirmModal(
       'Turn off Memory Integrity (VBS)?',
-      'Turning off VBS and Hyper-V improves CPU frame pacing, but pauses WSL2 and Docker Desktop until restored. TPM 2.0 and Secure Boot stay on.'
+      'Turning off VBS and Hyper-V reduces hypervisor overhead on supported CPUs, but pauses WSL2 and Docker Desktop until restored. TPM 2.0 and Secure Boot stay on.'
     );
     if (!ok) return;
   }
-  resetConsole(`Applying ${ids.length} setting(s)… creating backup & System Restore Point first…`);
+  resetConsole(`Applying ${ids.length} setting(s) in a single streamed batch…`);
   $('btn-apply-tweaks').disabled = true;
   try {
-    const res = await window.frameforge.applyTweaks(ids, state.gameId || 'valorant');
+    const res = await window.frameforge.applyTweaks(ids, state.gameId || 'all');
     $('tweak-console').textContent += `\n\n[DONE] Applied ${res.applied} setting(s).${res.requiresReboot ? ' Restart recommended to activate system changes.' : ''}`;
     if (res.requiresReboot) $('btn-reboot-now').classList.remove('hidden');
     showToast(`Applied ${res.applied} settings.`);
@@ -626,13 +727,13 @@ $('btn-revert-all').onclick = async () => {
   if (!(await ensureAdmin('Restore defaults'))) return;
   const ok = await confirmModal(
     'Restore defaults?',
-    'Restores Windows defaults for thread scheduling, system timers, power plan, Memory Compression, background services, USB/Ethernet power management, CPU priority, and Memory Integrity (VBS).'
+    'Restores stock Windows defaults across all 28 BareFrame scheduler, timer, power, input, interrupt, network, debloat, and security settings.'
   );
   if (!ok) return;
   resetConsole('Restoring all BareFrame settings back to Windows defaults…');
   $('btn-revert-all').disabled = true;
   try {
-    const res = await window.frameforge.revertTweaks([], state.gameId || 'valorant');
+    const res = await window.frameforge.revertTweaks([], state.gameId || 'all');
     $('tweak-console').textContent += `\n\n[DONE] Restored ${res.reverted} setting(s). Restart Windows to finalize.`;
     $('btn-reboot-now').classList.remove('hidden');
     showToast('All settings restored to Windows defaults.');
@@ -724,7 +825,7 @@ function renderDnsBenchmark() {
   pill.textContent = activeProv
     ? `${d.adapterName}: ${activeProv.name}`
     : `${d.adapterName}: ISP default`;
-  pill.className = activeProv ? 'pill-blue' : 'pill-neutral';
+  pill.className = activeProv ? 'pill-ok' : 'pill-neutral';
 
   $('dns-list').innerHTML = d.providers
     .map((p) => {
@@ -735,14 +836,14 @@ function renderDnsBenchmark() {
       return `
       <div class="dns-row ${p.isFastest ? 'is-fastest' : ''}">
         <div class="dns-row-left">
-          <span class="dns-name">${p.name}</span>
-          <span class="dns-ip">${p.primary}</span>
-          ${p.isFastest ? '<span class="pill-blue">Fastest</span>' : ''}
+          <span class="dns-name">${escapeHtml(p.name)}</span>
+          <span class="dns-ip">${escapeHtml(p.primary)}</span>
+          ${p.isFastest ? '<span class="pill-ok">Fastest</span>' : ''}
           ${isAct ? '<span class="pill-opt">Active</span>' : ''}
         </div>
         <div class="dns-row-right">
-          <span class="dns-ms tabular">${msTxt}</span>
-          <button type="button" class="btn-secondary btn-sm btn-apply-dns" data-dns="${p.id}" ${isAct ? 'disabled' : ''}>${isAct ? 'Applied' : 'Use'}</button>
+          <span class="dns-ms tabular">${escapeHtml(msTxt)}</span>
+          <button type="button" class="btn-secondary btn-sm btn-apply-dns" data-dns="${escapeHtml(p.id)}" ${isAct ? 'disabled' : ''}>${isAct ? 'Applied' : 'Use'}</button>
         </div>
       </div>`;
     })
@@ -792,18 +893,18 @@ async function loadBiosGuide(vendor, model) {
   const guide = await window.frameforge.getBiosGuide(vendor, model);
   $('bios-card-title').textContent = `${guide.brand} BIOS settings`;
   $('bios-key-pill').textContent = `Key: ${guide.key}`;
-  $('bios-steps').innerHTML = guide.steps.map((s) => `<li>${s}</li>`).join('');
+  $('bios-steps').innerHTML = (guide.steps || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('');
 }
 
 function renderThrottleChart(samples, isLive = false) {
   const wrap = $('throttle-chart-wrap');
   if (!samples.length) return;
   const W = 540, H = 195, padL = 48, padR = 16, padT = 18, padB = 28;
-  const maxVal = Math.max(...samples.map((s) => s.avgMHz), 4200) + 200;
-  const minVal = Math.max(1500, Math.min(...samples.map((s) => s.avgMHz)) - 350);
+  const maxVal = Math.max(...samples.map((s) => Number(s.avgMHz) || 0), 4200) + 200;
+  const minVal = Math.max(1500, Math.min(...samples.map((s) => Number(s.avgMHz) || 0)) - 350);
 
-  const xOf = (sec) => padL + ((sec / 35) * (W - padL - padR));
-  const yOf = (mhz) => padT + ((maxVal - mhz) / (maxVal - minVal)) * (H - padT - padB);
+  const xOf = (sec) => padL + ((Number(sec) / 35) * (W - padL - padR));
+  const yOf = (mhz) => padT + ((maxVal - Number(mhz)) / (maxVal - minVal)) * (H - padT - padB);
 
   const pts = samples.map((s) => `${xOf(s.sec).toFixed(1)},${yOf(s.avgMHz).toFixed(1)}`).join(' ');
   const gridVals = [maxVal, Math.round((maxVal + minVal) / 2), minVal];
@@ -815,17 +916,17 @@ function renderThrottleChart(samples, isLive = false) {
         .map(
           (v) => `
         <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#6B788E" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
-      <polyline fill="none" stroke="#1B56B8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+      <polyline fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
       ${isLive && lastSample ? `<circle class="live-sample-ring" cx="${xOf(lastSample.sec)}" cy="${yOf(lastSample.avgMHz)}" r="5" fill="none" stroke="#F96A1B" stroke-width="1.5"/>` : ''}
       ${samples
         .map(
           (s) => `
         <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgMHz)}" r="4" fill="#F96A1B" stroke="#1B2330" stroke-width="1.5"/>
-        <text x="${xOf(s.sec)}" y="${yOf(s.avgMHz) - 9}" fill="#F4F6FA" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${s.avgMHz}</text>
-        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#6B788E" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="middle">T+${s.sec}s</text>`
+        <text x="${xOf(s.sec)}" y="${yOf(s.avgMHz) - 9}" fill="#F3F6FB" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.avgMHz)}</text>
+        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="middle">T+${Number(s.sec)}s</text>`
         )
         .join('')}
     </svg>`;
@@ -842,7 +943,7 @@ async function runCpuStress() {
   $('btn-run-throttle').disabled = true;
   $('btn-run-throttle').textContent = 'Running (35s)…';
   $('throttle-verdict-pill').textContent = 'Running';
-  $('throttle-verdict-pill').className = 'pill-blue';
+  $('throttle-verdict-pill').className = 'pill-ok';
   $('throttle-summary').textContent = 'Applying sustained multi-core load to check 28s boost / PL1 and thermal stability…';
   try {
     const res = await window.frameforge.runThrottleTest();
@@ -850,7 +951,7 @@ async function runCpuStress() {
     const pill = $('throttle-verdict-pill');
     const prettyVerdict = res.verdict === 'ROCK SOLID' ? 'Stable' : res.verdict === 'MILD THROTTLE' ? 'Mild dip' : 'Throttling';
     pill.textContent = prettyVerdict;
-    pill.className = res.verdict === 'ROCK SOLID' ? 'pill-blue' : res.verdict === 'MILD THROTTLE' ? 'pill-opt' : 'pill-red';
+    pill.className = res.verdict === 'ROCK SOLID' ? 'pill-ok' : res.verdict === 'MILD THROTTLE' ? 'pill-opt' : 'pill-red';
     $('throttle-summary').textContent = res.explanation;
   } catch (err) {
     $('throttle-verdict-pill').textContent = 'Error';
@@ -885,7 +986,7 @@ async function runGpuStress() {
 
   btn.textContent = 'Stop';
   pill.textContent = 'Running';
-  pill.className = 'pill-blue';
+  pill.className = 'pill-ok';
   placeholder.classList.add('hidden');
   hud.classList.remove('hidden');
   summary.textContent = 'Running heavy WebGL2 fragment shader load and polling GPU sensors…';
@@ -918,7 +1019,6 @@ async function runGpuStress() {
         vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
         float acc = 0.0;
         vec2 q = uv * 3.0;
-        // Heavy multi-octave procedural ray-field workload to stress GPU shaders
         for (int i = 0; i < 42; i++) {
           float fi = float(i) * 0.14;
           float a = u_t * 0.45 + fi;
@@ -928,10 +1028,10 @@ async function runGpuStress() {
         }
         float wave = 0.5 + 0.5 * sin(acc * 5.2 + length(uv) * 6.0 - u_t * 2.2);
         vec3 base = vec3(0.106, 0.137, 0.188);
-        vec3 cobalt = vec3(0.106, 0.337, 0.722);
+        vec3 slate = vec3(0.165, 0.220, 0.305);
         vec3 orange = vec3(0.976, 0.416, 0.106);
-        vec3 col = mix(base, cobalt, smoothstep(0.15, 0.72, wave));
-        col = mix(col, orange, pow(smoothstep(0.58, 0.98, wave), 2.0) * 0.85);
+        vec3 col = mix(base, slate, smoothstep(0.15, 0.72, wave));
+        col = mix(col, orange, pow(smoothstep(0.54, 0.98, wave), 2.0) * 0.88);
         gl_FragColor = vec4(col, 1.0);
       }`;
 
@@ -1041,7 +1141,7 @@ async function runGpuStress() {
   const ratio = low1Fps / Math.max(1, avgFps);
 
   let verdict = 'Stable';
-  let cls = 'pill-blue';
+  let cls = 'pill-ok';
   if ((maxTempC != null && maxTempC >= 85) || ratio < 0.55) {
     verdict = maxTempC != null && maxTempC >= 85 ? 'High temp' : 'Frame spikes';
     cls = 'pill-red';
@@ -1067,10 +1167,10 @@ function renderRamChart(samples) {
   const wrap = $('ram-stress-chart');
   if (!samples.length) return;
   const W = 520, H = 175, padL = 46, padR = 16, padT = 20, padB = 26;
-  const maxGBs = Math.max(...samples.map((s) => s.copyGBs), 15) * 1.15;
+  const maxGBs = Math.max(...samples.map((s) => Number(s.copyGBs) || 0), 15) * 1.15;
   const slotW = (W - padL - padR) / 6;
   const barW = Math.min(44, slotW * 0.52);
-  const yOf = (v) => padT + ((maxGBs - v) / maxGBs) * (H - padT - padB);
+  const yOf = (v) => padT + ((maxGBs - Number(v)) / maxGBs) * (H - padT - padB);
 
   wrap.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="175">
@@ -1078,7 +1178,7 @@ function renderRamChart(samples) {
         .map(
           (v) => `
         <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#7888A1" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
       ${samples
@@ -1086,11 +1186,11 @@ function renderRamChart(samples) {
           const cx = padL + i * slotW + slotW / 2;
           const top = yOf(s.copyGBs);
           const h = H - padB - top;
-          const fill = s.errors > 0 ? '#F96A1B' : '#1B56B8';
+          const fill = s.errors > 0 ? '#EF4444' : '#F96A1B';
           return `
             <rect class="chart-bar-anim" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5" fill="${fill}" />
-            <text x="${cx}" y="${top - 6}" fill="#F2F5FA" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${s.copyGBs}</text>
-            <text x="${cx}" y="${H - 6}" fill="#7888A1" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">Pass ${s.pass}</text>`;
+            <text x="${cx}" y="${top - 6}" fill="#F3F6FB" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.copyGBs)}</text>
+            <text x="${cx}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">Pass ${Number(s.pass)}</text>`;
         })
         .join('')}
     </svg>`;
@@ -1109,13 +1209,13 @@ async function runRamStress() {
   btn.disabled = true;
   btn.textContent = 'Running…';
   pill.textContent = 'Running';
-  pill.className = 'pill-blue';
+  pill.className = 'pill-ok';
   $('ram-stress-summary').textContent = 'Allocating safe memory buffers and running 6 bit-verification + copy passes…';
   try {
     const res = await window.frameforge.runRamStress();
     renderRamChart(res.samples);
     pill.textContent = res.verdict;
-    pill.className = res.errors > 0 ? 'pill-red' : res.verdict === 'Stable' ? 'pill-blue' : 'pill-opt';
+    pill.className = res.errors > 0 ? 'pill-red' : res.verdict === 'Stable' ? 'pill-ok' : 'pill-opt';
     $('ram-stress-summary').textContent = res.explanation;
   } catch (err) {
     pill.textContent = 'Error';
@@ -1136,9 +1236,9 @@ function renderLatencyChart(samples, isLive = false) {
   const wrap = $('latency-stress-chart');
   if (!samples.length) return;
   const W = 520, H = 175, padL = 44, padR = 16, padT = 18, padB = 26;
-  const maxMs = Math.max(...samples.map((s) => Math.max(s.avgJitterMs, s.p99Ms)), 4) * 1.2;
-  const xOf = (sec) => padL + ((sec - 1) / 9) * (W - padL - padR);
-  const yOf = (ms) => padT + ((maxMs - ms) / maxMs) * (H - padT - padB);
+  const maxMs = Math.max(...samples.map((s) => Math.max(Number(s.avgJitterMs) || 0, Number(s.p99Ms) || 0)), 4) * 1.2;
+  const xOf = (sec) => padL + (((Number(sec) - 1) / 9) * (W - padL - padR));
+  const yOf = (ms) => padT + ((maxMs - Number(ms)) / maxMs) * (H - padT - padB);
   const avgPts = samples.map((s) => `${xOf(s.sec).toFixed(1)},${yOf(s.avgJitterMs).toFixed(1)}`).join(' ');
   const p99Pts = samples.map((s) => `${xOf(s.sec).toFixed(1)},${yOf(s.p99Ms).toFixed(1)}`).join(' ');
   const last = samples[samples.length - 1];
@@ -1149,17 +1249,17 @@ function renderLatencyChart(samples, isLive = false) {
         .map(
           (v) => `
         <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#7888A1" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="end">${v}ms</text>`
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="end">${v}ms</text>`
         )
         .join('')}
-      <polyline fill="none" stroke="rgba(249,106,27,0.65)" stroke-width="1.6" stroke-dasharray="4,3" points="${p99Pts}" />
-      <polyline fill="none" stroke="#1B56B8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${avgPts}" />
+      <polyline fill="none" stroke="rgba(249,106,27,0.72)" stroke-width="1.6" stroke-dasharray="4,3" points="${p99Pts}" />
+      <polyline fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${avgPts}" />
       ${isLive && last ? `<circle class="live-sample-ring" cx="${xOf(last.sec)}" cy="${yOf(last.avgJitterMs)}" r="4.5" fill="none" stroke="#F96A1B" stroke-width="1.5"/>` : ''}
       ${samples
         .map(
           (s) => `
-        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgJitterMs)}" r="3.5" fill="#5C95EB" stroke="#1B2330" stroke-width="1.3"/>
-        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#7888A1" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${s.sec}s</text>`
+        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgJitterMs)}" r="3.5" fill="#6EE7B7" stroke="#1B2330" stroke-width="1.3"/>
+        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${Number(s.sec)}s</text>`
         )
         .join('')}
     </svg>`;
@@ -1178,13 +1278,13 @@ async function runLatencyStress() {
   btn.disabled = true;
   btn.textContent = 'Running…';
   pill.textContent = 'Running';
-  pill.className = 'pill-blue';
+  pill.className = 'pill-ok';
   $('latency-stress-summary').textContent = 'Measuring OS timer scheduling jitter and pinging 1.1.1.1…';
   try {
     const res = await window.frameforge.runLatencyStress();
     renderLatencyChart(res.samples, false);
     pill.textContent = res.verdict;
-    pill.className = res.verdict === 'Tight timing' ? 'pill-blue' : res.verdict === 'Moderate jitter' ? 'pill-opt' : 'pill-red';
+    pill.className = res.verdict === 'Tight timing' ? 'pill-ok' : res.verdict === 'Moderate jitter' ? 'pill-opt' : 'pill-red';
     $('latency-stress-summary').textContent = res.explanation;
   } catch (err) {
     pill.textContent = 'Error';
@@ -1247,7 +1347,7 @@ async function loadGpu3d(forceRefresh = false) {
         gpu3dState.selectedPreset = savedForVendor.presetId;
       }
     }
-    const gameId = state.gameId || 'valorant';
+    const gameId = state.gameId || 'all';
     gpu3dState.catalog = await window.frameforge.getGpu3dCatalog(gpu3dState.activeVendor, gameId);
     renderGpu3d();
   } catch (err) {
@@ -1282,7 +1382,7 @@ function renderGpu3d() {
     tabsEl.innerHTML = detectedVendors
       .map((v) => {
         const lbl = v === 'nvidia' ? 'NVIDIA' : v === 'amd' ? 'AMD' : 'Intel';
-        return `<button type="button" class="vendor-tab ${v === gpu3dState.activeVendor ? 'active' : ''}" data-vendor="${v}">${lbl}</button>`;
+        return `<button type="button" class="vendor-tab ${v === gpu3dState.activeVendor ? 'active' : ''}" data-vendor="${escapeHtml(v)}">${escapeHtml(lbl)}</button>`;
       })
       .join('');
     tabsEl.querySelectorAll('.vendor-tab').forEach((btn) => {
@@ -1290,7 +1390,7 @@ function renderGpu3d() {
         gpu3dState.activeVendor = btn.dataset.vendor;
         const savedV = gpu3dState.detected?.savedState?.[gpu3dState.activeVendor];
         if (savedV?.presetId) gpu3dState.selectedPreset = savedV.presetId;
-        gpu3dState.catalog = await window.frameforge.getGpu3dCatalog(gpu3dState.activeVendor, state.gameId || 'valorant');
+        gpu3dState.catalog = await window.frameforge.getGpu3dCatalog(gpu3dState.activeVendor, state.gameId || 'all');
         renderGpu3d();
       });
     });
@@ -1301,7 +1401,7 @@ function renderGpu3d() {
 
   $('gpu3d-gpu-name').textContent = matchingGpu.name;
   $('gpu3d-detected-badge').textContent = 'Auto-detected';
-  $('gpu3d-detected-badge').className = 'pill-blue';
+  $('gpu3d-detected-badge').className = 'pill-ok';
 
   const saved = det.savedState?.[gpu3dState.activeVendor];
   const activePill = $('gpu3d-active-pill');
@@ -1309,7 +1409,7 @@ function renderGpu3d() {
     const presetObj = cat.presets.find((p) => p.id === saved.presetId);
     const forGameTxt = saved.gameShortName && saved.presetId !== 'stock' ? ` · ${saved.gameShortName}` : '';
     activePill.textContent = `Active: ${presetObj ? presetObj.name : saved.presetId}${forGameTxt}`;
-    activePill.className = saved.presetId === 'ultra_low' ? 'pill-red' : 'pill-blue';
+    activePill.className = saved.presetId === 'ultra_low' ? 'pill-red' : 'pill-ok';
   } else {
     activePill.textContent = 'Driver default';
     activePill.className = 'pill-neutral';
@@ -1318,7 +1418,6 @@ function renderGpu3d() {
   $('gpu3d-driver-meta').textContent =
     `${cat.driverName} · Driver ${matchingGpu.driverVersion || 'unknown'} · HAGS ${det.hagsEnabled ? 'on' : 'off'}`;
 
-  // Check if switching games introduces setting differences vs currently applied Global snapshot
   const diffBanner = $('gpu3d-diff-banner');
   const appliedPreset = saved ? cat.presets.find((p) => p.id === saved.presetId) : null;
   let diffRows = [];
@@ -1334,7 +1433,7 @@ function renderGpu3d() {
     diffBanner.classList.add('hidden');
   }
 
-  // Render 4 preset cards
+  const allowedBadgeClasses = new Set(['pill-red', 'pill-blue', 'pill-ok', 'pill-opt', 'pill-neutral']);
   const grid = $('gpu3d-presets-grid');
   grid.innerHTML = cat.presets
     .map((p) => {
@@ -1343,17 +1442,18 @@ function renderGpu3d() {
       const tunedNote = p.gameAdjustedCount > 0 && activeGame.id !== 'all'
         ? `${p.gameAdjustedCount} tuned for ${activeGame.shortName}`
         : `${p.settings.length} global settings`;
+      const badgeCls = allowedBadgeClasses.has(p.badgeClass) ? p.badgeClass : 'pill-neutral';
       return `
-      <button type="button" class="preset-card ${selected ? 'selected' : ''}" data-preset="${p.id}">
+      <button type="button" class="preset-card ${selected ? 'selected' : ''}" data-preset="${escapeHtml(p.id)}">
         <div>
           <div class="preset-card-top">
-            <span class="preset-card-name">${p.name}</span>
-            <span class="${p.badgeClass}">${p.tag}</span>
+            <span class="preset-card-name">${escapeHtml(p.name)}</span>
+            <span class="${badgeCls}">${escapeHtml(p.tag)}</span>
           </div>
-          <div class="preset-card-desc" style="margin-top:8px;">${p.summary}</div>
+          <div class="preset-card-desc">${escapeHtml(p.summary)}</div>
         </div>
         <div class="preset-card-foot">
-          <span>${tunedNote}</span>
+          <span>${escapeHtml(tunedNote)}</span>
           <span>${isApplied ? 'Applied' : selected ? 'Selected' : ''}</span>
         </div>
       </button>`;
@@ -1367,7 +1467,6 @@ function renderGpu3d() {
     });
   });
 
-  // Render selected preset settings table (highlight rows adapted for the active game)
   const preset = cat.presets.find((p) => p.id === gpu3dState.selectedPreset) || cat.presets[0];
   const gameSuffix = activeGame.id !== 'all' && preset.id !== 'stock'
     ? ` (tuned for ${activeGame.shortName})`
@@ -1384,10 +1483,10 @@ function renderGpu3d() {
       return `
       <div class="gpu3d-setting-row ${s.gameTuned || changedFromApplied ? 'is-game-tuned' : ''}">
         <div>
-          <div class="gpu3d-setting-key">${s.label}</div>
-          ${s.gameReason ? `<div class="gpu3d-setting-reason">${s.gameReason}</div>` : ''}
+          <div class="gpu3d-setting-key">${escapeHtml(s.label)}</div>
+          ${s.gameReason ? `<div class="gpu3d-setting-reason">${escapeHtml(s.gameReason)}</div>` : ''}
         </div>
-        <span class="gpu3d-setting-val">${s.value}</span>
+        <span class="gpu3d-setting-val">${escapeHtml(s.value)}</span>
       </div>`;
     })
     .join('');
@@ -1478,28 +1577,28 @@ function renderTelemetry(data) {
   kpis.innerHTML = `
     <div class="kpi-card">
       <div class="kpi-label">Latest Match Avg FPS</div>
-      <div class="kpi-val accent-blue">${s.latestFps} FPS</div>
-      <div class="kpi-sub">${s.latestFrametimeMs} ms frametime</div>
+      <div class="kpi-val accent-orange">${escapeHtml(s.latestFps)} FPS</div>
+      <div class="kpi-sub">${escapeHtml(s.latestFrametimeMs)} ms frametime</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Session Progression</div>
-      <div class="kpi-val ${s.fpsGainPct >= 0 ? 'accent-blue' : 'accent-red'}">${s.fpsGainPct >= 0 ? '+' : ''}${s.fpsGainPct}%</div>
-      <div class="kpi-sub">Across ${s.sessionCount} parsed logs</div>
+      <div class="kpi-val ${s.fpsGainPct >= 0 ? 'accent-blue' : 'accent-red'}">${s.fpsGainPct >= 0 ? '+' : ''}${escapeHtml(s.fpsGainPct)}%</div>
+      <div class="kpi-sub">Across ${escapeHtml(s.sessionCount)} parsed logs</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Time Above 240 FPS</div>
-      <div class="kpi-val">${s.latestPctOver240}%</div>
-      <div class="kpi-sub">${s.latestPctUnder240}% dipped under 240</div>
+      <div class="kpi-val">${escapeHtml(s.latestPctOver240)}%</div>
+      <div class="kpi-sub">${escapeHtml(s.latestPctUnder240)}% dipped under 240</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">GPU Headroom</div>
-      <div class="kpi-val">${s.latestGpuCapacityFps} FPS</div>
-      <div class="kpi-sub">Verdict: ${s.latestBottleneck}</div>
+      <div class="kpi-val">${escapeHtml(s.latestGpuCapacityFps)} FPS</div>
+      <div class="kpi-sub">Verdict: ${escapeHtml(s.latestBottleneck)}</div>
     </div>`;
 
   const bp = $('telemetry-bottleneck-pill');
   bp.textContent = `Bottleneck: ${s.latestBottleneck}`;
-  bp.className = s.latestBottleneck === 'CPU-Bound' ? 'pill-red' : 'pill-blue';
+  bp.className = s.latestBottleneck === 'CPU-Bound' ? 'pill-red' : 'pill-ok';
 
   const tipBanner = $('telemetry-tip-banner');
   if (s.fpsGainPct >= 5) {
@@ -1511,10 +1610,10 @@ function renderTelemetry(data) {
 
   const sessions = data.sessions;
   const W = 860, H = 210, padL = 46, padR = 24, padT = 24, padB = 34;
-  const maxFps = Math.max(...sessions.map((x) => x.avgFps), 320) + 40;
+  const maxFps = Math.max(...sessions.map((x) => Number(x.avgFps) || 0), 320) + 40;
   const slotW = (W - padL - padR) / Math.max(sessions.length, 1);
   const barW = Math.min(46, slotW * 0.5);
-  const yFps = (f) => padT + ((maxFps - f) / maxFps) * (H - padT - padB);
+  const yFps = (f) => padT + ((maxFps - Number(f)) / maxFps) * (H - padT - padB);
 
   chartWrap.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="210">
@@ -1523,7 +1622,7 @@ function renderTelemetry(data) {
         .map(
           (v) => `
         <line x1="${padL}" y1="${yFps(v)}" x2="${W - padR}" y2="${yFps(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
-        <text x="${padL - 8}" y="${yFps(v) + 4}" fill="#6D7689" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <text x="${padL - 8}" y="${yFps(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
       ${sessions
@@ -1533,11 +1632,11 @@ function renderTelemetry(data) {
           const h = H - padB - top;
           const isLast = i === sessions.length - 1;
           return `
-            <rect class="chart-bar-anim" style="animation-delay:${i * 35}ms" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5"
-                  fill="${isLast ? '#1B56B8' : 'rgba(249,106,27,0.78)'}" />
-            <text x="${cx}" y="${top - 7}" fill="${isLast ? '#5C95EB' : '#F2F5FA'}" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" font-weight="600" text-anchor="middle">${m.avgFps}</text>
-            <text x="${cx}" y="${H - 15}" fill="#6B788E" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${m.dateLabel}</text>
-            <text x="${cx}" y="${H - 3}" fill="#96A3B8" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${m.pctUnder240}% &lt;240</text>`;
+            <rect class="chart-bar-anim" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5"
+                  fill="${isLast ? '#10B981' : 'rgba(249,106,27,0.82)'}" />
+            <text x="${cx}" y="${top - 7}" fill="${isLast ? '#6EE7B7' : '#F3F6FB'}" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" font-weight="600" text-anchor="middle">${Number(m.avgFps)}</text>
+            <text x="${cx}" y="${H - 15}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${escapeHtml(m.dateLabel)}</text>
+            <text x="${cx}" y="${H - 3}" fill="#A4B3C9" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${Number(m.pctUnder240)}% &lt;240</text>`;
         })
         .join('')}
     </svg>`;
@@ -1547,16 +1646,16 @@ function renderTelemetry(data) {
     .map(
       (m, idx) => `
     <tr class="${idx === 0 ? 'latest-row' : ''}">
-      <td>${m.dateLabel}</td>
-      <td>${m.mode}</td>
-      <td><strong style="color:${idx === 0 ? '#5C95EB' : '#F2F5FA'}">${m.avgFps}</strong></td>
-      <td>${m.avgFrametimeMs} ms</td>
-      <td>${m.pctUnder240}%</td>
-      <td>${m.pctOver240}%</td>
-      <td>${m.framesOver480}</td>
-      <td>${m.avgEngineLatencyMs} ms</td>
-      <td>${m.gpuTimeMs} ms (${m.gpuCapacityFps})</td>
-      <td><span class="${m.bottleneck === 'CPU-Bound' ? 'pill-red' : 'pill-blue'}">${m.bottleneck}</span></td>
+      <td>${escapeHtml(m.dateLabel)}</td>
+      <td>${escapeHtml(m.mode)}</td>
+      <td><strong class="${idx === 0 ? 'telemetry-fps-latest' : 'telemetry-fps-std'}">${escapeHtml(m.avgFps)}</strong></td>
+      <td>${escapeHtml(m.avgFrametimeMs)} ms</td>
+      <td>${escapeHtml(m.pctUnder240)}%</td>
+      <td>${escapeHtml(m.pctOver240)}%</td>
+      <td>${escapeHtml(m.framesOver480)}</td>
+      <td>${escapeHtml(m.avgEngineLatencyMs)} ms</td>
+      <td>${escapeHtml(m.gpuTimeMs)} ms (${escapeHtml(m.gpuCapacityFps)})</td>
+      <td><span class="${m.bottleneck === 'CPU-Bound' ? 'pill-red' : 'pill-ok'}">${escapeHtml(m.bottleneck)}</span></td>
     </tr>`
     )
     .join('');
@@ -1577,7 +1676,7 @@ async function loadHogs() {
 
     const list = $('boost-list');
     if (!state.hogs.length) {
-      list.innerHTML = `<div class="empty-state" style="color:#5C95EB;">No background apps to close.</div>`;
+      list.innerHTML = `<div class="empty-state empty-state-ok">No background apps to close.</div>`;
       return;
     }
 
@@ -1607,17 +1706,17 @@ async function loadHogs() {
           <label class="boost-row">
             <div class="boost-left">
               <span class="apple-switch">
-                <input type="checkbox" class="hog-check" data-name="${h.name}" ${h.defaultCheck ? 'checked' : ''} />
+                <input type="checkbox" class="hog-check" data-name="${escapeHtml(h.name)}" ${h.defaultCheck ? 'checked' : ''} />
                 <span class="switch-track"><span class="switch-thumb"></span></span>
               </span>
               <div>
-                <div style="font-weight:600">${h.label || h.name} ${h.isOverlay ? '<span class="pill-red">Overlay (turn off in app)</span>' : ''}${h.keepForGame ? `<span class="pill-blue">Needed for ${activeGame.shortName}</span>` : ''}${h.needsAdmin ? '<span class="pill-opt">Needs admin</span>' : ''}</div>
-                <div style="font-size:11.5px;color:#7888A1">${h.name}.exe (${h.count} process${h.count === 1 ? '' : 'es'})</div>
+                <div class="hog-title">${escapeHtml(h.label || h.name)} ${h.isOverlay ? '<span class="pill-red">Overlay (turn off in app)</span>' : ''}${h.keepForGame ? `<span class="pill-ok">Needed for ${escapeHtml(activeGame.shortName)}</span>` : ''}${h.needsAdmin ? '<span class="pill-opt">Needs admin</span>' : ''}</div>
+                <div class="hog-sub">${escapeHtml(h.name)}.exe (${Number(h.count)} process${h.count === 1 ? '' : 'es'})</div>
               </div>
             </div>
             <div class="boost-meta">
-              <span>${h.mb} MB</span>
-              <span>${h.cpuSec}s CPU</span>
+              <span>${escapeHtml(h.mb)} MB</span>
+              <span>${escapeHtml(h.cpuSec)}s CPU</span>
             </div>
           </label>`
           )
@@ -1625,7 +1724,7 @@ async function loadHogs() {
         return `
         <div class="boost-group">
           <div class="boost-group-head">
-            <span class="boost-group-title">${g.title}</span>
+            <span class="boost-group-title">${escapeHtml(g.title)}</span>
             <span class="boost-group-meta mono tabular">${g.items.length} · ${subMB} MB</span>
           </div>
           ${rows}
@@ -1674,6 +1773,272 @@ $('btn-launch-val').onclick = async () => {
   else showToast(`Could not auto-launch ${g.name} — verify it is installed.`);
 };
 
+// ---------------- ACCOUNT & PRESET SYNC ----------------
+let authMode = 'signin';
+
+function buildCurrentPresetPayload() {
+  return {
+    gameId: state.gameId || 'all',
+    selectedTweaks: [...state.selectedTweaks],
+    gpu3dPreset: gpu3dState.selectedPreset || 'low',
+    vbsOff: state.selectedTweaks.has('baremetal_vbs'),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+async function applyLoadedPresetToState(preset) {
+  if (!preset || typeof preset !== 'object') return;
+  if (preset.gameId && state.games.some((g) => g.id === preset.gameId) && preset.gameId !== state.gameId) {
+    state.gameId = preset.gameId;
+    localStorage.setItem('bf_selected_game', state.gameId);
+    applyGameUi();
+    state.tweaks = await window.frameforge.getTweaks(state.gameId);
+    updateFilterChipCounts();
+    await loadAudit();
+  }
+  if (Array.isArray(preset.selectedTweaks) && preset.selectedTweaks.length > 0) {
+    const validIds = new Set(state.tweaks.map((t) => t.id));
+    state.selectedTweaks.clear();
+    preset.selectedTweaks.forEach((id) => {
+      if (validIds.has(id)) state.selectedTweaks.add(id);
+    });
+  }
+  $('chk-hero-vbs').checked = state.selectedTweaks.has('baremetal_vbs');
+  if (preset.gpu3dPreset) {
+    gpu3dState.selectedPreset = preset.gpu3dPreset;
+    if (gpu3dState.catalog) renderGpu3d();
+  }
+  syncHeroOptimizeLabel();
+  syncSelectedTweaksCountUi();
+  renderTweaks();
+}
+
+function setAuthAlert(msg, isOk = false) {
+  const el = $('auth-status-banner');
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+    return;
+  }
+  el.textContent = msg;
+  el.className = `auth-alert ${isOk ? 'is-ok' : ''}`.trim();
+}
+
+function setAuthMode(mode) {
+  authMode = mode === 'signup' ? 'signup' : 'signin';
+  const isSignup = authMode === 'signup';
+  $('tab-btn-signin').classList.toggle('active', !isSignup);
+  $('tab-btn-signin').setAttribute('aria-selected', String(!isSignup));
+  $('tab-btn-signup').classList.toggle('active', isSignup);
+  $('tab-btn-signup').setAttribute('aria-selected', String(isSignup));
+  $('auth-name-field').classList.toggle('hidden', !isSignup);
+  $('auth-pw-meter').classList.toggle('hidden', !isSignup);
+  $('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+  $('btn-auth-submit').textContent = isSignup ? 'Create encrypted account' : 'Sign in';
+  setAuthAlert('');
+}
+
+function updatePasswordMeter() {
+  if (!window.BareFrameAuth) return;
+  const res = window.BareFrameAuth.evaluatePassword($('auth-password').value || '');
+  $('auth-pw-label').textContent = res.label;
+  for (let i = 1; i <= 4; i++) {
+    const bar = $(`pw-bar-${i}`);
+    bar.className = `pw-bar ${i <= res.score ? `level-${res.score}` : ''}`.trim();
+  }
+}
+
+function renderAuthUi() {
+  if (!window.BareFrameAuth) return;
+  const summary = window.BareFrameAuth.getSessionSummary();
+  const isCloud = window.BareFrameAuth.isSupabaseConfigured();
+
+  $('auth-engine-badge').textContent = isCloud ? 'Supabase Cloud TLS' : 'AES-256-GCM Local Vault';
+  $('auth-guest-view').classList.toggle('hidden', summary.signedIn);
+  $('auth-signedin-view').classList.toggle('hidden', !summary.signedIn);
+
+  const navBadge = $('nav-account-badge');
+  const sideDot = $('sidebar-account-dot');
+  const sideTxt = $('sidebar-account-text');
+
+  if (summary.signedIn && summary.user) {
+    const name = summary.user.displayName || summary.user.email || 'Account';
+    const initials = name.slice(0, 2).toUpperCase();
+    $('account-avatar-initials').textContent = initials;
+    $('account-display-name').textContent = name;
+    $('account-email-readout').textContent = summary.user.email;
+    $('account-mode-pill').textContent = summary.mode === 'supabase' ? 'Cloud synced' : 'Encrypted vault';
+
+    navBadge.textContent = 'Synced';
+    navBadge.classList.add('is-signed-in');
+    sideDot.classList.add('is-signed-in');
+    sideTxt.textContent = `${name} · Preset sync`;
+
+    if (summary.preset) {
+      const gameObj = state.games.find((g) => g.id === summary.preset.gameId);
+      const gName = gameObj ? gameObj.shortName : summary.preset.gameId;
+      $('account-preset-pill').textContent = 'Saved';
+      $('account-preset-pill').className = 'pill-ok';
+      $('account-preset-meta').textContent =
+        `${gName} · ${summary.preset.selectedTweaks.length} tweaks · 3D: ${summary.preset.gpu3dPreset || 'low'}`;
+      $('btn-load-preset').disabled = false;
+    } else {
+      $('account-preset-pill').textContent = 'Empty';
+      $('account-preset-pill').className = 'pill-neutral';
+      $('account-preset-meta').textContent = 'No preset saved yet. Click Save current selection below.';
+      $('btn-load-preset').disabled = true;
+    }
+  } else {
+    navBadge.textContent = 'Optional';
+    navBadge.classList.remove('is-signed-in');
+    sideDot.classList.remove('is-signed-in');
+    sideTxt.textContent = 'Sign in · Sync presets';
+  }
+}
+
+$('tab-btn-signin').onclick = () => setAuthMode('signin');
+$('tab-btn-signup').onclick = () => setAuthMode('signup');
+$('auth-password').addEventListener('input', updatePasswordMeter);
+
+$('btn-toggle-pw').onclick = () => {
+  const input = $('auth-password');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  $('btn-toggle-pw').textContent = show ? 'Hide' : 'Show';
+};
+
+$('app-auth-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!window.BareFrameAuth) return;
+  const submitBtn = $('btn-auth-submit');
+  submitBtn.disabled = true;
+  setAuthAlert('');
+  try {
+    const email = $('auth-email').value;
+    const password = $('auth-password').value;
+    if (authMode === 'signup') {
+      const res = await window.BareFrameAuth.signUp({
+        email,
+        password,
+        displayName: $('auth-display-name').value,
+        preset: buildCurrentPresetPayload(),
+      });
+      $('auth-password').value = '';
+      if (res.confirmationRequired) {
+        setAuthAlert(res.message, true);
+        setAuthMode('signin');
+      } else {
+        showToast('Account created & current preset encrypted.');
+        renderAuthUi();
+      }
+    } else {
+      await window.BareFrameAuth.signIn({ email, password });
+      $('auth-password').value = '';
+      showToast('Signed in.');
+      renderAuthUi();
+    }
+  } catch (err) {
+    setAuthAlert(err.message || 'Authentication failed.');
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+$('btn-oauth-github').onclick = async () => {
+  try {
+    await window.BareFrameAuth.signInWithOAuth('github', 'https://bareframe.github.io/BareFrame/auth.html');
+  } catch (err) {
+    setAuthAlert(err.message);
+  }
+};
+
+$('btn-oauth-discord').onclick = async () => {
+  try {
+    await window.BareFrameAuth.signInWithOAuth('discord', 'https://bareframe.github.io/BareFrame/auth.html');
+  } catch (err) {
+    setAuthAlert(err.message);
+  }
+};
+
+$('btn-auth-signout').onclick = async () => {
+  await window.BareFrameAuth.signOut();
+  showToast('Signed out.');
+  renderAuthUi();
+};
+
+$('btn-save-preset').onclick = async () => {
+  const btn = $('btn-save-preset');
+  btn.disabled = true;
+  try {
+    await window.BareFrameAuth.savePreset(buildCurrentPresetPayload());
+    renderAuthUi();
+    showToast('Saved current profile, tweaks & 3D preset to your account.');
+  } catch (err) {
+    showToast(`Save failed: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$('btn-load-preset').onclick = async () => {
+  const btn = $('btn-load-preset');
+  btn.disabled = true;
+  try {
+    const preset = await window.BareFrameAuth.loadPreset();
+    if (!preset) {
+      showToast('No saved preset found on this account yet.');
+      return;
+    }
+    await applyLoadedPresetToState(preset);
+    showToast(`Loaded saved preset (${preset.selectedTweaks.length} tweaks selected).`);
+  } catch (err) {
+    showToast(`Load failed: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$('btn-export-sync').onclick = async () => {
+  const msgEl = $('sync-status-msg');
+  msgEl.classList.add('hidden');
+  try {
+    const pass = $('sync-passphrase').value;
+    const code = await window.BareFrameAuth.exportSyncCode(buildCurrentPresetPayload(), pass);
+    $('sync-code-box').value = code;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(code).catch(() => {});
+    }
+    msgEl.textContent = 'Encrypted BF1 sync code generated and copied to clipboard.';
+    msgEl.classList.remove('hidden');
+    showToast('Encrypted sync code copied to clipboard.');
+  } catch (err) {
+    showToast(err.message);
+  }
+};
+
+$('btn-import-sync').onclick = async () => {
+  const msgEl = $('sync-status-msg');
+  msgEl.classList.add('hidden');
+  try {
+    const pass = $('sync-passphrase').value;
+    const code = $('sync-code-box').value;
+    const preset = await window.BareFrameAuth.importSyncCode(code, pass);
+    await applyLoadedPresetToState(preset);
+    msgEl.textContent = `Verified & loaded preset (${preset.selectedTweaks.length} tweaks, profile: ${preset.gameId}).`;
+    msgEl.classList.remove('hidden');
+    showToast('Preset decrypted & loaded into BareFrame.');
+  } catch (err) {
+    showToast(err.message);
+  }
+};
+
+$('btn-auth-web').onclick = () =>
+  window.frameforge.openExternal('https://bareframe.github.io/BareFrame/auth.html');
+
+if (window.BareFrameAuth) {
+  window.BareFrameAuth.onChange(() => renderAuthUi());
+}
+
 // ---------------- SUPPORT SHEET ----------------
 async function initSupport() {
   state.support = await window.frameforge.getSupportConfig();
@@ -1720,11 +2085,11 @@ $('btn-tip-sidebar').onclick = () =>
 $('btn-tip-banner').onclick = () =>
   openTipModal(
     'Support BareFrame',
-    'BareFrame has no paid tiers or accounts. Optional Ko-fi tips help fund code-signing and updates.'
+    'BareFrame has no paid tiers or forced sign-ups. Optional Ko-fi tips help fund code-signing and updates.'
   );
 $('btn-tip-close').onclick = closeTipModal;
 
-// ---------------- AUTOMATIC UPDATER (Launch + Bottom Bar + Real Byte Progress) ----------------
+// ---------------- AUTOMATIC UPDATER ----------------
 let latestUpdateInfo = null;
 
 const updateBarSpring = new Spring1D(0, {
@@ -1747,13 +2112,12 @@ function formatUpdateSize(info) {
 }
 
 function showBottomUpdateBar(info) {
-  const isPatch = info.updateType === 'patch';
   const sizeTxt = formatUpdateSize(info);
   $('bottom-update-title').textContent = `BareFrame v${info.latestVersion} is ready`;
-  $('bottom-update-meta').textContent = isPatch
-    ? (sizeTxt ? `${sizeTxt} patch · Instant restart` : 'Lightweight app patch')
-    : (sizeTxt ? `${sizeTxt} native update · Instant restart` : info.assetName || '');
-  $('btn-bottom-install-update').textContent = isPatch ? 'Install patch' : 'Install update';
+  $('bottom-update-meta').textContent = sizeTxt
+    ? `${sizeTxt} SHA-256 verified update · Instant restart`
+    : info.assetName || '';
+  $('btn-bottom-install-update').textContent = 'Install update';
   $('btn-bottom-install-update').disabled = false;
   $('btn-bottom-update-dismiss').classList.remove('hidden');
   $('bottom-update-prog').classList.add('hidden');
@@ -1766,21 +2130,7 @@ function hideBottomUpdateBar() {
   document.body.classList.remove('has-bottom-update');
 }
 
-let currentAppVersion = '0.1.0';
-
-async function initUpdater() {
-  try {
-    const ver = await window.frameforge.getAppVersion();
-    currentAppVersion = ver;
-    const pill = $('app-version-pill');
-    if (pill) pill.textContent = `v${ver}`;
-    const betaPill = $('app-beta-pill');
-    if (betaPill) betaPill.classList.toggle('hidden', !String(ver).startsWith('0.'));
-  } catch {}
-  runUpdateCheck();
-  setInterval(() => runUpdateCheck(), 30 * 60 * 1000);
-  loadGpu3d();
-}
+let currentAppVersion = '0.2.4';
 
 async function runUpdateCheck() {
   try {
@@ -1797,20 +2147,6 @@ async function runUpdateCheck() {
   }
 }
 
-function openUpdateModal(info) {
-  const isPatch = info.updateType === 'patch';
-  const sizeTxt = formatUpdateSize(info);
-  $('update-modal-title').textContent = `Update to BareFrame v${info.latestVersion}`;
-  $('update-modal-body').textContent = isPatch
-    ? `Installed: v${info.currentVersion} → New: v${info.latestVersion} (${sizeTxt} verified patch). Downloads only changed app files from GitHub Releases, verifies SHA-256, and restarts automatically.`
-    : `Installed: v${info.currentVersion} → New: v${info.latestVersion} (${info.assetName}, ${sizeTxt} native Rust build). Downloads from GitHub Releases, installs silently, and relaunches automatically.`;
-  $('update-progress-wrap').classList.add('hidden');
-  $('btn-update-install').disabled = false;
-  $('btn-update-install').textContent = isPatch ? 'Download & Apply Patch' : 'Download & Install';
-  $('update-modal-backdrop').classList.remove('hidden');
-  syncModalDim();
-}
-
 window.frameforge.onUpdateProgress((p) => {
   const speedPart = p.speedMBps > 0 && p.pct < 100 && (!p.totalBytes || p.totalBytes >= 1048576)
     ? ` · ${p.speedMBps} MB/s`
@@ -1823,7 +2159,7 @@ window.frameforge.onUpdateProgress((p) => {
   }
   const liveTxt =
     p.pct >= 100
-      ? p.status || 'Installing & restarting BareFrame…'
+      ? p.status || 'SHA-256 verified · restarting BareFrame…'
       : `Downloading ${sizePart}${speedPart}`;
 
   updateBarSpring.animateTo(p.pct);
@@ -1836,26 +2172,24 @@ window.frameforge.onUpdateProgress((p) => {
 
 async function triggerInstallUpdate() {
   if (!latestUpdateInfo || !latestUpdateInfo.downloadUrl) return;
-  const isPatch = latestUpdateInfo.updateType === 'patch';
   $('update-modal-backdrop').classList.add('hidden');
   syncModalDim();
 
-  // Always show live progress in the bottom bar
   $('bottom-update-bar').classList.remove('hidden');
   document.body.classList.add('has-bottom-update');
   $('btn-bottom-update-dismiss').classList.add('hidden');
   $('btn-bottom-install-update').disabled = true;
-  $('btn-bottom-install-update').textContent = isPatch ? 'Patching…' : 'Downloading…';
+  $('btn-bottom-install-update').textContent = 'Downloading…';
   $('bottom-update-prog').classList.remove('hidden');
   updateBarSpring.setImmediate(0);
   $('bottom-update-pct').textContent = '0%';
-  $('bottom-update-status').textContent = 'Connecting to GitHub Releases…';
+  $('bottom-update-status').textContent = 'Verifying GitHub Releases metadata…';
 
   $('btn-update-install').disabled = true;
-  $('btn-update-install').textContent = isPatch ? 'Patching…' : 'Downloading…';
+  $('btn-update-install').textContent = 'Downloading…';
   $('update-progress-wrap').classList.remove('hidden');
   $('update-progress-pct').textContent = '0%';
-  $('update-progress-text').textContent = 'Connecting to GitHub Releases…';
+  $('update-progress-text').textContent = 'Verifying GitHub Releases metadata…';
 
   try {
     await window.frameforge.installUpdate({
@@ -1863,17 +2197,12 @@ async function triggerInstallUpdate() {
       latestVersion: latestUpdateInfo.latestVersion,
       isPortable: latestUpdateInfo.isPortable,
       sizeBytes: latestUpdateInfo.sizeBytes || 0,
-      updateType: latestUpdateInfo.updateType || 'full',
-      patchSha256: latestUpdateInfo.patchSha256 || null,
-      electronMajor: latestUpdateInfo.electronMajor || 0,
     });
     updateBarSpring.animateTo(100);
     $('bottom-update-pct').textContent = '100%';
-    $('bottom-update-status').textContent = isPatch
-      ? 'Patch applied — restarting BareFrame…'
-      : 'Installing & restarting BareFrame…';
+    $('bottom-update-status').textContent = 'SHA-256 verified · restarting BareFrame…';
     $('btn-bottom-install-update').textContent = 'Restarting…';
-    showToast(isPatch ? 'Patch applied — restarting BareFrame…' : 'Installing update and restarting BareFrame…');
+    showToast('Update verified — restarting BareFrame…');
   } catch (err) {
     showToast(`Update failed: ${err.message}`);
     $('btn-bottom-install-update').disabled = false;
@@ -1895,15 +2224,15 @@ $('btn-update-later').onclick = () => {
 };
 $('btn-update-install').onclick = triggerInstallUpdate;
 
-// ---------------- GAME PROFILE SELECTOR (FIRST BOOT + SWITCHER) ----------------
+// ---------------- GAME PROFILE SELECTOR ----------------
 function applyGameUi() {
   const g = getActiveGame();
   $('sidebar-game-name').textContent = g.shortName;
   $('overview-title').textContent = g.id === 'all' ? 'Overview' : g.name;
   $('overview-subtitle').textContent =
-    `${g.antiCheat} compatible, automatic System Restore Point, and 24 reversible Windows, input, network, and GPU settings`;
+    `${g.antiCheat} · automatic System Restore Point and 28 reversible Windows, input, network & GPU settings`;
   $('hero-cta-desc').textContent =
-    `Configured for ${g.name}. Creates a Windows System Restore Point and backups first, then configures thread scheduling, 1:1 linear mouse curves, 32-packet HID queues, TCP NoDelay, NVMe/GPU MSI-X, HAGS Flip Model, Windows 11 debloat, and ${g.shortName} settings (${g.tweakSummary}).`;
+    `Configured for ${g.name}. Creates a Windows System Restore Point and parallel backups first, then batches CPU idle/boost policy, CSRSS raw-input priority, 1:1 mouse curves, 32-packet HID queues, DXGKrnl frame latency tolerances, MSI-X interrupts, and ${g.shortName} settings (${g.tweakSummary}).`;
   $('hero-vbs-sub').textContent = g.vbsNote;
 
   const launchBtn = $('btn-launch-val');
@@ -1918,7 +2247,7 @@ function applyGameUi() {
   if (g.hasTelemetry) {
     telNotice.classList.add('hidden');
   } else {
-    telNotice.textContent = `Active profile: ${g.name}. Automated local log parsing currently reads VALORANT (ShooterGame.log); parsers for ${g.name} are planned next. Any local VALORANT logs still display below.`;
+    telNotice.textContent = `Active profile: ${g.name}. Automated local log parsing currently reads VALORANT (ShooterGame.log); any local VALORANT session logs on this PC still display below.`;
     telNotice.classList.remove('hidden');
   }
 }
@@ -1926,22 +2255,22 @@ function applyGameUi() {
 function renderGamePickerCards(animateStagger = false) {
   const grid = $('game-picker-grid');
   grid.innerHTML = state.games
-    .map((g, idx) => {
+    .map((g) => {
       const selected = state.pendingGameId === g.id;
       const installed = Boolean(state.installedGames[g.id]) && g.id !== 'all';
       return `
-      <button type="button" class="game-card ${selected ? 'selected' : ''} ${animateStagger ? 'game-card-enter' : ''}" style="${animateStagger ? `animation-delay:${idx * 28}ms` : ''}" data-game-id="${g.id}">
+      <button type="button" class="game-card ${selected ? 'selected' : ''} ${animateStagger ? 'game-card-enter' : ''}" data-game-id="${escapeHtml(g.id)}">
         <div class="game-card-top">
           <div>
-            <div class="game-card-name">${g.name}</div>
-            <div class="game-card-meta">${g.engine.replace(/\s*·\s*/g, ', ')}, ${g.antiCheat.replace(/\s*·\s*/g, ', ')}</div>
+            <div class="game-card-name">${escapeHtml(g.name)}</div>
+            <div class="game-card-meta">${escapeHtml(g.engine.replace(/\s*·\s*/g, ', '))}, ${escapeHtml(g.antiCheat.replace(/\s*·\s*/g, ', '))}</div>
           </div>
           <div class="game-card-badges">
             ${installed ? '<span class="game-installed-tag">Installed</span>' : ''}
             <span class="game-check-indicator">${selected ? '✓' : ''}</span>
           </div>
         </div>
-        <div class="game-card-desc">${g.tweakSummary}</div>
+        <div class="game-card-desc">${escapeHtml(g.tweakSummary)}</div>
       </button>`;
     })
     .join('');
@@ -1966,11 +2295,11 @@ function updateGamePickerSelection(animateStagger = false) {
   if (chosen) {
     confirmBtn.disabled = false;
     confirmBtn.textContent = `Continue with ${chosen.shortName}`;
-    note.textContent = `${chosen.name} selected (24 Windows, input, network & GPU settings ready)`;
+    note.textContent = `${chosen.name} selected (28 Windows, input, network & GPU settings ready)`;
   } else {
     confirmBtn.disabled = true;
     confirmBtn.textContent = 'Continue';
-    note.textContent = 'Select a program profile to continue.';
+    note.textContent = 'Select a profile to continue.';
   }
 }
 
@@ -1981,7 +2310,10 @@ function openGamePicker(isFirstBoot = false) {
     : 'Game profile';
   $('btn-game-picker-cancel').classList.toggle('hidden', isFirstBoot);
   if (!state.pendingGameId) {
-    state.pendingGameId = state.gameId || Object.keys(state.installedGames).find((k) => k !== 'all' && state.installedGames[k]) || 'valorant';
+    state.pendingGameId =
+      state.gameId ||
+      Object.keys(state.installedGames).find((k) => k !== 'all' && state.installedGames[k]) ||
+      'all';
   } else if (!isFirstBoot) {
     state.pendingGameId = state.gameId;
   }
@@ -2014,9 +2346,10 @@ $('btn-game-picker-confirm').onclick = confirmGameSelection;
 
 async function bootApp() {
   initSupport();
+  renderAuthUi();
 
   const [ver, games, installed] = await Promise.all([
-    window.frameforge.getAppVersion().catch(() => '0.1.0'),
+    window.frameforge.getAppVersion().catch(() => '0.2.4'),
     window.frameforge.getGames(),
     window.frameforge.detectGames(),
   ]);
@@ -2034,7 +2367,9 @@ async function bootApp() {
   state.installedGames = installed || {};
 
   if (!state.gameId || !state.games.some((g) => g.id === state.gameId)) {
-    state.pendingGameId = Object.keys(state.installedGames).find((k) => k !== 'all' && state.installedGames[k]) || 'valorant';
+    state.pendingGameId =
+      Object.keys(state.installedGames).find((k) => k !== 'all' && state.installedGames[k]) ||
+      'all';
     openGamePicker(true);
   } else {
     applyGameUi();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' ipc: http://ipc.localhost https://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; img-src 'self' asset: https://asset.localhost data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
-  <title>BareFrame Beta — Windows Performance &amp; Latency Configuration</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' asset: http://asset.localhost https://asset.localhost data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://api.github.com https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <title>BareFrame Beta — Windows FPS &amp; Latency Optimizer</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,39 +12,39 @@
   <header class="titlebar" data-tauri-drag-region>
     <div class="titlebar-brand">
       <div class="logo-mark">
-        <img src="icon.png" alt="BareFrame" width="22" height="22" style="display:block;" />
+        <img src="icon.png" alt="BareFrame" width="22" height="22" class="logo-img" />
       </div>
       <span class="brand-name">BareFrame</span>
       <span id="app-beta-pill" class="beta-pill">Beta</span>
-      <span id="app-version-pill" class="version-pill">v0.2.3</span>
+      <span id="app-version-pill" class="version-pill">v0.2.4</span>
     </div>
     <div class="titlebar-right">
       <button id="btn-update-pill" class="update-pill hidden" type="button">Update available</button>
       <div id="admin-badge" class="admin-badge">Checking…</div>
       <div class="win-controls">
-        <button id="btn-min" class="win-btn" title="Minimize">&#x2014;</button>
-        <button id="btn-max" class="win-btn" title="Maximize">&#x25A1;</button>
-        <button id="btn-close" class="win-btn win-close" title="Close">&#x2715;</button>
+        <button id="btn-min" class="win-btn" type="button" aria-label="Minimize" title="Minimize">&#x2014;</button>
+        <button id="btn-max" class="win-btn" type="button" aria-label="Maximize" title="Maximize">&#x25A1;</button>
+        <button id="btn-close" class="win-btn win-close" type="button" aria-label="Close" title="Close">&#x2715;</button>
       </div>
     </div>
   </header>
 
   <div class="app-shell">
-    <!-- Translucent Sidebar -->
+    <!-- Sidebar -->
     <aside class="sidebar">
       <div class="sidebar-top">
         <button id="btn-switch-game" class="game-switcher-btn" type="button" title="Select active game profile">
           <div class="game-switcher-meta">
             <span class="game-switcher-label">Game profile</span>
-            <span id="sidebar-game-name" class="game-switcher-name">Select game…</span>
+            <span id="sidebar-game-name" class="game-switcher-name">All games</span>
           </div>
           <span class="game-switcher-action">Change</span>
         </button>
 
-        <nav class="nav-list" id="sidebar-nav">
+        <nav class="nav-list" id="sidebar-nav" aria-label="Primary navigation">
           <div id="nav-active-pill" class="nav-active-pill" aria-hidden="true"></div>
 
-          <button class="nav-item active" data-tab="overview">
+          <button class="nav-item active" data-tab="overview" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="6" height="6" rx="1.5" />
               <rect x="11" y="3" width="6" height="6" rx="1.5" />
@@ -54,7 +54,7 @@
             <span>Overview</span>
           </button>
 
-          <button class="nav-item" data-tab="tweaks">
+          <button class="nav-item" data-tab="tweaks" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="4" y1="6" x2="16" y2="6" />
               <circle cx="8" cy="6" r="2" fill="#171e2a" />
@@ -65,7 +65,7 @@
             <span id="nav-tweaks-badge" class="nav-badge">—</span>
           </button>
 
-          <button class="nav-item" data-tab="gpu3d">
+          <button class="nav-item" data-tab="gpu3d" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="10 3 17 7 10 11 3 7 10 3" />
               <polyline points="3 11 10 15 17 11" />
@@ -74,14 +74,14 @@
             <span>3D graphics</span>
           </button>
 
-          <button class="nav-item" data-tab="throttle">
+          <button class="nav-item" data-tab="throttle" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="2.5 12 6 12 8.5 5 11.5 15 14 10 17.5 10" />
             </svg>
             <span>Stress tests</span>
           </button>
 
-          <button class="nav-item" data-tab="telemetry">
+          <button class="nav-item" data-tab="telemetry" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="5" y1="15" x2="5" y2="10" />
               <line x1="10" y1="15" x2="10" y2="5" />
@@ -90,34 +90,57 @@
             <span>Statistics</span>
           </button>
 
-          <button class="nav-item" data-tab="boost">
+          <button class="nav-item" data-tab="boost" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="6 4 16 10 6 16 6 4" />
             </svg>
             <span>Background apps</span>
           </button>
+
+          <button class="nav-item" data-tab="safety" type="button">
+            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 2.5l6 2.4v4.7c0 4-2.5 6.8-6 8-3.5-1.2-6-4-6-8V4.9l6-2.4z" />
+              <polyline points="7.5 10.2 9.3 12 12.8 8.4" />
+            </svg>
+            <span>Safety &amp; undo</span>
+          </button>
+
+          <button class="nav-item" data-tab="account" type="button">
+            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="7" r="3.2" />
+              <path d="M4.2 16.5c1.2-2.6 3.3-3.9 5.8-3.9s4.6 1.3 5.8 3.9" />
+            </svg>
+            <span id="nav-account-label">Account</span>
+            <span id="nav-account-badge" class="nav-badge">Optional</span>
+          </button>
         </nav>
       </div>
 
       <div class="sidebar-footer">
-        <div class="vanguard-pill">Works with Vanguard, FACEIT &amp; EAC</div>
-        <button id="btn-tip-sidebar" class="btn-tip btn-sm">Support on Ko-fi</button>
-        <button id="btn-open-backups" class="btn-ghost btn-sm">Backup folder</button>
+        <button id="btn-sidebar-account" class="account-pill-btn" type="button">
+          <span class="account-pill-dot" id="sidebar-account-dot" aria-hidden="true"></span>
+          <span class="account-pill-text" id="sidebar-account-text">Sign in · Sync presets</span>
+        </button>
+        <div class="vanguard-pill">Local OS settings · No process injection</div>
+        <div class="sidebar-footer-btns">
+          <button id="btn-tip-sidebar" class="btn-tip btn-sm" type="button">Ko-fi</button>
+          <button id="btn-open-backups" class="btn-ghost btn-sm" type="button">Backups</button>
+        </div>
       </div>
     </aside>
 
     <!-- Main Scrollable Workspace -->
     <main class="content" id="main-content">
-      <!-- SYSTEM TAB -->
+      <!-- OVERVIEW TAB -->
       <section id="tab-overview" class="tab-panel active">
         <div class="panel-header">
           <div>
             <h1 id="overview-title">Overview</h1>
-            <p id="overview-subtitle" class="subtitle">Automatic Restore Point and 24 reversible Windows, input, network, and GPU settings</p>
+            <p id="overview-subtitle" class="subtitle">Automatic Restore Point and 28 reversible Windows, input, network, and GPU settings</p>
           </div>
           <div class="header-actions">
-            <button id="btn-rescan" class="btn-secondary">Refresh</button>
-            <button id="btn-quick-opt" class="btn-ghost">View settings</button>
+            <button id="btn-rescan" class="btn-secondary" type="button">Refresh</button>
+            <button id="btn-quick-opt" class="btn-ghost" type="button">Explore 28 tweaks</button>
           </div>
         </div>
 
@@ -125,7 +148,7 @@
         <div class="card hero-opt-card">
           <div class="hero-opt-left">
             <div>
-              <div class="score-kicker">System status</div>
+              <div class="score-kicker">Configuration readiness</div>
               <div class="score-readout-row">
                 <span id="score-num" class="score-num">--</span>
                 <span class="score-denom">/100</span>
@@ -136,7 +159,7 @@
             </div>
             <div>
               <div id="score-verdict" class="score-verdict">Checking system…</div>
-              <div id="score-sub" class="score-sub">Checking 24 Windows, input, network &amp; GPU settings</div>
+              <div id="score-sub" class="score-sub">Checking 28 Windows, input, network &amp; GPU settings</div>
             </div>
           </div>
 
@@ -144,24 +167,24 @@
             <div id="hero-idle-state">
               <h2 class="hero-cta-title">Apply recommended settings</h2>
               <p id="hero-cta-desc" class="hero-cta-desc">
-                Creates a System Restore Point and registry backups first, then configures thread scheduling, system timers, power plan, USB/Ethernet power saving, GPU MSI-X, Memory Compression, NVIDIA Instant Replay, and game display settings.
+                Creates a System Restore Point and parallel registry/config backups first, then batches thread scheduling, CPU idle/boost policy, CSRSS raw-input priority, DXGKrnl latency tolerances, MSI-X interrupts, and display settings in a single fast pass.
               </p>
               <label class="hero-vbs-toggle" for="chk-hero-vbs">
                 <div>
                   <div class="hero-vbs-title-row">
-                    <strong>Turn off Memory Integrity (VBS)</strong>
-                    <span class="pill-opt">+10–18% CPU FPS</span>
+                    <strong>Also turn off Memory Integrity (VBS)</strong>
+                    <span class="pill-opt">Optional · off by default</span>
                   </div>
-                  <div id="hero-vbs-sub" class="hero-vbs-sub">Keeps TPM 2.0 &amp; Secure Boot on. Pauses WSL2/Hyper-V until restored.</div>
+                  <div id="hero-vbs-sub" class="hero-vbs-sub">Keeps TPM 2.0 &amp; Secure Boot enabled. Pauses WSL2, Hyper-V &amp; Docker until restored.</div>
                 </div>
                 <span class="apple-switch">
-                  <input type="checkbox" id="chk-hero-vbs" checked />
+                  <input type="checkbox" id="chk-hero-vbs" />
                   <span class="switch-track"><span class="switch-thumb"></span></span>
                 </span>
               </label>
               <div class="hero-btn-row">
-                <button id="btn-hero-optimize" class="btn-hero-big">Apply recommended</button>
-                <button id="btn-hero-revert" class="btn-danger-outline">Restore defaults</button>
+                <button id="btn-hero-optimize" class="btn-hero-big" type="button">Apply recommended (24)</button>
+                <button id="btn-hero-revert" class="btn-danger-outline" type="button">Restore defaults</button>
               </div>
             </div>
 
@@ -172,7 +195,7 @@
                 <span id="hero-progress-pct" class="progress-pct">0%</span>
               </div>
               <div class="progress-track">
-                <div id="hero-progress-fill" class="progress-fill" style="width:0%"></div>
+                <div id="hero-progress-fill" class="progress-fill"></div>
               </div>
               <div id="hero-progress-step" class="progress-step">Preparing…</div>
             </div>
@@ -187,9 +210,9 @@
               <div class="subtitle" id="hero-results-sub">All selected settings applied with backups saved.</div>
             </div>
             <div class="header-actions">
-              <button id="btn-results-bios" class="btn-secondary btn-sm">BIOS guide</button>
-              <button id="btn-results-tip" class="btn-tip btn-sm">Support</button>
-              <button id="btn-results-reboot" class="btn-primary btn-sm">Restart now</button>
+              <button id="btn-results-bios" class="btn-secondary btn-sm" type="button">BIOS guide</button>
+              <button id="btn-results-tip" class="btn-tip btn-sm" type="button">Support</button>
+              <button id="btn-results-reboot" class="btn-primary btn-sm" type="button">Restart now</button>
             </div>
           </div>
           <div id="hero-results-list" class="results-list"></div>
@@ -211,7 +234,7 @@
         <!-- Recommendations -->
         <div class="card">
           <div class="card-header-row">
-            <div class="card-title">Recommendations</div>
+            <div class="card-title">Detected opportunities</div>
             <span id="bottleneck-count" class="pill-neutral">Checking…</span>
           </div>
           <div id="bottlenecks-list" class="bottlenecks-list">
@@ -225,12 +248,36 @@
         <div class="panel-header">
           <div>
             <h1>Performance</h1>
-            <p class="subtitle">Creates a System Restore Point and registry backups automatically before applying</p>
+            <p class="subtitle">28 reversible OS, scheduler, input, network &amp; GPU tweaks — applied in one fast batch</p>
           </div>
           <div class="header-actions">
-            <button id="btn-select-safe" class="btn-ghost">Recommended (20)</button>
-            <button id="btn-revert-all" class="btn-danger-outline">Restore defaults</button>
-            <button id="btn-apply-tweaks" class="btn-primary">Apply</button>
+            <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (24)</button>
+            <button id="btn-revert-all" class="btn-danger-outline" type="button">Restore defaults</button>
+            <button id="btn-apply-tweaks" class="btn-primary" type="button">Apply selected (24)</button>
+          </div>
+        </div>
+
+        <!-- Search & Category Explorer Controls -->
+        <div class="explorer-bar card">
+          <div class="explorer-search-row">
+            <div class="search-input-wrap">
+              <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.5" />
+                <line x1="13.2" y1="13.2" x2="17" y2="17" />
+              </svg>
+              <input id="tweak-search-input" class="search-input" type="search" placeholder="Search 28 tweaks by name, registry key, or undo behavior…" autocomplete="off" aria-label="Search performance tweaks" />
+            </div>
+            <span id="tweak-filter-summary" class="explorer-count mono tabular">28 shown</span>
+          </div>
+          <div id="tweak-filter-chips" class="explorer-chips" role="tablist" aria-label="Filter tweaks by group">
+            <button type="button" class="filter-chip active" data-group="ALL">All (28)</button>
+            <button type="button" class="filter-chip" data-group="CPU &amp; power">CPU &amp; power</button>
+            <button type="button" class="filter-chip" data-group="Input &amp; USB">Input &amp; USB</button>
+            <button type="button" class="filter-chip" data-group="Hardware &amp; network">Hardware &amp; network</button>
+            <button type="button" class="filter-chip" data-group="Game &amp; graphics">Game &amp; graphics</button>
+            <button type="button" class="filter-chip" data-group="Windows debloat">Windows debloat</button>
+            <button type="button" class="filter-chip" data-group="Memory &amp; security">Memory &amp; security</button>
+            <button type="button" class="filter-chip" data-group="OPTIONAL">Optional only (4)</button>
           </div>
         </div>
 
@@ -244,7 +291,7 @@
                 <div class="card-title">Standby RAM &amp; shader cache</div>
                 <div class="subtitle">Purges cached Windows standby memory and clears stale DirectX, GPU, and Temp files</div>
               </div>
-              <span id="cleaner-ram-pill" class="pill-blue">Ready</span>
+              <span id="cleaner-ram-pill" class="pill-ok">Ready</span>
             </div>
             <div class="toolkit-stats">
               <div class="toolkit-stat">
@@ -258,7 +305,7 @@
             </div>
             <div class="toolkit-actions">
               <button id="btn-purge-standby" type="button" class="btn-secondary btn-sm">Purge standby RAM</button>
-              <button id="btn-clean-all" type="button" class="btn-blue-solid btn-sm">Clean RAM &amp; caches</button>
+              <button id="btn-clean-all" type="button" class="btn-primary btn-sm">Clean RAM &amp; caches</button>
             </div>
             <div id="cleaner-status-msg" class="gpu3d-status-msg hidden"></div>
           </div>
@@ -276,13 +323,13 @@
               </div>
             </div>
             <div id="dns-list" class="dns-list">
-              <div class="empty-state" style="padding:14px;">Select Test DNS to benchmark Cloudflare, Google, Quad9, and OpenDNS.</div>
+              <div class="empty-state empty-state-compact">Select Test DNS to benchmark Cloudflare, Google, Quad9, and OpenDNS.</div>
             </div>
             <div id="dns-status-msg" class="gpu3d-status-msg hidden"></div>
           </div>
         </div>
 
-        <!-- BIOS & UEFI BOOT SECTION (at bottom of Performance) -->
+        <!-- BIOS & UEFI BOOT SECTION -->
         <div id="bios-section-card" class="card bios-perf-card">
           <div class="card-header-row">
             <div>
@@ -290,8 +337,8 @@
               <div class="subtitle">Hardware-level XMP/EXPO, power limits, and Resizable BAR settings for your detected board</div>
             </div>
             <div class="header-actions">
-              <span id="bios-key-pill" class="pill-blue">Del / F2</span>
-              <button id="btn-reboot-bios" class="btn-secondary btn-sm">Restart to BIOS</button>
+              <span id="bios-key-pill" class="pill-neutral">Del / F2</span>
+              <button id="btn-reboot-bios" class="btn-secondary btn-sm" type="button">Restart to BIOS</button>
             </div>
           </div>
           <p class="muted-note">BIOS settings cannot be changed from Windows, and kernel MSR drivers are blocked by anti-cheat systems. Recommended settings for your board:</p>
@@ -321,18 +368,17 @@
             <p id="gpu3d-subtitle" class="subtitle">Automatically configured for your detected graphics hardware and selected game</p>
           </div>
           <div class="header-actions">
-            <span id="gpu3d-vendor-pill" class="pill-blue">Detecting GPU…</span>
+            <span id="gpu3d-vendor-pill" class="pill-ok">Detecting GPU…</span>
             <div class="gpu3d-vendor-tabs hidden" id="gpu3d-vendor-tabs" role="tablist" aria-label="Detected graphics adapters"></div>
             <button id="btn-gpu3d-refresh" class="btn-secondary btn-sm" type="button">Refresh</button>
           </div>
         </div>
 
-        <!-- Detected Driver Status Bar -->
         <div class="card gpu3d-status-card">
           <div class="gpu3d-status-left">
             <div class="gpu3d-status-title-row">
               <span class="card-title" id="gpu3d-gpu-name">Detecting graphics adapter…</span>
-              <span id="gpu3d-detected-badge" class="pill-blue">Auto-detected</span>
+              <span id="gpu3d-detected-badge" class="pill-ok">Auto-detected</span>
               <span id="gpu3d-active-pill" class="pill-neutral">Driver default</span>
             </div>
             <div id="gpu3d-driver-meta" class="subtitle">Checking NVIDIA, AMD, and Intel driver interfaces…</div>
@@ -340,7 +386,6 @@
           <span class="pill-neutral" id="gpu3d-scope-badge">Global Settings</span>
         </div>
 
-        <!-- Subtle game-switch adaptation banner (only shown when active game adjusts settings) -->
         <div id="gpu3d-diff-banner" class="card gpu3d-diff-banner hidden">
           <div>
             <strong id="gpu3d-diff-title">Game-specific adjustments available</strong>
@@ -349,10 +394,8 @@
           <button id="btn-gpu3d-diff-apply" class="btn-primary btn-sm" type="button">Apply for game</button>
         </div>
 
-        <!-- 4 Presets Grid: Ultra low, Low, Stock, Native -->
         <div class="gpu3d-presets-grid" id="gpu3d-presets-grid"></div>
 
-        <!-- Selected Preset Settings Table & Apply Bar -->
         <div class="card">
           <div class="card-header-row">
             <div>
@@ -377,12 +420,11 @@
             <p class="subtitle">Test sustained CPU clocks, GPU render stability, RAM bandwidth, and system latency</p>
           </div>
           <div class="header-actions">
-            <button id="btn-run-all-stress" class="btn-primary">Run all tests</button>
+            <button id="btn-run-all-stress" class="btn-primary" type="button">Run all tests</button>
           </div>
         </div>
 
         <div class="stress-grid">
-          <!-- 1. CPU Stress Test -->
           <div class="card stress-card">
             <div class="card-header-row">
               <div>
@@ -391,7 +433,7 @@
               </div>
               <div class="header-actions">
                 <span id="throttle-verdict-pill" class="pill-neutral">Not run</span>
-                <button id="btn-run-throttle" class="btn-secondary btn-sm">Run CPU</button>
+                <button id="btn-run-throttle" class="btn-secondary btn-sm" type="button">Run CPU</button>
               </div>
             </div>
             <div id="throttle-chart-wrap" class="chart-wrap">
@@ -400,7 +442,6 @@
             <div id="throttle-summary" class="throttle-summary"></div>
           </div>
 
-          <!-- 2. GPU Stress Test -->
           <div class="card stress-card">
             <div class="card-header-row">
               <div>
@@ -409,7 +450,7 @@
               </div>
               <div class="header-actions">
                 <span id="gpu-stress-verdict" class="pill-neutral">Not run</span>
-                <button id="btn-run-gpu-stress" class="btn-secondary btn-sm">Run GPU</button>
+                <button id="btn-run-gpu-stress" class="btn-secondary btn-sm" type="button">Run GPU</button>
               </div>
             </div>
             <div class="gpu-canvas-box">
@@ -425,7 +466,6 @@
             <div id="gpu-stress-summary" class="throttle-summary"></div>
           </div>
 
-          <!-- 3. RAM Stress Test -->
           <div class="card stress-card">
             <div class="card-header-row">
               <div>
@@ -434,7 +474,7 @@
               </div>
               <div class="header-actions">
                 <span id="ram-stress-verdict" class="pill-neutral">Not run</span>
-                <button id="btn-run-ram-stress" class="btn-secondary btn-sm">Run RAM</button>
+                <button id="btn-run-ram-stress" class="btn-secondary btn-sm" type="button">Run RAM</button>
               </div>
             </div>
             <div id="ram-stress-chart" class="chart-wrap">
@@ -443,7 +483,6 @@
             <div id="ram-stress-summary" class="throttle-summary"></div>
           </div>
 
-          <!-- 4. System & Network Latency Test -->
           <div class="card stress-card">
             <div class="card-header-row">
               <div>
@@ -452,7 +491,7 @@
               </div>
               <div class="header-actions">
                 <span id="latency-stress-verdict" class="pill-neutral">Not run</span>
-                <button id="btn-run-latency-stress" class="btn-secondary btn-sm">Run latency</button>
+                <button id="btn-run-latency-stress" class="btn-secondary btn-sm" type="button">Run latency</button>
               </div>
             </div>
             <div id="latency-stress-chart" class="chart-wrap">
@@ -471,7 +510,7 @@
             <p id="telemetry-subtitle" class="subtitle">Reads local VALORANT ShooterGame*.log files directly on this PC</p>
           </div>
           <div class="header-actions">
-            <button id="btn-refresh-telemetry" class="btn-secondary">Refresh</button>
+            <button id="btn-refresh-telemetry" class="btn-secondary" type="button">Refresh</button>
           </div>
         </div>
         <div id="telemetry-game-notice" class="card telemetry-notice hidden"></div>
@@ -482,7 +521,7 @@
             <strong id="telemetry-tip-headline">Higher average frame rate recorded across local sessions.</strong>
             <span class="tip-banner-sub">BareFrame is MIT open-source with no paywalls. Optional Ko-fi tips help cover code signing and maintenance.</span>
           </div>
-          <button id="btn-tip-banner" class="btn-tip btn-sm">Support on Ko-fi</button>
+          <button id="btn-tip-banner" class="btn-tip btn-sm" type="button">Support on Ko-fi</button>
         </div>
 
         <div class="card">
@@ -494,7 +533,7 @@
         </div>
 
         <div class="card">
-          <div class="card-title" style="margin-bottom:10px;">Recorded sessions</div>
+          <div class="card-title card-title-spaced">Recorded sessions</div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
@@ -525,10 +564,10 @@
             <p class="subtitle">Close unnecessary background apps to free memory and CPU cycles before playing</p>
           </div>
           <div class="header-actions">
-            <button id="btn-scan-hogs" class="btn-secondary">Refresh</button>
-            <button id="btn-boost-standby" class="btn-ghost">Purge standby RAM</button>
-            <button id="btn-purge-hogs" class="btn-primary">Close selected</button>
-            <button id="btn-launch-val" class="btn-blue-solid">Launch game</button>
+            <button id="btn-scan-hogs" class="btn-secondary" type="button">Refresh</button>
+            <button id="btn-boost-standby" class="btn-ghost" type="button">Purge standby RAM</button>
+            <button id="btn-purge-hogs" class="btn-primary" type="button">Close selected</button>
+            <button id="btn-launch-val" class="btn-secondary" type="button">Launch game</button>
           </div>
         </div>
 
@@ -543,14 +582,214 @@
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Memory in use</div>
-            <div class="kpi-val accent-blue" id="boost-reclaim-mb">-- MB</div>
+            <div class="kpi-val accent-orange" id="boost-reclaim-mb">-- MB</div>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-title" style="margin-bottom:10px;">Running background apps</div>
+          <div class="card-title card-title-spaced">Running background apps</div>
           <div id="boost-list" class="boost-list">
             <div class="empty-state">Checking running apps…</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SAFETY & UNDO TAB -->
+      <section id="tab-safety" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h1>Safety &amp; undo</h1>
+            <p class="subtitle">Plain-language overview of what BareFrame modifies, how backups work, and how to roll back anytime</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-safety-backups" class="btn-secondary" type="button">Open backup folder</button>
+            <button id="btn-safety-revert" class="btn-danger-outline" type="button">Restore defaults</button>
+          </div>
+        </div>
+
+        <div class="safety-grid">
+          <div class="card safety-card">
+            <div class="card-title card-title-spaced">What BareFrame changes &amp; how to undo it</div>
+            <p class="safety-copy">
+              BareFrame modifies documented Windows system settings — including registry keys, background services, active power plan parameters, USB/PCIe interrupt policies, and local game config files. It never injects DLLs, never installs kernel drivers, and never modifies game executables.
+            </p>
+            <ul class="safety-list">
+              <li><strong>Automatic snapshots first:</strong> Before applying tweaks, BareFrame creates a Windows System Restore Point and exports timestamped <code>.reg</code> &amp; game config backups to <code>Documents\BareFrame\backups\</code>.</li>
+              <li><strong>One-click Restore Defaults:</strong> Every tweak in BareFrame has a dedicated revert script that restores stock Windows values.</li>
+              <li><strong>Optional tweaks stay off by default:</strong> The 4 optional settings (Memory Integrity / VBS, Memory Compression, Sticky/Filter hotkeys, and Game Bar removal) are off until you explicitly opt in.</li>
+            </ul>
+          </div>
+
+          <div class="card safety-card safety-recovery-card">
+            <div class="card-header-row">
+              <div class="card-title">If something goes wrong</div>
+              <span class="pill-opt">3 recovery paths</span>
+            </div>
+            <ol class="safety-steps">
+              <li>Select <strong>Restore defaults</strong> in BareFrame (Overview, Performance, or right above) and restart Windows once.</li>
+              <li>Or run <code>rstrui.exe</code> in Windows to roll back to the automatic <strong>BareFrame Pre-Optimization</strong> System Restore Point, or double-click any exported <code>.reg</code> file inside <code>Documents\BareFrame\backups\</code>.</li>
+              <li>If anything behaves unexpectedly on your hardware, report it on GitHub Issues with your Activity log so we can reproduce and fix it.</li>
+            </ol>
+            <div class="safety-actions-row">
+              <button id="btn-safety-issue" class="btn-secondary btn-sm" type="button">Open a GitHub issue</button>
+              <button id="btn-safety-policy" class="btn-ghost btn-sm" type="button">Code-signing policy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card safety-note-card">
+          <div class="card-header-row">
+            <div class="card-title">Security &amp; code-signing transparency</div>
+            <span class="pill-ok">Hardened build</span>
+          </div>
+          <p class="safety-copy">
+            BareFrame runs locally with a strict Content Security Policy, private per-user script staging, allowlisted HTTPS links, and SHA-256 checksum verification on GitHub Release updates. Open-source code signing via SignPath Foundation is currently <strong>application pending</strong> — only download builds from official GitHub Releases.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-title card-title-spaced">Frequently asked questions</div>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary class="faq-q"><span>Will BareFrame trigger anti-cheat bans?</span><span class="expand-symbol" aria-hidden="true"></span></summary>
+              <p class="faq-a">BareFrame does not inject into, hook, read memory from, or modify any game or anti-cheat process. It only configures documented Windows OS settings, driver profiles, and local configuration files. Always follow your game's terms of service.</p>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q"><span>Does BareFrame weaken Windows security?</span><span class="expand-symbol" aria-hidden="true"></span></summary>
+              <p class="faq-a">Default tweaks keep Windows Defender, Firewall, UAC, TPM 2.0, Secure Boot, and Memory Integrity (VBS) active. Turning off VBS is strictly optional and unchecked by default.</p>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q"><span>Do I need an account to use BareFrame?</span><span class="expand-symbol" aria-hidden="true"></span></summary>
+              <p class="faq-a">No. Every optimization, stress test, and cleaner tool works offline without signing in. Signing in on the Account tab is completely optional and only used to save or sync your tweak &amp; 3D presets across PCs.</p>
+            </details>
+            <details class="faq-item">
+              <summary class="faq-q"><span>Why did optimization become much faster in this release?</span><span class="expand-symbol" aria-hidden="true"></span></summary>
+              <p class="faq-a">BareFrame now exports registry &amp; config backups in parallel native Rust threads and executes all selected tweaks inside a single streamed PowerShell session instead of spawning 25+ separate processes.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACCOUNT TAB (OPTIONAL SIGN IN / SIGN UP + PRESET SYNC) -->
+      <section id="tab-account" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h1>Account &amp; preset sync</h1>
+            <p class="subtitle">Optional sign-in to save your game profile, selected tweaks, and 3D preset — or export an encrypted sync code</p>
+          </div>
+          <div class="header-actions">
+            <span id="auth-engine-badge" class="pill-ok">AES-256-GCM Vault</span>
+            <button id="btn-auth-web" class="btn-ghost btn-sm" type="button">Website account page</button>
+          </div>
+        </div>
+
+        <div class="auth-layout">
+          <!-- Left: Sign In / Create Account OR Signed-in Profile Card -->
+          <div class="card auth-main-card">
+            <div id="auth-guest-view">
+              <div class="auth-mode-tabs" role="tablist" aria-label="Authentication mode">
+                <button id="tab-btn-signin" class="auth-mode-tab active" type="button" role="tab" aria-selected="true">Sign in</button>
+                <button id="tab-btn-signup" class="auth-mode-tab" type="button" role="tab" aria-selected="false">Create account</button>
+              </div>
+
+              <form id="app-auth-form" class="auth-form" novalidate>
+                <div id="auth-name-field" class="form-field hidden">
+                  <label class="form-label" for="auth-display-name">Display name <span class="form-optional">(optional)</span></label>
+                  <input id="auth-display-name" class="form-input" type="text" maxlength="40" autocomplete="nickname" placeholder="e.g. TenZRig" />
+                </div>
+
+                <div class="form-field">
+                  <label class="form-label" for="auth-email">Email address</label>
+                  <input id="auth-email" class="form-input" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required />
+                </div>
+
+                <div class="form-field">
+                  <div class="form-label-row">
+                    <label class="form-label" for="auth-password">Password</label>
+                    <button id="btn-toggle-pw" class="pw-toggle-btn" type="button">Show</button>
+                  </div>
+                  <input id="auth-password" class="form-input" type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Minimum 8 characters" required />
+                  <div id="auth-pw-meter" class="pw-meter hidden">
+                    <div class="pw-meter-bars">
+                      <span class="pw-bar" id="pw-bar-1"></span>
+                      <span class="pw-bar" id="pw-bar-2"></span>
+                      <span class="pw-bar" id="pw-bar-3"></span>
+                      <span class="pw-bar" id="pw-bar-4"></span>
+                    </div>
+                    <span id="auth-pw-label" class="pw-meter-label">Enter a password</span>
+                  </div>
+                </div>
+
+                <div id="auth-status-banner" class="auth-alert hidden" role="status"></div>
+
+                <button id="btn-auth-submit" class="btn-primary auth-submit-btn" type="submit">Sign in</button>
+              </form>
+
+              <div class="auth-divider"><span>or continue with</span></div>
+              <div class="oauth-row">
+                <button id="btn-oauth-github" class="btn-secondary oauth-btn" type="button">GitHub</button>
+                <button id="btn-oauth-discord" class="btn-secondary oauth-btn" type="button">Discord</button>
+              </div>
+              <p class="auth-footnote">
+                Passwords are never stored in plaintext. Local accounts derive keys with <code>PBKDF2-HMAC-SHA256</code> (210,000 iterations) and encrypt presets with <code>AES-256-GCM</code>.
+              </p>
+            </div>
+
+            <!-- Signed-in Account View -->
+            <div id="auth-signedin-view" class="hidden">
+              <div class="account-head">
+                <div class="account-avatar" id="account-avatar-initials">BF</div>
+                <div class="account-meta">
+                  <div class="account-name-row">
+                    <strong id="account-display-name">Player</strong>
+                    <span class="pill-ok" id="account-mode-pill">Signed in</span>
+                  </div>
+                  <div id="account-email-readout" class="subtitle mono"></div>
+                </div>
+                <button id="btn-auth-signout" class="btn-ghost btn-sm" type="button">Sign out</button>
+              </div>
+
+              <div class="preset-sync-box">
+                <div class="card-header-row">
+                  <div>
+                    <div class="card-title">Saved optimization preset</div>
+                    <div id="account-preset-meta" class="subtitle">No preset saved yet.</div>
+                  </div>
+                  <span id="account-preset-pill" class="pill-neutral">Empty</span>
+                </div>
+                <div class="preset-sync-actions">
+                  <button id="btn-save-preset" class="btn-primary btn-sm" type="button">Save current selection</button>
+                  <button id="btn-load-preset" class="btn-secondary btn-sm" type="button">Load saved selection</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Portable Encrypted Sync Code (`BF1.`) -->
+          <div class="card auth-sync-card">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">Portable encrypted sync code</div>
+                <div class="subtitle">Copy your preset between bareframe.github.io and any PC — encrypted with AES-256-GCM</div>
+              </div>
+              <span class="pill-neutral mono">BF1</span>
+            </div>
+
+            <div class="form-field">
+              <label class="form-label" for="sync-passphrase">Sync passphrase (min 6 chars)</label>
+              <input id="sync-passphrase" class="form-input" type="password" maxlength="128" placeholder="Passphrase used to encrypt / decrypt" />
+            </div>
+
+            <div class="form-field">
+              <label class="form-label" for="sync-code-box">Encrypted <code>BF1.</code> preset bundle</label>
+              <textarea id="sync-code-box" class="form-textarea mono" rows="4" placeholder="Generate a code from your current tweaks &amp; 3D preset, or paste a BF1... code from the website here."></textarea>
+            </div>
+
+            <div class="preset-sync-actions">
+              <button id="btn-export-sync" class="btn-secondary btn-sm" type="button">Generate &amp; copy code</button>
+              <button id="btn-import-sync" class="btn-primary btn-sm" type="button">Decrypt &amp; load code</button>
+            </div>
+            <div id="sync-status-msg" class="gpu3d-status-msg hidden"></div>
           </div>
         </div>
       </section>
@@ -561,10 +800,10 @@
   <div id="game-picker-overlay" class="game-picker-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="game-picker-title">
     <div class="game-picker-inner">
       <div class="game-picker-head">
-        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Beta (v0.2.3)</div>
+        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Beta (v0.2.4)</div>
         <h1 id="game-picker-title">Choose a game profile</h1>
         <p class="game-picker-sub">
-          BareFrame tailors CPU priority, Windows Security exclusions, display settings, and Background apps protection for your selected game. You can switch anytime from the sidebar.
+          Start with <strong>All games (global)</strong> for universal PC gaming optimizations, or pick a specific competitive title to tailor CPU priority, Defender exclusions, and display config. Switch anytime from the sidebar.
         </p>
       </div>
 
@@ -574,7 +813,7 @@
         <div id="game-picker-selected-note" class="game-picker-note">Select a game profile to continue.</div>
         <div class="game-picker-actions">
           <button id="btn-game-picker-cancel" class="btn-ghost hidden" type="button">Cancel</button>
-          <button id="btn-game-picker-confirm" class="btn-blue-solid" type="button" disabled>Continue</button>
+          <button id="btn-game-picker-confirm" class="btn-primary" type="button" disabled>Continue</button>
         </div>
       </div>
     </div>
@@ -586,8 +825,8 @@
       <h2 id="modal-title">Confirm Action</h2>
       <p id="modal-body"></p>
       <div class="modal-actions">
-        <button id="modal-cancel" class="btn-ghost">Cancel</button>
-        <button id="modal-confirm" class="btn-primary">Confirm</button>
+        <button id="modal-cancel" class="btn-ghost" type="button">Cancel</button>
+        <button id="modal-confirm" class="btn-primary" type="button">Confirm</button>
       </div>
     </div>
   </div>
@@ -597,18 +836,18 @@
     <div class="modal update-modal">
       <h2 id="update-modal-title">Update Available</h2>
       <p id="update-modal-body">A newer build of BareFrame is available on GitHub Releases.</p>
-      <div id="update-progress-wrap" class="hidden" style="margin-bottom:14px;">
-        <div class="progress-top-row" style="margin-bottom:6px;">
-          <span id="update-progress-text" style="font-size:12px;color:#9ca5b7;">Downloading…</span>
-          <span id="update-progress-pct" class="progress-pct" style="font-size:14px;">0%</span>
+      <div id="update-progress-wrap" class="update-progress-wrap hidden">
+        <div class="progress-top-row update-progress-top">
+          <span id="update-progress-text" class="update-progress-text">Downloading…</span>
+          <span id="update-progress-pct" class="progress-pct update-progress-pct">0%</span>
         </div>
         <div class="progress-track">
-          <div id="update-progress-fill" class="progress-fill" style="width:0%"></div>
+          <div id="update-progress-fill" class="progress-fill"></div>
         </div>
       </div>
       <div class="modal-actions">
-        <button id="btn-update-later" class="btn-ghost">Later</button>
-        <button id="btn-update-install" class="btn-blue-solid">Download &amp; Install</button>
+        <button id="btn-update-later" class="btn-ghost" type="button">Later</button>
+        <button id="btn-update-install" class="btn-primary" type="button">Download &amp; Install</button>
       </div>
     </div>
   </div>
@@ -618,18 +857,18 @@
     <div class="modal tip-modal">
       <h2 id="tip-modal-title">Support BareFrame</h2>
       <p id="tip-modal-body">
-        BareFrame is free and MIT open-source with no paywalls, accounts, or ads. Optional Ko-fi tips (0% platform fee) help cover Windows code-signing and ongoing hardware testing.
+        BareFrame is free and MIT open-source with no paywalls or ads. Optional Ko-fi tips (0% platform fee) help cover Windows code-signing and ongoing hardware testing.
       </p>
       <div class="tip-btn-grid">
-        <button id="btn-tip-kofi" class="btn-blue-solid">Support on Ko-fi (0% Fee)</button>
-        <button id="btn-tip-gh" class="btn-ghost">View / Star on GitHub</button>
+        <button id="btn-tip-kofi" class="btn-primary" type="button">Support on Ko-fi (0% Fee)</button>
+        <button id="btn-tip-gh" class="btn-ghost" type="button">View / Star on GitHub</button>
       </div>
       <div class="tip-modal-footer">
         <label class="tip-optout">
           <input type="checkbox" id="chk-tip-optout" />
           <span>Do not show this again automatically</span>
         </label>
-        <button id="btn-tip-close" class="btn-ghost btn-sm">Close</button>
+        <button id="btn-tip-close" class="btn-ghost btn-sm" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -644,7 +883,7 @@
       </div>
       <div class="bottom-update-actions" id="bottom-update-actions">
         <button id="btn-bottom-update-dismiss" class="btn-ghost btn-sm" type="button">Later</button>
-        <button id="btn-bottom-install-update" class="btn-blue-solid btn-sm" type="button">Install Update</button>
+        <button id="btn-bottom-install-update" class="btn-primary btn-sm" type="button">Install Update</button>
       </div>
     </div>
     <div id="bottom-update-prog" class="bottom-update-prog hidden">
@@ -653,7 +892,7 @@
         <span id="bottom-update-pct">0%</span>
       </div>
       <div class="bottom-update-rail">
-        <div id="bottom-update-fill" class="bottom-update-fill" style="width:0%"></div>
+        <div id="bottom-update-fill" class="bottom-update-fill"></div>
       </div>
     </div>
   </div>
@@ -661,6 +900,8 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="tauri-bridge.js"></script>
+  <script src="auth-config.js"></script>
+  <script src="auth.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

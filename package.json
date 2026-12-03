@@ -1,7 +1,7 @@
 {
   "name": "bareframe",
   "productName": "BareFrame",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Native Rust Windows Performance, 3D Graphics & Latency Optimizer for Competitive PC Gamers",
   "author": "BareFrame",
   "license": "MIT",

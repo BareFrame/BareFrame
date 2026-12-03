@@ -45,9 +45,12 @@ pub struct AuditStatus {
     pub mmcss_scheduler: bool,
     pub kernel_timer: bool,
     pub power_plan: bool,
+    pub cpu_idle_states: bool,
+    pub audio_mmcss_lowlat: bool,
     // 2. Input & USB
     pub raw_mouse_input: bool,
     pub hid_queue_size: bool,
+    pub csrss_priority: bool,
     pub accessibility_hotkeys: bool,
     pub usb_power: bool,
     // 3. Hardware & network
@@ -58,6 +61,7 @@ pub struct AuditStatus {
     // 4. Game & graphics
     pub gpu_msi: bool,
     pub hags_flip_model: bool,
+    pub dxgkrnl_frame_latency: bool,
     pub user_gaming: bool,
     pub game_config: bool,
     pub nvidia_shadowplay: bool,
@@ -348,18 +352,35 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         _ => "Riot Games|VALORANT",
     };
 
+    // Native Win32 & registry GPU detection (<1 ms) so non-NVIDIA PCs skip nvidia-smi completely
+    let is_laptop = detect_laptop_native();
+    let (resolution, refresh_rate) = detect_display_native();
+    let gpu_det = crate::gpu3d::detect_gpu_driver();
+    let has_nvidia = gpu_det.detected_vendor == "nvidia"
+        || gpu_det.gpus.iter().any(|g| g.vendor == "nvidia");
+
     let (nvsmi_res, power_res, wmi_probe) = std::thread::scope(|s| {
-        let h_nv = s.spawn(|| {
-            let temp = run_cmd("nvidia-smi", &["--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"]);
-            let bar = run_cmd("nvidia-smi", &["-q", "-d", "MEMORY"]);
-            (temp, bar)
+        let h_nv_temp = s.spawn(move || {
+            if has_nvidia {
+                run_cmd("nvidia-smi", &["--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"])
+            } else {
+                crate::util::CmdResult { stdout: String::new(), stderr: String::new(), code: 0 }
+            }
+        });
+        let h_nv_bar = s.spawn(move || {
+            if has_nvidia {
+                run_cmd("nvidia-smi", &["-q", "-d", "MEMORY"])
+            } else {
+                crate::util::CmdResult { stdout: String::new(), stderr: String::new(), code: 0 }
+            }
         });
 
-        let h_pwr = s.spawn(|| {
-            let active = run_cmd("powercfg.exe", &["/getactivescheme"]);
-            let usb = run_cmd("powercfg.exe", &["/query", "SCHEME_CURRENT", "2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226"]);
-            let pcie = run_cmd("powercfg.exe", &["/query", "SCHEME_CURRENT", "501a4d13-42af-4429-9fd1-a8218c268e20", "ee12f906-d277-404b-b6da-e5fa1a576df5"]);
-            (active, usb, pcie)
+        let h_pwr_act = s.spawn(|| run_cmd("powercfg.exe", &["/getactivescheme"]));
+        let h_pwr_usb = s.spawn(|| {
+            run_cmd("powercfg.exe", &["/query", "SCHEME_CURRENT", "2a737441-1930-4402-8d77-b2bebba308a3", "48e6b7a6-50f5-4782-a5d4-53bb8f07e226"])
+        });
+        let h_pwr_pcie = s.spawn(|| {
+            run_cmd("powercfg.exe", &["/query", "SCHEME_CURRENT", "501a4d13-42af-4429-9fd1-a8218c268e20", "ee12f906-d277-404b-b6da-e5fa1a576df5"])
         });
 
         let h_wmi = s.spawn(move || {
@@ -417,13 +438,12 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
             serde_json::from_str::<WmiProbe>(&r.stdout).unwrap_or_default()
         });
 
-        (h_nv.join().unwrap(), h_pwr.join().unwrap(), h_wmi.join().unwrap())
+        (
+            (h_nv_temp.join().unwrap(), h_nv_bar.join().unwrap()),
+            (h_pwr_act.join().unwrap(), h_pwr_usb.join().unwrap(), h_pwr_pcie.join().unwrap()),
+            h_wmi.join().unwrap(),
+        )
     });
-
-    // Native Rust sysinfo + Win32 + Registry hardware & 24-setting checks (<2 ms!)
-    let is_laptop = detect_laptop_native();
-    let (resolution, refresh_rate) = detect_display_native();
-    let gpu_det = crate::gpu3d::detect_gpu_driver();
 
     let mut sys = System::new();
     sys.refresh_memory();
@@ -752,12 +772,44 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
     let (game_installed, game_config_ok, game_config_note) = check_game_config_native(&profile.id);
     let def_ok = if is_admin { wmi_probe.def_ok } else { mmcss_ok && kernel_ok };
 
+    // Deeper low-level checks (<0.1 ms native registry reads)
+    let cpu_idle_ok = is_laptop
+        || hklm
+            .open_subkey(r"SOFTWARE\BareFrame")
+            .and_then(|k| k.get_value::<u32, _>("CpuIdleTuned"))
+            .unwrap_or(0)
+            == 1;
+
+    let audio_mmcss_ok = (|| -> bool {
+        let Ok(aud) = hklm.open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Audio") else {
+            return false;
+        };
+        let sc: String = aud.get_value("Scheduling Category").unwrap_or_default();
+        let sfio: String = aud.get_value("SFIO Priority").unwrap_or_default();
+        sc.eq_ignore_ascii_case("High") && sfio.eq_ignore_ascii_case("High")
+    })();
+
+    let csrss_prio_ok = hklm
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions")
+        .and_then(|k| k.get_value::<u32, _>("CpuPriorityClass"))
+        .unwrap_or(0)
+        == 4;
+
+    let dxgkrnl_lat_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Power")
+        .and_then(|k| k.get_value::<u32, _>("MonitorLatencyTolerance"))
+        .unwrap_or(0)
+        == 1;
+
     let status = AuditStatus {
         mmcss_scheduler: mmcss_ok,
         kernel_timer: kernel_ok,
         power_plan: power_plan_ok,
+        cpu_idle_states: cpu_idle_ok,
+        audio_mmcss_lowlat: audio_mmcss_ok,
         raw_mouse_input: raw_mouse_ok,
         hid_queue_size: hid_queue_ok,
+        csrss_priority: csrss_prio_ok,
         accessibility_hotkeys: access_hotkeys_ok,
         usb_power: wmi_probe.usb_saving_count == 0,
         ethernet_latency: wmi_probe.nic_enabled_count == 0,
@@ -766,6 +818,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         nvme_storage: nvme_storage_ok,
         gpu_msi: gpu_msi_ok && gpu_high_prio,
         hags_flip_model: hags_flip_ok,
+        dxgkrnl_frame_latency: dxgkrnl_lat_ok,
         user_gaming: user_gaming_ok,
         game_config: game_config_ok,
         nvidia_shadowplay: sp_rec_off && !nv_overlay_running,
@@ -779,40 +832,35 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         baremetal_vbs: wmi_probe.vbs_status == 0,
     };
 
-    // 20 Safe Recommended settings = 90 pts (10 HIGH * 5 + 10 MED * 4), VBS = +10 pts, Enthusiast = +2 bonus capped at 100
-    let mut score: i32 = 0;
-    for b in [
+    // 24 Safe Default settings = 90 pts proportionally, VBS = +10 pts, other opt-ins = +2 bonus capped at 100
+    let default_flags = [
         status.mmcss_scheduler,
         status.kernel_timer,
         status.power_plan,
+        status.cpu_idle_states,
+        status.audio_mmcss_lowlat,
         status.raw_mouse_input,
         status.hid_queue_size,
-        status.tcp_nodelay,
-        status.gpu_msi,
-        status.hags_flip_model,
-        status.memory_services,
-        status.nvidia_shadowplay,
-    ] {
-        if b {
-            score += 5;
-        }
-    }
-    for b in [
+        status.csrss_priority,
         status.accessibility_hotkeys,
         status.usb_power,
         status.ethernet_latency,
+        status.tcp_nodelay,
         status.wifi_antispike,
         status.nvme_storage,
+        status.gpu_msi,
+        status.hags_flip_model,
+        status.dxgkrnl_frame_latency,
         status.user_gaming,
         status.game_config,
+        status.nvidia_shadowplay,
         status.edge_webview_bloat,
         status.win11_ai_widgets,
+        status.memory_services,
         status.defender_exclusions,
-    ] {
-        if b {
-            score += 4;
-        }
-    }
+    ];
+    let default_done = default_flags.iter().filter(|&&b| b).count() as i32;
+    let mut score: i32 = (default_done * 90 + 12) / (default_flags.len() as i32);
     if status.baremetal_vbs {
         score += 10;
     }
@@ -831,7 +879,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         bottlenecks.push(Bottleneck {
             severity: "HIGH".into(),
             title: "NVIDIA Overlay / Instant Replay active".into(),
-            detail: "Always-on overlay hooking costs 20–60 FPS and hurts 1% lows. Turn off NVIDIA Overlay in NVIDIA App → Settings.".into(),
+            detail: "Always-on background capture adds render-queue latency and hurts 1% lows. Turn off NVIDIA Overlay in NVIDIA App → Settings.".into(),
         });
     }
     if wmi_probe.vbs_status == 2 {
@@ -843,8 +891,8 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
                 "VBS hypervisor active".into()
             },
             detail: format!(
-                "Windows is running inside a virtualized kernel, adding 8–18% CPU overhead in {}. {}",
-                profile.short_name, profile.vbs_note
+                "Windows is running inside a virtualized kernel, which can add hypervisor overhead in CPU-bound games. {}",
+                profile.vbs_note
             ),
         });
     }

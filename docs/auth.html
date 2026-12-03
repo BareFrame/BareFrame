@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <title>Account &amp; Preset Sync — BareFrame</title>
+  <meta name="description" content="Optional BareFrame account to create, encrypt, and sync your Windows optimization profile and 3D driver preset across devices." />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="canonical" href="https://bareframe.github.io/BareFrame/auth.html" />
+
+  <link rel="preload" href="assets/fonts/doto-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/saira-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="icon" href="assets/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-link">
+        <picture>
+          <source srcset="assets/icon-64.avif" type="image/avif" />
+          <source srcset="assets/icon-64.webp" type="image/webp" />
+          <img src="assets/bareframe-pfp.png" alt="BareFrame logo" class="brand-img" width="28" height="28" />
+        </picture>
+        <span>BareFrame</span>
+        <span class="brand-tag" data-bf-version>v0.2.4</span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Primary navigation">
+        <a href="index.html#features" class="nav-link">Features</a>
+        <a href="index.html#tweaks" class="nav-link">Tweaks</a>
+        <a href="index.html#safety" class="nav-link">Safety</a>
+        <a href="index.html#faq" class="nav-link">FAQ</a>
+        <a href="https://github.com/BareFrame/BareFrame" class="nav-link" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+
+      <div class="header-cta-group">
+        <a href="index.html#download" class="btn btn-secondary btn-sm">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="auth-page-main">
+    <div class="container grid-12">
+      <!-- Left Column: Info & Security Architecture -->
+      <div class="auth-intro">
+        <span class="section-kicker">Optional Account &middot; Zero Tracking</span>
+        <h1 class="auth-page-title">Sync your BareFrame preset across PCs.</h1>
+        <p class="auth-page-sub">
+          Signing in is completely optional — you can download and run BareFrame without an account. Create an account to store your preferred game profile, 28-tweak selection, and 3D driver preset, or generate an encrypted <code>BF1.</code> sync code to import directly inside the Windows desktop app.
+        </p>
+
+        <div class="auth-sec-card">
+          <div class="auth-sec-head">
+            <strong>Security architecture</strong>
+            <span id="web-auth-engine-pill" class="tweak-badge badge-default">AES-256-GCM Vault</span>
+          </div>
+          <ul class="auth-sec-list">
+            <li><strong>Zero plaintext passwords:</strong> Local vault mode derives keys using WebCrypto <code>PBKDF2-HMAC-SHA256</code> (210,000 iterations) with a random 16-byte salt and constant-time verifier check.</li>
+            <li><strong>Authenticated encryption:</strong> Saved profiles and portable <code>BF1.</code> sync codes are encrypted with <code>AES-256-GCM</code> and tamper-checked on decrypt.</li>
+            <li><strong>Brute-force protection:</strong> Automatic cooldown lockout after 5 failed sign-in attempts, plus optional Supabase Auth HTTPS cloud sync (Email, GitHub, Discord).</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Right Column: Interactive Sign In / Create Account OR Profile Dashboard -->
+      <section class="auth-card" aria-label="BareFrame account">
+        <!-- Guest View -->
+        <div id="web-auth-guest">
+          <div class="web-auth-tabs" role="tablist" aria-label="Authentication mode">
+            <button id="web-tab-signin" class="web-auth-tab is-active" type="button" role="tab" aria-selected="true">Sign in</button>
+            <button id="web-tab-signup" class="web-auth-tab" type="button" role="tab" aria-selected="false">Create account</button>
+          </div>
+
+          <form id="web-auth-form" class="web-auth-form" novalidate>
+            <div id="web-name-group" class="web-field hidden">
+              <label class="web-label" for="web-auth-name">Display name <span class="web-opt">(optional)</span></label>
+              <input id="web-auth-name" class="web-input" type="text" maxlength="40" autocomplete="nickname" placeholder="e.g. MainRig" />
+            </div>
+
+            <div class="web-field">
+              <label class="web-label" for="web-auth-email">Email address</label>
+              <input id="web-auth-email" class="web-input" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required />
+            </div>
+
+            <div class="web-field">
+              <div class="web-label-row">
+                <label class="web-label" for="web-auth-password">Password</label>
+                <button id="web-toggle-pw" class="web-pw-toggle" type="button">Show</button>
+              </div>
+              <input id="web-auth-password" class="web-input" type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="Minimum 8 characters" required />
+              <div id="web-pw-meter" class="web-pw-meter hidden">
+                <div class="web-pw-bars">
+                  <span class="web-pw-bar" id="web-pw-bar-1"></span>
+                  <span class="web-pw-bar" id="web-pw-bar-2"></span>
+                  <span class="web-pw-bar" id="web-pw-bar-3"></span>
+                  <span class="web-pw-bar" id="web-pw-bar-4"></span>
+                </div>
+                <span id="web-pw-label" class="web-pw-label">Enter a password</span>
+              </div>
+            </div>
+
+            <div id="web-auth-alert" class="web-alert hidden" role="status"></div>
+
+            <button id="web-auth-submit" class="btn btn-ink web-submit-btn" type="submit">Sign in</button>
+          </form>
+
+          <div class="web-divider"><span>or continue with</span></div>
+          <div class="web-oauth-row">
+            <button id="web-oauth-github" class="btn btn-secondary web-oauth-btn" type="button">GitHub</button>
+            <button id="web-oauth-discord" class="btn btn-secondary web-oauth-btn" type="button">Discord</button>
+          </div>
+
+          <p class="web-auth-note">
+            Don’t want an account? <a href="index.html#download" class="text-link">Download BareFrame directly</a> — no sign-in required.
+          </p>
+        </div>
+
+        <!-- Signed-in Dashboard View -->
+        <div id="web-auth-dashboard" class="hidden">
+          <div class="web-account-head">
+            <div class="web-avatar" id="web-avatar">BF</div>
+            <div class="web-account-info">
+              <div class="web-account-title-row">
+                <strong id="web-account-name">Player</strong>
+                <span class="tweak-badge badge-default" id="web-account-mode">Encrypted vault</span>
+              </div>
+              <div id="web-account-email" class="web-account-email mono"></div>
+            </div>
+            <button id="web-signout-btn" class="btn btn-secondary btn-sm" type="button">Sign out</button>
+          </div>
+
+          <div class="web-preset-panel">
+            <h2 class="web-panel-title">Your saved BareFrame preset</h2>
+            <p class="web-panel-sub">Choose your default profile &amp; 3D preset, save it to your encrypted account, or export a <code>BF1.</code> sync code for the desktop app.</p>
+
+            <div class="web-preset-grid">
+              <div class="web-field">
+                <label class="web-label" for="web-preset-game">Game profile</label>
+                <select id="web-preset-game" class="web-input">
+                  <option value="all">All games (global)</option>
+                  <option value="valorant">VALORANT</option>
+                  <option value="cs2">Counter-Strike 2</option>
+                  <option value="fortnite">Fortnite</option>
+                  <option value="apex">Apex Legends</option>
+                  <option value="r6">Rainbow Six Siege</option>
+                </select>
+              </div>
+              <div class="web-field">
+                <label class="web-label" for="web-preset-3d">Global 3D preset</label>
+                <select id="web-preset-3d" class="web-input">
+                  <option value="ultra_low">Ultra low (competitive)</option>
+                  <option value="low" selected>Low (balanced esports)</option>
+                  <option value="medium">Stock (driver default)</option>
+                  <option value="high">Native (visual quality)</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="web-checkbox-row" for="web-preset-vbs">
+              <input id="web-preset-vbs" type="checkbox" />
+              <span>Include optional Memory Integrity (VBS) off in preset</span>
+            </label>
+
+            <div class="web-btn-row">
+              <button id="web-save-preset-btn" class="btn btn-ink btn-sm" type="button">Save preset to account</button>
+              <span id="web-preset-saved-meta" class="web-saved-meta mono"></span>
+            </div>
+          </div>
+
+          <div class="web-preset-panel">
+            <h2 class="web-panel-title">Export / Import encrypted sync code (<code>BF1.</code>)</h2>
+            <div class="web-field">
+              <label class="web-label" for="web-sync-pass">Sync passphrase (min 6 chars)</label>
+              <input id="web-sync-pass" class="web-input" type="password" maxlength="128" placeholder="Used to encrypt or decrypt BF1 code" />
+            </div>
+            <div class="web-field">
+              <label class="web-label" for="web-sync-code">Encrypted preset bundle</label>
+              <textarea id="web-sync-code" class="web-textarea mono" rows="3" placeholder="Generate a BF1... code here and paste it into BareFrame Desktop → Account."></textarea>
+            </div>
+            <div class="web-btn-row">
+              <button id="web-export-sync-btn" class="btn btn-secondary btn-sm" type="button">Generate &amp; copy code</button>
+              <button id="web-import-sync-btn" class="btn btn-secondary btn-sm" type="button">Decrypt &amp; load code</button>
+            </div>
+            <div id="web-sync-alert" class="web-alert hidden" role="status"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand-row">
+          <picture>
+            <source srcset="assets/icon-64.avif" type="image/avif" />
+            <source srcset="assets/icon-64.webp" type="image/webp" />
+            <img src="assets/bareframe-pfp.png" alt="BareFrame" class="brand-img" width="24" height="24" loading="lazy" />
+          </picture>
+          <strong>BareFrame</strong>
+          <span class="brand-tag" data-bf-version>v0.2.4</span>
+        </div>
+        <nav class="footer-links" aria-label="Footer links">
+          <a href="index.html">Home</a>
+          <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+          <a href="https://github.com/BareFrame/BareFrame/releases" target="_blank" rel="noopener noreferrer">All Releases</a>
+          <a href="https://github.com/BareFrame/BareFrame/blob/main/CODE_SIGNING_POLICY.md" target="_blank" rel="noopener noreferrer">Code Signing &amp; Privacy Policy</a>
+          <a href="https://ko-fi.com/bareframe" target="_blank" rel="noopener noreferrer">Support on Ko-fi</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>Free code signing provided by <a href="https://signpath.io/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath.io</a>, certificate by <a href="https://signpath.org/" class="text-link" target="_blank" rel="noopener noreferrer">SignPath Foundation</a> (application pending).</p>
+        <p>Not affiliated with Riot, Valve, Epic, NVIDIA, AMD, or Intel.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="auth-config.js" defer></script>
+  <script src="auth.js" defer></script>
+  <script src="auth-page.js" defer></script>
+</body>
+</html>

@@ -46,15 +46,15 @@ async fn games_detect() -> Result<HashMap<String, bool>, String> {
 
 #[tauri::command]
 async fn audit_run(game_id: Option<String>) -> Result<audit::SystemAuditResponse, String> {
-    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    let gid = game_id.unwrap_or_else(|| "all".into());
     tokio::task::spawn_blocking(move || audit::run_system_audit(&gid))
         .await
         .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn tweaks_list(game_id: Option<String>) -> Vec<tweaks::TweakMeta> {
-    tweaks::get_tweak_list(&game_id.unwrap_or_else(|| "valorant".into()))
+fn tweaks_list(game_id: Option<String>) -> Vec<tweaks::TweakListEntry> {
+    tweaks::get_tweak_list(&game_id.unwrap_or_else(|| "all".into()))
 }
 
 #[tauri::command]
@@ -63,7 +63,7 @@ async fn tweaks_apply(
     ids: Vec<String>,
     game_id: Option<String>,
 ) -> Result<tweaks::ApplyTweaksResponse, String> {
-    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    let gid = game_id.unwrap_or_else(|| "all".into());
     tokio::task::spawn_blocking(move || tweaks::apply_tweaks(&app, &ids, &gid))
         .await
         .map_err(|e| e.to_string())
@@ -75,7 +75,7 @@ async fn tweaks_revert(
     ids: Vec<String>,
     game_id: Option<String>,
 ) -> Result<tweaks::RevertTweaksResponse, String> {
-    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    let gid = game_id.unwrap_or_else(|| "all".into());
     tokio::task::spawn_blocking(move || tweaks::revert_tweaks(&app, &ids, &gid))
         .await
         .map_err(|e| e.to_string())
@@ -127,7 +127,7 @@ async fn gpu3d_detect() -> Result<gpu3d::DetectGpuResponse, String> {
 fn gpu3d_catalog(vendor: Option<String>, game_id: Option<String>) -> gpu3d::Gpu3dCatalog {
     gpu3d::get_gpu3d_catalog(
         vendor.as_deref().unwrap_or("nvidia"),
-        game_id.as_deref().unwrap_or("valorant"),
+        game_id.as_deref().unwrap_or("all"),
     )
 }
 
@@ -164,7 +164,7 @@ async fn system_reboot() -> Result<CmdResult, String> {
 
 #[tauri::command]
 async fn boost_scan(game_id: Option<String>) -> Result<boost::ScanHogsResponse, String> {
-    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    let gid = game_id.unwrap_or_else(|| "all".into());
     tokio::task::spawn_blocking(move || boost::scan_background_hogs(&gid))
         .await
         .map_err(|e| e.to_string())
@@ -179,7 +179,7 @@ async fn boost_purge(names: Vec<String>) -> Result<boost::PurgeHogsResponse, Str
 
 #[tauri::command]
 async fn boost_launch_game(game_id: Option<String>) -> Result<CmdResult, String> {
-    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    let gid = game_id.unwrap_or_else(|| "all".into());
     tokio::task::spawn_blocking(move || boost::launch_game(&gid))
         .await
         .map_err(|e| e.to_string())
@@ -233,17 +233,72 @@ async fn backups_open() -> Result<String, String> {
 fn support_config() -> SupportConfig {
     SupportConfig {
         kofi_url: "https://ko-fi.com/bareframe",
-        github_url: "https://github.com/bareframe/BareFrame",
+        github_url: "https://github.com/BareFrame/BareFrame",
     }
+}
+
+pub fn is_allowed_external_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 2048
+        || trimmed.contains('\\')
+        || trimmed.chars().any(|c| c.is_control())
+    {
+        return false;
+    }
+
+    let parsed = match reqwest::Url::parse(trimmed) {
+        Ok(u) => u,
+        Err(_) => return false,
+    };
+
+    if parsed.scheme() != "https"
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+    {
+        return false;
+    }
+
+    let host = match parsed.host_str() {
+        Some(h) => h.to_ascii_lowercase(),
+        None => return false,
+    };
+
+    if matches!(
+        host.as_str(),
+        "github.com"
+            | "www.github.com"
+            | "bareframe.github.io"
+            | "ko-fi.com"
+            | "www.ko-fi.com"
+            | "signpath.io"
+            | "www.signpath.io"
+            | "signpath.org"
+            | "www.signpath.org"
+    ) {
+        return true;
+    }
+
+    if let Some(sub) = host.strip_suffix(".supabase.co") {
+        return !sub.is_empty()
+            && !sub.contains('.')
+            && sub.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    }
+
+    false
 }
 
 #[tauri::command]
 async fn external_open(url: String) -> Result<bool, String> {
-    if !url.to_ascii_lowercase().starts_with("https://") {
+    if !is_allowed_external_url(&url) {
         return Ok(false);
     }
+    let clean = reqwest::Url::parse(url.trim())
+        .map(|u| u.to_string())
+        .map_err(|e| e.to_string())?;
     tokio::task::spawn_blocking(move || {
-        util::open_shell_uri(&url);
+        util::open_shell_uri(&clean);
         true
     })
     .await
@@ -352,6 +407,7 @@ mod tests {
     fn test_game_profiles_and_tweaks_groups() {
         let games_list = games::get_game_list();
         assert_eq!(games_list.len(), 6);
+        assert_eq!(games_list[0].id, "all");
         let valid_groups = [
             "CPU & power",
             "Input & USB",
@@ -362,13 +418,42 @@ mod tests {
         ];
         for g in &games_list {
             let tw = tweaks::get_tweak_list(&g.id);
-            assert_eq!(tw.len(), 24);
+            assert_eq!(tw.len(), 28);
             let safe_count = tw.iter().filter(|t| !t.opt_in).count();
-            assert_eq!(safe_count, 20);
+            assert_eq!(safe_count, 24);
             for t in tw {
                 assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
+                assert!(!t.undo.trim().is_empty(), "Missing undo description for {}", t.id);
             }
         }
+    }
+
+    #[test]
+    fn test_security_url_validation() {
+        assert!(updater::is_trusted_release_download_url(
+            "https://github.com/BareFrame/BareFrame/releases/download/v0.2.3/BareFrame-Setup.exe"
+        ));
+        assert!(updater::is_trusted_release_download_url(
+            "https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Portable.exe"
+        ));
+        assert!(!updater::is_trusted_release_download_url(
+            "https://github.com/BareFrame/BareFrame/releases/download/../../attacker/evil.exe"
+        ));
+        assert!(!updater::is_trusted_release_download_url(
+            "https://github.com.evil.org/BareFrame/BareFrame/releases/download/v1/BareFrame-Setup.exe"
+        ));
+        assert!(!updater::is_trusted_release_download_url(
+            "http://github.com/BareFrame/BareFrame/releases/download/v1/BareFrame-Setup.exe"
+        ));
+
+        assert!(is_allowed_external_url("https://github.com/BareFrame/BareFrame"));
+        assert!(is_allowed_external_url("https://ko-fi.com/bareframe"));
+        assert!(is_allowed_external_url("https://bareframe.github.io/BareFrame/"));
+        assert!(is_allowed_external_url("https://xyzcompany123.supabase.co/auth/v1/authorize?provider=github"));
+        assert!(!is_allowed_external_url("javascript:alert(1)"));
+        assert!(!is_allowed_external_url("file:///C:/Windows/System32/cmd.exe"));
+        assert!(!is_allowed_external_url("https://evil.example.com/github.com"));
+        assert!(!is_allowed_external_url("https://user:pass@github.com/BareFrame/BareFrame"));
     }
 
     #[test]
