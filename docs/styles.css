@@ -10,28 +10,12 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Self-Hosted Fonts & Matched Fallback Metrics (Max 3 Families)
+   1. Self-Hosted Fonts & Matched Fallback Metrics (Max 2 Families)
    -------------------------------------------------------------------------- */
-@font-face {
-  font-family: 'Doto';
-  src: url('assets/fonts/doto-latin.woff2') format('woff2');
-  font-weight: 600 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Doto Fallback';
-  src: local('Courier New'), local('Consolas');
-  size-adjust: 96%;
-  ascent-override: 92%;
-  descent-override: 22%;
-}
-
 @font-face {
   font-family: 'Saira';
   src: url('assets/fonts/saira-latin.woff2') format('woff2');
-  font-weight: 400 700;
+  font-weight: 400 800;
   font-style: normal;
   font-display: swap;
 }
@@ -110,8 +94,8 @@
   --space-9: 96px;
   --space-10: 128px;
 
-  /* Modular Type Scale (~1.25 ratio, fluid clamp) */
-  --font-display: 'Doto', 'Doto Fallback', ui-monospace, monospace;
+  /* Modular Type Scale (~1.25 ratio, fluid clamp) — Saira Modular Geometric Sans */
+  --font-display: 'Saira', 'Saira Fallback', system-ui, -apple-system, sans-serif;
   --font-sans: 'Saira', 'Saira Fallback', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace;
 

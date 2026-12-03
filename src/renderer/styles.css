@@ -1,16 +1,8 @@
 /* ==========================================================================
    BareFrame Desktop — Light Craft Design System
    Soft Neutral Grey Canvas (#EEF1ED) + Pure White Surfaces (#FFFFFF)
-   + Frosted Electric Lime (#B9F73B / #101A05 ink) + Doto Dot-Matrix Display
+   + Frosted Electric Lime (#B9F73B / #101A05 ink) + Saira Modular Display
    ========================================================================== */
-
-@font-face {
-  font-family: 'Doto';
-  src: url('./fonts/doto-latin.woff2') format('woff2');
-  font-weight: 500 800;
-  font-style: normal;
-  font-display: swap;
-}
 
 @font-face {
   font-family: 'Saira';
@@ -80,7 +72,7 @@
   --r-control: 9px;
   --r-chip: 6px;
 
-  --font-display: 'Doto', 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Saira', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font: 'Saira', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
 }
