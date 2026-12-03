@@ -64,19 +64,19 @@
    2. Design Tokens (:root)
    -------------------------------------------------------------------------- */
 :root {
-  /* Color Palette — Light Neutral Canvas + Restrained Frosted Lime Accent */
-  --bg: #ffffff;
-  --surface: #f5f7f4;
-  --surface-alt: #ecefe9;
-  --surface-frosted: rgba(255, 255, 255, 0.84);
+  /* Color Palette — Soft Grey Canvas + Crisp White Surfaces + Restrained Frosted Lime */
+  --bg: #eef1ed;
+  --surface: #ffffff;
+  --surface-alt: #e3e7e1;
+  --surface-frosted: rgba(238, 241, 237, 0.86);
 
   --text: #111611;
-  --text-secondary: #3b443b;
-  --text-muted: #525c52;
+  --text-secondary: #353e35;
+  --text-muted: #4b554b;
   --text-on-dark: #f5f7f4;
 
-  --border: #d5dcd2;
-  --border-control: #7b8678; /* 3.80:1 on #fff, 3.53:1 on --surface (WCAG 2.2 AA >= 3:1) */
+  --border: #cfd7cc;
+  --border-control: #6f7a6c; /* >= 3.8:1 on #eef1ed and #ffffff (WCAG 2.2 AA >= 3:1) */
 
   /* Lime Reserved Strictly for Primary Download CTAs, Active States & Status */
   --lime: #b9f73b;
@@ -564,15 +564,15 @@ kbd {
   transform: translateY(0);
 }
 
-/* Secondary: Clean Neutral Control (3.80:1 border contrast) */
+/* Secondary: Clean Neutral Control (WCAG 2.2 AA border contrast) */
 .btn-secondary {
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border-control);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: var(--surface);
+  background: var(--bg);
 }
 
 .btn-secondary:active:not(:disabled) {
@@ -673,7 +673,7 @@ kbd {
 
 /* 5.4 CSS-Built Desktop App Preview Mockup (Aligned to 12-Col Right Half) */
 .app-mockup {
-  background: var(--bg);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   overflow: hidden;
