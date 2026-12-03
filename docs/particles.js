@@ -253,17 +253,18 @@
      ------------------------------------------------------------------------ */
   function step(dt, now) {
     // 1. Update ambient dots (always lightweight even when hero is off-screen)
-    const cursorFresh = pointer.active && (now - pointer.lastMoveTime) < 1200;
+    const cursorActive = !isTouch && pointer.active;
     for (let i = 0; i < ambientParticles.length; i++) {
       const a = ambientParticles[i];
 
-      if (!isTouch && cursorFresh) {
+      if (cursorActive) {
         const dx = a.x - pointer.x;
         const dy = a.y - pointer.y;
         const distSq = dx * dx + dy * dy;
         if (distSq < AMBIENT_PUSH_R * AMBIENT_PUSH_R && distSq > 0.01) {
           const dist = Math.sqrt(distSq);
-          const push = (1 - dist / AMBIENT_PUSH_R) * 65 * dt;
+          const falloff = 1 - dist / AMBIENT_PUSH_R;
+          const push = falloff * falloff * 180 * dt;
           a.vx += (dx / dist) * push;
           a.vy += (dy / dist) * push;
         }
@@ -295,8 +296,6 @@
       ripple.strength = 0;
     }
 
-    // Cursor considered actively pulling while moving or recently moved (< 220ms)
-    const cursorPulling = !isTouch && pointer.active && (now - pointer.lastMoveTime) < 220;
     const pointerSpeed = Math.hypot(pointer.vx, pointer.vy);
     const frameScale = dt * 60;
 
@@ -313,46 +312,34 @@
       const homeX = hero.cx + Math.cos(a) * (hero.radius * p.radialFactor + rippleOffset);
       const homeY = hero.cy + Math.sin(a) * (hero.radius * p.radialFactor + rippleOffset);
 
-      let pulled = false;
+      let repelled = false;
 
-      if (cursorPulling) {
-        // Measure distance from current particle or home to cursor
-        const dxHome = pointer.x - homeX;
-        const dyHome = pointer.y - homeY;
-        const dxCur = pointer.x - p.x;
-        const dyCur = pointer.y - p.y;
-        const distCur = Math.hypot(dxCur, dyCur);
-        const distHome = Math.hypot(dxHome, dyHome);
-        const effDist = Math.min(distCur, distHome);
+      if (cursorActive) {
+        const dx = p.x - pointer.x;
+        const dy = p.y - pointer.y;
+        const dist = Math.hypot(dx, dy);
 
-        if (effDist < CURSOR_RADIUS) {
-          pulled = true;
-          const falloff = 1 - effDist / CURSOR_RADIUS;
+        if (dist < CURSOR_RADIUS) {
+          repelled = true;
+          const safeDist = Math.max(dist, 4);
+          const nx = dx / safeDist;
+          const ny = dy / safeDist;
+          const falloff = 1 - dist / CURSOR_RADIUS;
           const smoothFalloff = falloff * falloff;
 
-          // Target a dot-specific point along the cursor's recent trail so particles
-          // stretch into a smeared, curved stream instead of clumping at the tip
-          const trailIdx = Math.min(p.trailIndex, pointer.trail.length - 1);
-          const target = trailIdx >= 0 ? pointer.trail[trailIdx] : pointer;
+          // Smoothly push particle away from cursor; varied per-dot strength keeps spacing organic
+          const repelForce = (760 + Math.min(pointerSpeed * 0.45, 420)) * p.pullStrength * smoothFalloff;
+          p.vx += nx * repelForce * dt;
+          p.vy += ny * repelForce * dt;
 
-          // Slight perpendicular spread so stream has visible individual dots
-          const spreadAngle = p.baseAngle * 3.1;
-          const spreadR = 10 + (1 - p.pullStrength * 0.5) * 26;
-          const tx = target.x + Math.cos(spreadAngle) * spreadR;
-          const ty = target.y + Math.sin(spreadAngle) * spreadR;
-
-          const attract = (34 + Math.min(pointerSpeed * 0.025, 28)) * p.pullStrength * smoothFalloff;
-          p.vx += (tx - p.x) * attract * dt;
-          p.vy += (ty - p.y) * attract * dt;
-
-          // Carry a bit of cursor momentum along the path
-          p.vx += pointer.vx * 0.012 * p.pullStrength * smoothFalloff * frameScale;
-          p.vy += pointer.vy * 0.012 * p.pullStrength * smoothFalloff * frameScale;
+          // Subtle directional wake when sweeping quickly through the ring
+          p.vx += pointer.vx * 0.015 * p.pullStrength * smoothFalloff * frameScale;
+          p.vy += pointer.vy * 0.015 * p.pullStrength * smoothFalloff * frameScale;
         }
       }
 
       // Critically-damped spring return toward rotating home position (~1–1.5s settle)
-      const returnMult = pulled ? 0.14 : 1.0;
+      const returnMult = repelled ? 0.35 : 1.0;
       const fx = (homeX - p.x) * p.springK * returnMult;
       const fy = (homeY - p.y) * p.springK * returnMult;
 
@@ -360,14 +347,14 @@
       p.vy += fy * dt;
 
       // Frame-rate independent damping (smooth, zero jitter)
-      const damp = Math.pow(pulled ? p.damping : 0.84, frameScale);
+      const damp = Math.pow(repelled ? p.damping : 0.85, frameScale);
       p.vx *= damp;
       p.vy *= damp;
 
       // Clamp max speed so fast cursor flicks stay graceful
       const spd = Math.hypot(p.vx, p.vy);
-      if (spd > 680) {
-        const s = 680 / spd;
+      if (spd > 720) {
+        const s = 720 / spd;
         p.vx *= s;
         p.vy *= s;
       }
@@ -492,6 +479,10 @@
 
   window.addEventListener('pointerleave', () => {
     pointer.active = false;
+  }, { passive: true });
+
+  document.addEventListener('pointerout', (e) => {
+    if (!e.relatedTarget) pointer.active = false;
   }, { passive: true });
 
   window.addEventListener('touchstart', (e) => {
