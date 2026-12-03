@@ -916,18 +916,18 @@ function renderThrottleChart(samples, isLive = false) {
       ${gridVals
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
-      <polyline fill="none" stroke="#3B6600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
-      ${isLive && lastSample ? `<circle class="live-sample-ring" cx="${xOf(lastSample.sec)}" cy="${yOf(lastSample.avgMHz)}" r="5" fill="none" stroke="#6A9E08" stroke-width="1.5"/>` : ''}
+      <polyline fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+      ${isLive && lastSample ? `<circle class="live-sample-ring" cx="${xOf(lastSample.sec)}" cy="${yOf(lastSample.avgMHz)}" r="5" fill="none" stroke="#F96A1B" stroke-width="1.5"/>` : ''}
       ${samples
         .map(
           (s) => `
-        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgMHz)}" r="4" fill="#6A9E08" stroke="#FFFFFF" stroke-width="1.5"/>
-        <text x="${xOf(s.sec)}" y="${yOf(s.avgMHz) - 9}" fill="#111611" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.avgMHz)}</text>
-        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="middle">T+${Number(s.sec)}s</text>`
+        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgMHz)}" r="4" fill="#F96A1B" stroke="#1B2330" stroke-width="1.5"/>
+        <text x="${xOf(s.sec)}" y="${yOf(s.avgMHz) - 9}" fill="#F3F6FB" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.avgMHz)}</text>
+        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="middle">T+${Number(s.sec)}s</text>`
         )
         .join('')}
     </svg>`;
@@ -1178,8 +1178,8 @@ function renderRamChart(samples) {
       ${[0, Math.round(maxGBs / 2), Math.round(maxGBs)]
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
       ${samples
@@ -1187,11 +1187,11 @@ function renderRamChart(samples) {
           const cx = padL + i * slotW + slotW / 2;
           const top = yOf(s.copyGBs);
           const h = H - padB - top;
-          const fill = s.errors > 0 ? '#DC2626' : '#6A9E08';
+          const fill = s.errors > 0 ? '#EF4444' : '#F96A1B';
           return `
             <rect class="chart-bar-anim" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5" fill="${fill}" />
-            <text x="${cx}" y="${top - 6}" fill="#111611" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.copyGBs)}</text>
-            <text x="${cx}" y="${H - 6}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">Pass ${Number(s.pass)}</text>`;
+            <text x="${cx}" y="${top - 6}" fill="#F3F6FB" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" font-weight="600" text-anchor="middle">${Number(s.copyGBs)}</text>
+            <text x="${cx}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">Pass ${Number(s.pass)}</text>`;
         })
         .join('')}
     </svg>`;
@@ -1249,18 +1249,18 @@ function renderLatencyChart(samples, isLive = false) {
       ${[0, Number((maxMs / 2).toFixed(1)), Number(maxMs.toFixed(1))]
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
-        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="end">${v}ms</text>`
+        <line x1="${padL}" y1="${yOf(v)}" x2="${W - padR}" y2="${yOf(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
+        <text x="${padL - 6}" y="${yOf(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="end">${v}ms</text>`
         )
         .join('')}
-      <polyline fill="none" stroke="#B37A00" stroke-width="1.6" stroke-dasharray="4,3" points="${p99Pts}" />
-      <polyline fill="none" stroke="#3B6600" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${avgPts}" />
-      ${isLive && last ? `<circle class="live-sample-ring" cx="${xOf(last.sec)}" cy="${yOf(last.avgJitterMs)}" r="4.5" fill="none" stroke="#6A9E08" stroke-width="1.5"/>` : ''}
+      <polyline fill="none" stroke="rgba(249,106,27,0.72)" stroke-width="1.6" stroke-dasharray="4,3" points="${p99Pts}" />
+      <polyline fill="none" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${avgPts}" />
+      ${isLive && last ? `<circle class="live-sample-ring" cx="${xOf(last.sec)}" cy="${yOf(last.avgJitterMs)}" r="4.5" fill="none" stroke="#F96A1B" stroke-width="1.5"/>` : ''}
       ${samples
         .map(
           (s) => `
-        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgJitterMs)}" r="3.5" fill="#6A9E08" stroke="#FFFFFF" stroke-width="1.3"/>
-        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${Number(s.sec)}s</text>`
+        <circle cx="${xOf(s.sec)}" cy="${yOf(s.avgJitterMs)}" r="3.5" fill="#6EE7B7" stroke="#1B2330" stroke-width="1.3"/>
+        <text x="${xOf(s.sec)}" y="${H - 6}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${Number(s.sec)}s</text>`
         )
         .join('')}
     </svg>`;
@@ -1622,8 +1622,8 @@ function renderTelemetry(data) {
         .filter((v) => v <= maxFps)
         .map(
           (v) => `
-        <line x1="${padL}" y1="${yFps(v)}" x2="${W - padR}" y2="${yFps(v)}" stroke="rgba(17,22,17,0.12)" stroke-dasharray="3,3"/>
-        <text x="${padL - 8}" y="${yFps(v) + 4}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
+        <line x1="${padL}" y1="${yFps(v)}" x2="${W - padR}" y2="${yFps(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
+        <text x="${padL - 8}" y="${yFps(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
       ${sessions
@@ -1634,10 +1634,10 @@ function renderTelemetry(data) {
           const isLast = i === sessions.length - 1;
           return `
             <rect class="chart-bar-anim" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5"
-                  fill="${isLast ? '#6A9E08' : '#111611'}" fill-opacity="${isLast ? '1' : '0.78'}" />
-            <text x="${cx}" y="${top - 7}" fill="${isLast ? '#2A4D00' : '#111611'}" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" font-weight="600" text-anchor="middle">${Number(m.avgFps)}</text>
-            <text x="${cx}" y="${H - 15}" fill="#4B554B" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${escapeHtml(m.dateLabel)}</text>
-            <text x="${cx}" y="${H - 3}" fill="#353E35" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${Number(m.pctUnder240)}% &lt;240</text>`;
+                  fill="${isLast ? '#10B981' : 'rgba(249,106,27,0.82)'}" />
+            <text x="${cx}" y="${top - 7}" fill="${isLast ? '#6EE7B7' : '#F3F6FB'}" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" font-weight="600" text-anchor="middle">${Number(m.avgFps)}</text>
+            <text x="${cx}" y="${H - 15}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${escapeHtml(m.dateLabel)}</text>
+            <text x="${cx}" y="${H - 3}" fill="#A4B3C9" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${Number(m.pctUnder240)}% &lt;240</text>`;
         })
         .join('')}
     </svg>`;

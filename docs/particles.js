@@ -20,10 +20,10 @@
   const NEON_RATIO = 0.09;      // ~9% of dots accented in neon #CBFF00
   const LINK_RADIUS = 62;       // px — constellation link distance for disturbed dots
 
-  /* Palette (Clean Light Theme: #EEF1ED canvas, #3A3F45 neutral dots, #CBFF00 lime) */
-  const COLOR_DOT = '58, 63, 69';       // #3A3F45
-  const COLOR_NEON = '203, 255, 0';     // #CBFF00
-  const COLOR_LINK = '106, 158, 8';     // #6A9E08 (crisp lime-green line on #EEF1ED)
+  /* Palette (Cool Slate #1B2330 canvas · light slate dots · Signal Orange #F96A1B · Cobalt Blue #3B82F6) */
+  const COLOR_DOT = '180, 198, 226';    // soft cool slate-blue dot
+  const COLOR_NEON = '249, 106, 27';    // #F96A1B Signal Orange
+  const COLOR_LINK = '59, 130, 246';    // #3B82F6 Cobalt Blue constellation lines
 
   const canvas = document.getElementById('particle-canvas');
   if (!canvas) return;

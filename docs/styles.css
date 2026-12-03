@@ -48,39 +48,39 @@
    2. Design Tokens (:root)
    -------------------------------------------------------------------------- */
 :root {
-  /* Color Palette — Soft Grey Canvas (#EEF1ED) + Pure White Surfaces (#FFFFFF) + Electric Lime (#CBFF00) */
-  --bg: #eef1ed;
-  --surface: #ffffff;
-  --surface-alt: #e3e7e1;
-  --surface-frosted: rgba(238, 241, 237, 0.74);
+  /* Original Orange & Blue Palette — Cool Grey-Blue Slate (#1B2330) + Signal Orange (#F96A1B) + Cobalt Blue (#1B56B8) */
+  --bg: #1b2330;
+  --surface: #212b3b;
+  --surface-alt: #141b26;
+  --surface-frosted: rgba(22, 29, 40, 0.82);
 
-  --text: #111611;
-  --text-secondary: #353e35;
-  --text-muted: #4b554b;
-  --text-on-dark: #f5f7f4;
+  --text: #f3f6fb;
+  --text-secondary: #b4c2d8;
+  --text-muted: #8fa1bc;
+  --text-on-dark: #f3f6fb;
 
-  --border: #cfd7cc;
-  --border-control: #6f7a6c; /* >= 3.8:1 on #eef1ed and #ffffff (WCAG 2.2 AA >= 3:1) */
+  --border: rgba(214, 226, 245, 0.12);
+  --border-control: rgba(214, 226, 245, 0.24);
 
-  /* Electric Lime Reserved for Primary Download CTAs, Active States & Status */
-  --lime: #cbff00;
-  --lime-frosted: rgba(203, 255, 0, 0.80);
-  --lime-frosted-hover: rgba(212, 255, 42, 0.90);
-  --lime-frosted-active: rgba(182, 232, 0, 0.96);
-  --lime-border: #6a9e08;
-  --lime-ink: #101a05; /* 16.5:1 on #cbff00 */
-  --lime-text: #3b6600; /* 6.80:1 on #fff, 6.32:1 on --surface */
-  --lime-soft: #eefcd2;
+  /* Signal Orange Primary Accent (#F96A1B) + Deep Cobalt Blue (#1B56B8) */
+  --lime: #f96a1b;
+  --lime-frosted: rgba(249, 106, 27, 0.90);
+  --lime-frosted-hover: rgba(255, 126, 54, 0.96);
+  --lime-frosted-active: rgba(229, 92, 18, 0.98);
+  --lime-border: rgba(62, 122, 220, 0.45);
+  --lime-ink: #f3f6fb; /* Crisp white text on Cobalt Blue pills/badges */
+  --lime-text: #ff9c63;
+  --lime-soft: rgba(27, 86, 184, 0.24);
 
   /* Semantic Status Tokens */
-  --warn-bg: #fef5dc;
-  --warn-text: #6e4700;
-  --warn-border: #b37a00;
-  --danger-bg: #fdecec;
-  --danger-text: #8c1d18;
-  --danger-border: #c53030;
-  --focus-ring: #2e5900; /* 8.25:1 on #fff */
-  --dot-pattern: rgba(17, 22, 17, 0.085);
+  --warn-bg: rgba(251, 191, 36, 0.14);
+  --warn-text: #fcd34d;
+  --warn-border: rgba(251, 191, 36, 0.36);
+  --danger-bg: rgba(248, 113, 113, 0.14);
+  --danger-text: #fca5a5;
+  --danger-border: rgba(248, 113, 113, 0.36);
+  --focus-ring: #f96a1b;
+  --dot-pattern: rgba(214, 226, 245, 0.10);
 
   /* Strict 8px Spacing Scale (4, 8, 12, 16, 24, 32, 48, 64, 96, 128) */
   --space-1: 4px;
@@ -527,11 +527,11 @@ kbd {
   flex-shrink: 0;
 }
 
-/* Primary: Frosted Lime Glass — Reserved ONLY for main Download Installer CTAs */
+/* Primary: Signal Orange — Reserved ONLY for main Download Installer CTAs */
 .btn-primary {
   background: var(--lime-frosted);
-  color: var(--lime-ink);
-  border: 1px solid var(--lime-border);
+  color: #11161f;
+  border: 1px solid #ff8c4a;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow-sm);
@@ -548,7 +548,7 @@ kbd {
   transform: translateY(0);
 }
 
-/* Secondary: Clean Neutral Control (WCAG 2.2 AA border contrast) */
+/* Secondary: Clean Neutral Control */
 .btn-secondary {
   background: var(--surface);
   color: var(--text);
@@ -556,23 +556,24 @@ kbd {
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: var(--bg);
+  background: var(--surface-alt);
+  border-color: var(--lime);
 }
 
 .btn-secondary:active:not(:disabled) {
-  background: var(--surface-alt);
+  background: var(--bg);
 }
 
-/* Solid Ink Action (for non-download submits like Auth) */
+/* Solid Cobalt Blue Action (for non-download submits like Auth) */
 .btn-ink {
-  background: var(--text);
-  color: var(--text-on-dark);
-  border: 1px solid var(--text);
+  background: #1b56b8;
+  color: #f3f6fb;
+  border: 1px solid #3b82f6;
 }
 
 .btn-ink:hover:not(:disabled) {
-  background: var(--text-secondary);
-  border-color: var(--text-secondary);
+  background: #2466d1;
+  border-color: #60a5fa;
 }
 
 .nav-signin-btn {
@@ -960,9 +961,9 @@ main,
 .mockup-apply-pill {
   font-size: var(--text-xs);
   font-weight: 700;
-  color: var(--lime-ink);
+  color: #11161f;
   background: var(--lime);
-  border: 1px solid var(--lime-border);
+  border: 1px solid #ff8c4a;
   padding: var(--space-1) var(--space-3);
   border-radius: var(--r-sm);
   white-space: nowrap;
