@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11</title>
-  <meta name="description" content="Free, MIT open-source Rust utility for Windows 10 and 11. Applies 24 reversible CPU, input, network, and GPU optimizations with an automatic System Restore Point and one-click Restore Defaults." />
+  <meta name="description" content="Free, MIT open-source Rust utility for Windows 10 and 11. Applies 28 reversible CPU, scheduler, input, network, and GPU optimizations in one fast batch — with an automatic System Restore Point, in-game config presets, and one-click Restore Defaults." />
   <meta name="theme-color" content="#1b2330" />
   <link rel="canonical" href="https://bareframe.github.io/BareFrame/" />
 
@@ -12,7 +13,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BareFrame" />
   <meta property="og:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
-  <meta property="og:description" content="24 reversible Windows 10 &amp; 11 CPU, input, network, and GPU optimizations written in native Rust — with automatic System Restore Point backups and one-click undo." />
+  <meta property="og:description" content="28 reversible Windows 10 &amp; 11 CPU, scheduler, input, network, and GPU optimizations written in native Rust — with automatic System Restore Point backups, in-game config presets, and one-click undo." />
   <meta property="og:url" content="https://bareframe.github.io/BareFrame/" />
   <meta property="og:image" content="https://bareframe.github.io/BareFrame/assets/bareframe-banner.png" />
   <meta property="og:image:width" content="1376" />
@@ -22,7 +23,7 @@
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
-  <meta name="twitter:description" content="Free, MIT open-source Windows 10/11 utility in native Rust (~2.7 MB). 24 reversible optimizations, 3D driver presets, RAM/shader cleaner, and one-click undo." />
+  <meta name="twitter:description" content="Free, MIT open-source Windows 10/11 utility in native Rust (~2.7 MB). 28 reversible optimizations, 3D driver &amp; in-game config presets, RAM/shader cleaner, and one-click undo." />
   <meta name="twitter:image" content="https://bareframe.github.io/BareFrame/assets/bareframe-banner.png" />
   <meta name="twitter:image:alt" content="BareFrame — Open-Source Rust FPS and Latency Optimizer for Windows 10 and 11" />
 
@@ -32,7 +33,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 
   <!-- Structured Data (SoftwareApplication) -->
   <script type="application/ld+json" id="app-jsonld">
@@ -42,18 +43,60 @@
     "name": "BareFrame",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11",
-    "softwareVersion": "0.2.3",
+    "softwareVersion": "0.2.5",
     "isAccessibleForFree": true,
     "license": "https://opensource.org/licenses/MIT",
     "url": "https://bareframe.github.io/BareFrame/",
     "downloadUrl": "https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe",
     "codeRepository": "https://github.com/BareFrame/BareFrame",
-    "description": "Open-source Rust utility for Windows 10 and 11 that applies 24 reversible CPU, input, network, and GPU optimizations with an automatic System Restore Point and one-click Restore Defaults.",
+    "description": "Open-source Rust utility for Windows 10 and 11 that applies 28 reversible CPU, scheduler, input, network, and GPU optimizations with an automatic System Restore Point, in-game config presets, and one-click Restore Defaults.",
     "offers": {
       "@type": "Offer",
       "price": "0",
       "priceCurrency": "USD"
     }
+  }
+  </script>
+
+  <!-- Structured Data (FAQPage Rich Snippets) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is BareFrame safe?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "BareFrame uses documented Windows APIs, PowerShell cmdlets, and registry keys rather than opaque third-party kernel drivers, and creates a System Restore Point plus timestamped backups in Documents\\BareFrame\\backups\\ before applying changes."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Will BareFrame get me banned?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "BareFrame configures Windows, driver, network, and local display settings — it never injects code into, hooks, or modifies running game processes, and leaves TPM 2.0 and Secure Boot enabled."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I undo BareFrame changes?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open BareFrame, click Restore Defaults, and restart Windows. You can also roll back via Windows System Restore (rstrui.exe) or import saved .reg and game config backups from Documents\\BareFrame\\backups\\."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does BareFrame collect any data?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. BareFrame runs locally with zero analytics or usage telemetry. Its only network request is a read-only GitHub Releases update check plus optional UDP DNS pings when you run the DNS benchmark."
+        }
+      }
+    ]
   }
   </script>
 </head>
@@ -62,6 +105,7 @@
 
   <!-- 1. Sticky Navigation -->
   <header class="site-header">
+    <div class="read-progress" aria-hidden="true"><div class="read-progress-bar" id="read-progress-bar"></div></div>
     <div class="container header-inner">
       <a href="#top" class="brand-link" id="brand-home-link">
         <picture>
@@ -70,7 +114,7 @@
           <img src="assets/bareframe-pfp.png" alt="BareFrame logo" class="brand-img" width="28" height="28" />
         </picture>
         <span>BareFrame</span>
-        <span class="brand-tag" data-bf-version>v0.2.3</span>
+        <span class="brand-tag" data-bf-version>v0.2.5</span>
       </a>
 
       <nav class="primary-nav" aria-label="Primary navigation">
@@ -123,7 +167,7 @@
         <div class="hero-copy">
           <h1 class="hero-title" id="hero-heading">Clean Windows tuning for steady frames and raw input.</h1>
           <p class="hero-subhead">
-            Open-source Rust utility for Windows 10 &amp; 11 that configures 24 documented CPU, input, network, and GPU settings — backed by an automatic System Restore Point and one-click undo.
+            Open-source Rust utility for Windows 10 &amp; 11 that configures 28 documented CPU, scheduler, input, network, and GPU settings in one fast batch — backed by an automatic System Restore Point and one-click undo.
           </p>
 
           <div class="hero-cta-row">
@@ -149,16 +193,16 @@
           </div>
 
           <p class="hero-meta tabular">
-            Free &middot; MIT &middot; No telemetry &middot; 2.7 MB &middot; <span data-bf-version>v0.2.3</span>
+            Free &middot; MIT &middot; No telemetry &middot; <span data-bf-size>~2.7 MB</span> &middot; <span data-bf-version>v0.2.5</span><span id="hero-release-date"></span>
           </p>
           <p class="hero-smartscreen-note">
             Code signing via SignPath Foundation is pending approval — Windows SmartScreen may show an unknown-publisher prompt. <a href="#safety" class="text-link">Read safety &amp; rollback details</a>.
           </p>
         </div>
 
-        <!-- CSS-Built BareFrame Desktop Interface Preview (Zero Fabricated Metrics) -->
-        <div class="app-mockup" role="img" aria-label="Preview of the BareFrame desktop application interface showing backup creation, default tweaks, and optional toggles">
-          <div class="mockup-titlebar" aria-hidden="true">
+        <!-- Interactive BareFrame Desktop Interface Preview (Zero Fabricated Metrics) -->
+        <div class="app-mockup" id="hero-mockup" aria-label="Interactive preview of the BareFrame desktop application interface">
+          <div class="mockup-titlebar">
             <div class="mockup-brand">
               <picture>
                 <source srcset="assets/icon-64.avif" type="image/avif" />
@@ -167,11 +211,11 @@
               </picture>
               <span>BareFrame</span>
               <span class="mockup-pill mockup-pill-accent">Beta</span>
-              <span class="mockup-pill" data-bf-version>v0.2.3</span>
+              <span class="mockup-pill" data-bf-version>v0.2.5</span>
             </div>
             <div class="mockup-win-right">
-              <span class="mockup-status-chip">Local &middot; No telemetry</span>
-              <div class="mockup-dots">
+              <span class="mockup-status-chip">Interactive preview</span>
+              <div class="mockup-dots" aria-hidden="true">
                 <span>&mdash;</span>
                 <span>&#9633;</span>
                 <span>&#10005;</span>
@@ -179,80 +223,186 @@
             </div>
           </div>
 
-          <div class="mockup-body" aria-hidden="true">
+          <div class="mockup-body">
             <div class="mockup-sidebar">
               <div>
                 <div class="mockup-profile-box">
                   <span class="mockup-profile-lbl">Game profile</span>
-                  <span class="mockup-profile-val">All games (global)</span>
+                  <span class="mockup-profile-val" id="mockup-profile-val">VALORANT</span>
                 </div>
-                <div class="mockup-nav">
-                  <div class="mockup-nav-item"><span>Overview</span></div>
-                  <div class="mockup-nav-item is-active"><span>Performance</span><span class="mono">24</span></div>
-                  <div class="mockup-nav-item"><span>3D graphics</span></div>
-                  <div class="mockup-nav-item"><span>Stress tests</span></div>
-                  <div class="mockup-nav-item"><span>Statistics</span></div>
-                  <div class="mockup-nav-item"><span>Background apps</span></div>
+                <div class="mockup-nav" role="tablist" aria-label="Desktop app preview tabs">
+                  <button type="button" class="mockup-nav-item is-active" role="tab" aria-selected="true" data-mockup-tab="perf"><span>Performance</span><span class="mono">28</span></button>
+                  <button type="button" class="mockup-nav-item" role="tab" aria-selected="false" data-mockup-tab="gpu3d"><span>3D graphics</span></button>
+                  <button type="button" class="mockup-nav-item" role="tab" aria-selected="false" data-mockup-tab="gameset"><span>VALORANT settings</span></button>
+                  <button type="button" class="mockup-nav-item" role="tab" aria-selected="false" data-mockup-tab="safety"><span>Safety &amp; undo</span></button>
                 </div>
               </div>
               <div class="mockup-side-foot">Backups: ~\BareFrame</div>
             </div>
 
             <div class="mockup-main">
-              <div class="mockup-backup-bar">
-                <span class="mockup-backup-text"><strong>Step 1 before apply:</strong> System Restore Point + <code>.reg</code> &amp; config backup</span>
-                <span class="mockup-mini-btn">Restore Defaults</span>
+              <!-- Tab 1: Performance -->
+              <div class="mockup-pane is-active" data-mockup-pane="perf">
+                <div class="mockup-backup-bar">
+                  <span class="mockup-backup-text"><strong>Step 1 before apply:</strong> System Restore Point + parallel <code>.reg</code> backup</span>
+                  <span class="mockup-mini-btn">Restore Defaults</span>
+                </div>
+
+                <div class="mockup-tweak-list">
+                  <button type="button" class="mockup-tweak-row mockup-toggle-row" data-mockup-toggle="on" aria-pressed="true">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">CPU C-state demotion &amp; boost policy</span>
+                      <span class="mockup-tweak-sub">CPU &amp; power &middot; Instant (desktops)</span>
+                    </div>
+                    <div class="mockup-tweak-right">
+                      <span class="mockup-pill mockup-pill-accent">HIGH</span>
+                      <span class="mockup-switch is-on" aria-hidden="true"></span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="mockup-tweak-row mockup-toggle-row" data-mockup-toggle="on" aria-pressed="true">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">CSRSS raw input dispatch priority</span>
+                      <span class="mockup-tweak-sub">Input &amp; USB &middot; Restart required</span>
+                    </div>
+                    <div class="mockup-tweak-right">
+                      <span class="mockup-pill mockup-pill-accent">HIGH</span>
+                      <span class="mockup-switch is-on" aria-hidden="true"></span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="mockup-tweak-row mockup-toggle-row" data-mockup-toggle="on" aria-pressed="true">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">DirectX kernel (dxgkrnl) latency tolerance</span>
+                      <span class="mockup-tweak-sub">Game &amp; graphics &middot; Restart required</span>
+                    </div>
+                    <div class="mockup-tweak-right">
+                      <span class="mockup-pill mockup-pill-accent">HIGH</span>
+                      <span class="mockup-switch is-on" aria-hidden="true"></span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="mockup-tweak-row mockup-toggle-row" data-mockup-toggle="off" aria-pressed="false">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Memory Integrity (VBS)</span>
+                      <span class="mockup-tweak-sub">Memory &amp; security &middot; Opt-in (off by default)</span>
+                    </div>
+                    <div class="mockup-tweak-right">
+                      <span class="mockup-pill">Optional</span>
+                      <span class="mockup-switch" aria-hidden="true"></span>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="mockup-footer">
+                  <span class="mono" id="mockup-count-label">24 default &middot; 4 optional off</span>
+                  <span class="mockup-apply-pill">Apply selected</span>
+                </div>
               </div>
 
-              <div class="mockup-tweak-list">
-                <div class="mockup-tweak-row">
-                  <div class="mockup-tweak-info">
-                    <span class="mockup-tweak-name">Game thread scheduling</span>
-                    <span class="mockup-tweak-sub">CPU &amp; power &middot; Restart required</span>
+              <!-- Tab 2: 3D Graphics -->
+              <div class="mockup-pane" data-mockup-pane="gpu3d">
+                <div class="mockup-backup-bar">
+                  <span class="mockup-backup-text"><strong>Detected GPU:</strong> Direct NVAPI DRS / Adrenalin UMD / Intel 3D writer</span>
+                  <span class="mockup-mini-btn">Stock defaults</span>
+                </div>
+                <div class="mockup-tweak-list">
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Ultra low (Competitive)</span>
+                      <span class="mockup-tweak-sub">Low Latency Ultra &middot; Prefer max perf &middot; High Perf filtering</span>
+                    </div>
+                    <span class="mockup-pill mockup-pill-accent">Active</span>
                   </div>
-                  <div class="mockup-tweak-right">
-                    <span class="mockup-pill mockup-pill-accent">HIGH</span>
-                    <span class="mockup-switch is-on"></span>
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Low (Balanced Esports)</span>
+                      <span class="mockup-tweak-sub">Low Latency On &middot; Clean filtering &middot; Unlimited shader cache</span>
+                    </div>
+                    <span class="mockup-pill">Preset</span>
+                  </div>
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Stock (Factory driver defaults)</span>
+                      <span class="mockup-tweak-sub">Restores vendor control panel defaults cleanly</span>
+                    </div>
+                    <span class="mockup-pill">Revert</span>
                   </div>
                 </div>
-
-                <div class="mockup-tweak-row">
-                  <div class="mockup-tweak-info">
-                    <span class="mockup-tweak-name">1:1 linear mouse response</span>
-                    <span class="mockup-tweak-sub">Input &amp; USB &middot; Instant</span>
-                  </div>
-                  <div class="mockup-tweak-right">
-                    <span class="mockup-pill mockup-pill-accent">HIGH</span>
-                    <span class="mockup-switch is-on"></span>
-                  </div>
-                </div>
-
-                <div class="mockup-tweak-row">
-                  <div class="mockup-tweak-info">
-                    <span class="mockup-tweak-name">TCP Nagle's algorithm &amp; QoS reserve</span>
-                    <span class="mockup-tweak-sub">Hardware &amp; network &middot; Instant</span>
-                  </div>
-                  <div class="mockup-tweak-right">
-                    <span class="mockup-pill mockup-pill-accent">HIGH</span>
-                    <span class="mockup-switch is-on"></span>
-                  </div>
-                </div>
-
-                <div class="mockup-tweak-row">
-                  <div class="mockup-tweak-info">
-                    <span class="mockup-tweak-name">Memory Integrity (VBS)</span>
-                    <span class="mockup-tweak-sub">Memory &amp; security &middot; Opt-in (off by default)</span>
-                  </div>
-                  <div class="mockup-tweak-right">
-                    <span class="mockup-pill">Optional</span>
-                    <span class="mockup-switch"></span>
-                  </div>
+                <div class="mockup-footer">
+                  <span class="mono">NVIDIA &middot; AMD &middot; Intel supported</span>
+                  <span class="mockup-apply-pill">Apply 3D preset</span>
                 </div>
               </div>
 
-              <div class="mockup-footer">
-                <span class="mono">20 default &middot; 4 optional off</span>
-                <span class="mockup-apply-pill">Apply selected</span>
+              <!-- Tab 3: In-Game Settings -->
+              <div class="mockup-pane" data-mockup-pane="gameset">
+                <div class="mockup-backup-bar">
+                  <span class="mockup-backup-text"><strong>GameUserSettings.ini:</strong> Auto-backup before patching</span>
+                  <span class="mockup-mini-btn">Restore backup</span>
+                </div>
+                <div class="mockup-tweak-list">
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Display Mode</span>
+                      <span class="mockup-tweak-sub">Exclusive fullscreen bypasses DWM composition</span>
+                    </div>
+                    <span class="mockup-pill mockup-pill-accent mono">Fullscreen</span>
+                  </div>
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Multithreaded Rendering</span>
+                      <span class="mockup-tweak-sub">Distributes Unreal Engine draw calls across cores</span>
+                    </div>
+                    <span class="mockup-pill mockup-pill-accent mono">On</span>
+                  </div>
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Shadow &amp; Effects Quality</span>
+                      <span class="mockup-tweak-sub">Competitive Pro preset &middot; 4 presets + custom dropdowns</span>
+                    </div>
+                    <span class="mockup-pill mono">Low</span>
+                  </div>
+                </div>
+                <div class="mockup-footer">
+                  <span class="mono">VALORANT &middot; CS2 &middot; Fortnite &middot; Apex &middot; R6</span>
+                  <span class="mockup-apply-pill">Apply config</span>
+                </div>
+              </div>
+
+              <!-- Tab 4: Safety & Undo -->
+              <div class="mockup-pane" data-mockup-pane="safety">
+                <div class="mockup-backup-bar">
+                  <span class="mockup-backup-text"><strong>Zero kernel drivers:</strong> Local OS settings only</span>
+                  <span class="mockup-mini-btn">Open backups</span>
+                </div>
+                <div class="mockup-tweak-list">
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Windows System Restore Point</span>
+                      <span class="mockup-tweak-sub">Created automatically before any system tweak runs</span>
+                    </div>
+                    <span class="mockup-pill mockup-pill-accent">Automatic</span>
+                  </div>
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">Timestamped .reg &amp; config snapshots</span>
+                      <span class="mockup-tweak-sub">Exported in parallel to Documents\BareFrame\backups\</span>
+                    </div>
+                    <span class="mockup-pill">Verified</span>
+                  </div>
+                  <div class="mockup-tweak-row">
+                    <div class="mockup-tweak-info">
+                      <span class="mockup-tweak-name">TPM 2.0 &amp; Secure Boot untouched</span>
+                      <span class="mockup-tweak-sub">Never hooks or injects into running game processes</span>
+                    </div>
+                    <span class="mockup-pill">Safe</span>
+                  </div>
+                </div>
+                <div class="mockup-footer">
+                  <span class="mono">1-click Restore Defaults</span>
+                  <span class="mockup-apply-pill">Restore Defaults</span>
+                </div>
               </div>
             </div>
           </div>
@@ -267,9 +417,9 @@
           <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>100% free &amp; open source (MIT)</span></li>
           <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>Runs locally &middot; zero usage telemetry</span></li>
           <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>Creates a System Restore Point first</span></li>
-          <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>Native Rust engine (~2.7 MB, no Electron)</span></li>
+          <li class="trust-item"><span class="trust-dot" aria-hidden="true"></span><span>Native Rust engine (<span data-bf-size>~2.7 MB</span>, no Electron)</span></li>
           <li class="trust-item">
-            <a href="https://github.com/BareFrame/BareFrame" class="text-link" target="_blank" rel="noopener noreferrer">Inspect the source on GitHub &rarr;</a>
+            <a href="https://github.com/BareFrame/BareFrame" class="text-link" id="gh-repo-link" target="_blank" rel="noopener noreferrer">Inspect the source on GitHub<span id="gh-stars-badge"></span> &rarr;</a>
           </li>
         </ul>
       </div>
@@ -282,7 +432,7 @@
           <span class="section-kicker">Capabilities</span>
           <h2 class="section-title" id="features-heading">Built in native Rust to replace scattered batch scripts.</h2>
           <p class="section-desc">
-            Every optimization, cleaner, driver preset, and hardware stress test runs locally from a 2.7 MB Tauri v2 executable — with inspectable source code and deterministic rollback.
+            Every optimization, cleaner, 3D driver preset, in-game config editor, and hardware stress test runs locally from a single ~2.7 MB Tauri v2 executable — with inspectable source code and deterministic rollback.
           </p>
         </div>
 
@@ -297,11 +447,11 @@
                   <circle cx="12.5" cy="14" r="2" />
                 </svg>
               </span>
-              <span class="bento-meta">20 default + 4 optional</span>
+              <span class="bento-meta">24 default + 4 optional &middot; single-batch apply</span>
             </div>
-            <h3 class="bento-title">24 categorized Windows &amp; hardware optimizations</h3>
+            <h3 class="bento-title">28 categorized Windows &amp; hardware optimizations</h3>
             <p class="bento-desc">
-              Designed to reduce input latency and background frame-time stalls across six system layers: MMCSS thread scheduling, system timer resolution, 1:1 mouse curves, HID queue sizing, TCP/Ethernet/Wi-Fi packet handling, NVMe &amp; GPU MSI-X interrupts, and Windows 11 debloat. Four enthusiast settings remain opt-in and off until you enable them.
+              Designed to reduce input latency and background frame-time stalls across six system layers: CPU C-state demotion &amp; MMCSS scheduling, CSRSS raw input dispatch priority, 1:1 mouse curves &amp; 32-packet HID queues, DirectX kernel (<code>dxgkrnl</code>) latency tolerances, UDP/AFD socket buffers &amp; MSI-X interrupts, and Windows 11 debloat. Four enthusiast settings remain opt-in and off until you enable them.
             </p>
             <div class="bento-tags">
               <span class="chip">CPU &amp; power</span>
@@ -321,11 +471,11 @@
                   <polyline points="7.5 10.2 9.3 12 12.8 8.3" />
                 </svg>
               </span>
-              <span class="bento-meta">Backup first</span>
+              <span class="bento-meta">Parallel backup first</span>
             </div>
             <h3 class="bento-title">Automatic Restore Point &amp; one-click undo</h3>
             <p class="bento-desc">
-              Creates a Windows System Restore Point and exports timestamped <code>.reg</code> and game config copies to <code>Documents\BareFrame\backups\</code> before applying changes, with live step progress and a Restore Defaults button.
+              Creates a Windows System Restore Point and exports timestamped <code>.reg</code> and game config copies in parallel to <code>Documents\BareFrame\backups\</code> before streaming changes in a single fast batch, with live step progress and a Restore Defaults button.
             </p>
           </article>
 
@@ -383,19 +533,21 @@
             <div class="bento-head">
               <span class="bento-icon-wrap" aria-hidden="true">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="5" y1="15.5" x2="5" y2="10" />
-                  <line x1="10" y1="15.5" x2="10" y2="4.5" />
-                  <line x1="15" y1="15.5" x2="15" y2="7.5" />
+                  <rect x="3" y="5" width="14" height="10" rx="3" />
+                  <line x1="7" y1="8.5" x2="7" y2="11.5" />
+                  <line x1="5.5" y1="10" x2="8.5" y2="10" />
+                  <circle cx="13.5" cy="9.2" r="0.8" fill="currentColor" />
+                  <circle cx="15" cy="10.8" r="0.8" fill="currentColor" />
                 </svg>
               </span>
-              <span class="bento-meta">Offline log parser &amp; process trim</span>
+              <span class="bento-meta">5 games &middot; 4 presets each &middot; auto-backup</span>
             </div>
-            <h3 class="bento-title">Local VALORANT log stats &amp; background-app closer</h3>
+            <h3 class="bento-title">In-game settings editor, offline log stats &amp; pre-match boost</h3>
             <p class="bento-desc">
-              Parses local VALORANT <code>ShooterGame*.log</code> files offline to summarize session frame pacing without hooking into game processes, and closes non-essential background CPU/RAM apps before matches while keeping active game launchers untouched.
+              Edit local config files directly in Rust for <strong>VALORANT</strong>, <strong>CS2</strong>, <strong>Fortnite</strong>, <strong>Apex Legends</strong>, and <strong>Rainbow Six Siege</strong> using 4 presets (<em>Competitive Pro</em>, <em>Balanced Esports</em>, <em>Clarity Focus</em>, <em>Stock</em>) or individual dropdowns with 1-click backup restore — plus offline VALORANT log stats and a background-app closer.
             </p>
             <div class="bento-tags">
-              <span class="chip">Offline log reader</span>
+              <span class="chip">Native INI &amp; KeyValues parser</span>
               <span class="chip">Zero memory hooks</span>
               <span class="chip">Preserves Steam / Epic / EA / Ubisoft</span>
             </div>
@@ -408,17 +560,17 @@
     <section id="tweaks" class="section" aria-labelledby="tweaks-heading">
       <div class="container">
         <div class="section-header">
-          <span class="section-kicker">Transparency &middot; 20 Default + 4 Optional</span>
-          <h2 class="section-title" id="tweaks-heading">Inspect all 24 tweaks before you run a thing.</h2>
+          <span class="section-kicker">Transparency &middot; 24 Default + 4 Optional</span>
+          <h2 class="section-title" id="tweaks-heading">Inspect all 28 tweaks before you run a thing.</h2>
           <p class="section-desc">
-            Every optimization in BareFrame maps directly to <code>src-tauri/src/tweaks.rs</code> (shown below using the <strong>All games</strong> global profile). Browse the 6 categories, search by keyword, and check what Restore Defaults does for each setting.
+            Every optimization in BareFrame maps directly to <code>src-tauri/src/tweaks.rs</code> (shown below using the <strong>All games</strong> global profile). Browse the 6 categories, press <kbd>/</kbd> to search, and check what Restore Defaults does for each setting.
           </p>
         </div>
 
         <div class="explorer-shell" id="tweak-explorer">
           <div class="explorer-toolbar">
             <div class="search-wrap">
-              <label for="tweak-search-input" class="sr-only">Search all 24 tweaks</label>
+              <label for="tweak-search-input" class="sr-only">Search all 28 tweaks</label>
               <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="8.8" cy="8.8" r="5.5" />
                 <line x1="13" y1="13" x2="17" y2="17" />
@@ -427,14 +579,16 @@
                 type="search"
                 id="tweak-search-input"
                 class="search-input"
-                placeholder="Search 24 tweaks (e.g. MMCSS, mouse, MSI-X, VBS, Edge)…"
+                placeholder="Search 28 tweaks (e.g. C-state, CSRSS, dxgkrnl, mouse, VBS)…"
                 autocomplete="off"
               />
+              <kbd class="search-kbd-hint" aria-hidden="true">/</kbd>
             </div>
 
             <div class="explorer-toolbar-right">
-              <span id="tweak-status-count" class="explorer-status tabular" aria-live="polite">Showing 3 of 24 tweaks</span>
-              <button type="button" class="filter-toggle-btn" id="tweak-show-all-btn" aria-pressed="false">View all 24</button>
+              <span id="tweak-status-count" class="explorer-status tabular" aria-live="polite">Showing 4 of 28 tweaks</span>
+              <button type="button" class="filter-toggle-btn" id="tweak-show-all-btn" aria-pressed="false">View all 28</button>
+              <button type="button" class="filter-toggle-btn" id="tweak-instant-only-btn" aria-pressed="false">Instant only</button>
               <button type="button" class="filter-toggle-btn" id="tweak-opt-only-btn" aria-pressed="false">Optional only (4)</button>
             </div>
           </div>
@@ -467,13 +621,13 @@
           </li>
           <li class="step-card">
             <span class="step-num">STEP 02</span>
-            <h3 class="step-title">Review 24 settings</h3>
-            <p class="step-desc">20 conservative defaults are pre-selected; 4 optional enthusiast tweaks stay unchecked unless you explicitly opt in.</p>
+            <h3 class="step-title">Review 28 settings</h3>
+            <p class="step-desc">24 conservative defaults are pre-selected; 4 optional enthusiast tweaks stay unchecked unless you explicitly opt in.</p>
           </li>
           <li class="step-card">
             <span class="step-num">STEP 03</span>
-            <h3 class="step-title">Backup &amp; apply</h3>
-            <p class="step-desc">Creates a Windows System Restore Point and timestamped registry/config backups first, then streams live step-by-step output.</p>
+            <h3 class="step-title">Parallel backup &amp; batch apply</h3>
+            <p class="step-desc">Creates a Windows System Restore Point and parallel registry/config backups first, then streams all changes in one fast batch.</p>
           </li>
           <li class="step-card">
             <span class="step-num">STEP 04</span>
@@ -503,13 +657,13 @@
             </p>
             <ul class="safety-list">
               <li>
-                <strong>What it modifies:</strong> Windows registry keys (MMCSS scheduler, mouse curve, HID input queue depth, Game Bar/DVR, Copilot/Widgets policies), Windows services (<code>SysMain</code>, <code>DiagTrack</code>, <code>WerSvc</code>, optional idle services), active power plan settings, USB/HID and Ethernet/Wi-Fi power-saving properties, PCIe MSI-X interrupt flags, and local display config files for selected game profiles.
+                <strong>What it modifies:</strong> Windows registry keys (CPU C-states, MMCSS scheduler, CSRSS priority, mouse curve, HID input queue depth, <code>dxgkrnl</code> latency tolerance, UDP/AFD buffers, Game Bar/DVR, Copilot/Widgets policies), Windows services (<code>SysMain</code>, <code>DiagTrack</code>, <code>WerSvc</code>, optional idle services), active power plan settings, USB/HID and Ethernet/Wi-Fi power-saving properties, PCIe MSI-X interrupt flags, and local display config files for selected game profiles.
               </li>
               <li>
                 <strong>How to undo it:</strong> Click <strong>Restore Defaults</strong> inside BareFrame and restart Windows to revert modified registry values, power plans, adapter properties, and service startup types. Original game <code>.ini</code> / <code>videoconfig.txt</code> files and <code>.reg</code> snapshots remain saved in <code>Documents\BareFrame\backups\</code>.
               </li>
               <li>
-                <strong>Read the list &amp; treat optional tweaks carefully:</strong> Review the 24 tweaks above before applying. Leave the 4 optional (<strong>Opt-in</strong>) tweaks off unless you understand their trade-offs — for example, disabling Memory Integrity (VBS) pauses WSL2/Hyper-V virtualization, and locking NVIDIA P-State 0 increases desktop idle GPU power draw.
+                <strong>Read the list &amp; treat optional tweaks carefully:</strong> Review the 28 tweaks above before applying. Leave the 4 optional (<strong>Opt-in</strong>) tweaks off unless you understand their trade-offs — for example, disabling Memory Integrity (VBS) pauses WSL2/Hyper-V virtualization, and locking NVIDIA P-State 0 increases desktop idle GPU power draw.
               </li>
               <li>
                 <strong>Game processes &amp; anti-cheat rules:</strong> BareFrame does not install kernel drivers, hook DirectX, or inject into or modify running game processes, and it leaves TPM 2.0 and Secure Boot enabled. Always follow your game's and competitive platform's rules (for example, leave VBS/Memory Integrity enabled if your account or league requires it).
@@ -540,6 +694,47 @@
             </aside>
           </div>
         </div>
+
+        <!-- Compact Trust Comparison Table -->
+        <div class="compare-card" aria-label="How BareFrame compares to typical Windows tweakers">
+          <div class="compare-head">
+            <h3>How BareFrame compares to typical Windows tweakers</h3>
+            <span class="compare-sub">Built for transparency &amp; reversibility</span>
+          </div>
+          <div class="compare-table-wrap">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th scope="col">Check</th>
+                  <th scope="col" class="compare-col-bf">BareFrame (MIT Rust)</th>
+                  <th scope="col">Typical .bat / closed tweakers</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Inspectable source</td>
+                  <td class="compare-yes">100% open-source Rust &amp; GitHub Actions builds</td>
+                  <td class="compare-no">Obfuscated scripts or closed binaries</td>
+                </tr>
+                <tr>
+                  <td>Automatic rollback</td>
+                  <td class="compare-yes">System Restore Point + parallel .reg &amp; config backups</td>
+                  <td class="compare-no">One-way registry edits with no undo</td>
+                </tr>
+                <tr>
+                  <td>Telemetry &amp; ads</td>
+                  <td class="compare-yes">Zero usage telemetry, zero paywalls, zero adware</td>
+                  <td class="compare-no">Bundled offers, forced logins, or analytics</td>
+                </tr>
+                <tr>
+                  <td>Anti-cheat &amp; OS security</td>
+                  <td class="compare-yes">Zero kernel drivers; TPM 2.0 &amp; Secure Boot untouched</td>
+                  <td class="compare-no">Often disables Defender or breaks anti-cheat</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -550,20 +745,20 @@
           <span class="section-kicker">Compatibility</span>
           <h2 class="section-title" id="compat-heading">Supported games, GPUs, and Windows builds.</h2>
           <p class="section-desc">
-            Use <strong>All games (global)</strong> for system-wide Windows optimization on any title, or pick one of five game profiles for executable priorities, folder exclusions, and local config tuning.
+            Use <strong>All games (global)</strong> for system-wide Windows optimization on any title, or click any game profile below to preview its local config file and 4 in-game presets.
           </p>
         </div>
 
         <div class="compat-grid">
           <div class="compat-card">
-            <h3>Game profiles + Global mode</h3>
-            <ul class="compat-items">
+            <h3>Game profiles + In-Game Settings</h3>
+            <ul class="compat-items compat-games-list" id="compat-games-list">
               <li><span class="compat-name">All games (global)</span><span class="compat-detail">System-wide</span></li>
-              <li><span class="compat-name">VALORANT</span><span class="compat-detail">UE4 &middot; DX11</span></li>
-              <li><span class="compat-name">Counter-Strike 2</span><span class="compat-detail">Source 2 &middot; DX11/Vulkan</span></li>
-              <li><span class="compat-name">Fortnite</span><span class="compat-detail">UE5 &middot; DX12 / Perf</span></li>
-              <li><span class="compat-name">Apex Legends</span><span class="compat-detail">Source &middot; DX11/DX12</span></li>
-              <li><span class="compat-name">Rainbow Six Siege</span><span class="compat-detail">AnvilNext &middot; DX11/DX12</span></li>
+              <li><button type="button" class="compat-game-btn is-selected" data-game-preview="valorant" aria-pressed="true"><span class="compat-name">VALORANT</span><span class="compat-detail">UE4 &middot; DX11</span></button></li>
+              <li><button type="button" class="compat-game-btn" data-game-preview="cs2" aria-pressed="false"><span class="compat-name">Counter-Strike 2</span><span class="compat-detail">Source 2 &middot; DX11/Vulkan</span></button></li>
+              <li><button type="button" class="compat-game-btn" data-game-preview="fortnite" aria-pressed="false"><span class="compat-name">Fortnite</span><span class="compat-detail">UE5 &middot; DX12 / Perf</span></button></li>
+              <li><button type="button" class="compat-game-btn" data-game-preview="apex" aria-pressed="false"><span class="compat-name">Apex Legends</span><span class="compat-detail">Source &middot; DX11/DX12</span></button></li>
+              <li><button type="button" class="compat-game-btn" data-game-preview="r6" aria-pressed="false"><span class="compat-name">Rainbow Six Siege</span><span class="compat-detail">AnvilNext &middot; DX11/DX12</span></button></li>
             </ul>
           </div>
 
@@ -583,6 +778,25 @@
               <li><span class="compat-name">Windows 10 (64-bit)</span><span class="compat-detail">Supported</span></li>
               <li><span class="compat-name">Desktops &amp; laptops</span><span class="compat-detail">Battery &amp; RAM aware</span></li>
             </ul>
+          </div>
+        </div>
+
+        <!-- Interactive Game Profile Inspector -->
+        <div class="game-inspector" id="game-inspector" aria-live="polite">
+          <div class="game-inspector-main">
+            <div class="game-inspector-head">
+              <strong id="gi-title">VALORANT — In-Game Settings Profile</strong>
+              <span class="mono game-inspector-file" id="gi-file">GameUserSettings.ini</span>
+            </div>
+            <p class="game-inspector-desc" id="gi-desc">
+              Vanguard-safe local INI config editor with 4 presets (Competitive Pro, Balanced Esports, Clarity Focus, Stock) covering exclusive fullscreen, V-Sync off, multithreaded rendering, shadows, textures, and anti-aliasing — automatically backed up before every write.
+            </p>
+          </div>
+          <div class="game-inspector-tags" id="gi-tags">
+            <span class="chip">Competitive Pro</span>
+            <span class="chip">Balanced Esports</span>
+            <span class="chip">Clarity Focus</span>
+            <span class="chip">1-click Backup Restore</span>
           </div>
         </div>
       </div>
@@ -692,10 +906,11 @@
       <div class="container">
         <div class="section-header">
           <span class="section-kicker">Get BareFrame</span>
-          <h2 class="section-title" id="download-heading">Download BareFrame Beta <span class="mono" data-bf-version>v0.2.3</span></h2>
+          <h2 class="section-title" id="download-heading">Download BareFrame Beta <span class="mono" data-bf-version>v0.2.5</span></h2>
           <p class="section-desc">
             100% free under the MIT License. Requires 64-bit Windows 10 or Windows 11 (WebView2 runtime is preinstalled on Windows 11 and current Windows 10 systems) and Administrator permission when applying system tweaks.
           </p>
+          <p class="os-detect-pill" id="os-detect-pill" aria-live="polite"></p>
         </div>
 
         <div class="download-grid">
@@ -703,7 +918,7 @@
             <div class="dl-card-top">
               <span class="section-kicker">Recommended</span>
               <h3>Windows Installer</h3>
-              <p>~2.7 MB NSIS setup with Start Menu shortcut, clean uninstaller, and automatic update checks.</p>
+              <p><span data-bf-installer-size>~2.7 MB</span> NSIS setup with Start Menu shortcut, clean uninstaller, and SHA-256 verified in-app updates.</p>
             </div>
             <div class="dl-card-foot">
               <a
@@ -726,7 +941,7 @@
             <div class="dl-card-top">
               <span class="section-kicker">No install</span>
               <h3>Standalone Portable</h3>
-              <p>Single-file executable you can run from any directory with zero installation footprint.</p>
+              <p><span data-bf-portable-size>Single-file executable</span> you can run from any directory or USB drive with zero installation footprint.</p>
             </div>
             <div class="dl-card-foot">
               <a
@@ -739,6 +954,18 @@
               <span class="dl-filename">BareFrame-Portable.exe</span>
             </div>
           </div>
+        </div>
+
+        <!-- One-Click SHA-256 Verification Command -->
+        <div class="verify-bar">
+          <div class="verify-bar-top">
+            <div>
+              <strong>Verify your download hash (SHA-256)</strong>
+              <span class="verify-bar-sub">Compare the output below against <a href="https://github.com/BareFrame/BareFrame/releases/latest/download/SHA256SUMS.txt" class="text-link" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a> from GitHub Actions.</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-sha256">Copy PowerShell command</button>
+          </div>
+          <code class="verify-cmd" id="sha256-cmd">Get-FileHash "$env:USERPROFILE\Downloads\BareFrame-Setup.exe" -Algorithm SHA256</code>
         </div>
 
         <div class="dl-meta-bar">
@@ -766,7 +993,7 @@
             <img src="assets/bareframe-pfp.png" alt="BareFrame" class="brand-img" width="24" height="24" loading="lazy" />
           </picture>
           <strong>BareFrame</strong>
-          <span class="brand-tag" data-bf-version>v0.2.3</span>
+          <span class="brand-tag" data-bf-version>v0.2.5</span>
         </div>
 
         <nav class="footer-links" aria-label="Footer links">
@@ -787,6 +1014,8 @@
     </div>
   </footer>
 
-  <script src="app.js" defer></script>
+  <button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top">&uarr; Top</button>
+
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>
