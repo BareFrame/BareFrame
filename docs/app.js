@@ -5,7 +5,7 @@
    - Accessible 6-group tablist, live search, mobile nav, and scroll reveal
    ========================================================================== */
 
-const APP_VERSION = '0.2.4';
+const APP_VERSION = '0.2.5';
 
 /* --------------------------------------------------------------------------
    1. Canonical 24 Tweaks (Sourced from src-tauri/src/tweaks.rs + games.rs)
