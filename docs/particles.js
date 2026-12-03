@@ -264,15 +264,15 @@
         if (distSq < AMBIENT_PUSH_R * AMBIENT_PUSH_R && distSq > 0.01) {
           const dist = Math.sqrt(distSq);
           const falloff = 1 - dist / AMBIENT_PUSH_R;
-          const push = falloff * falloff * 180 * dt;
+          const push = falloff * 950 * dt;
           a.vx += (dx / dist) * push;
           a.vy += (dy / dist) * push;
         }
       }
 
       // Gently relax back to slow ambient drift velocity
-      a.vx += (a.baseVx - a.vx) * Math.min(1, 2.2 * dt);
-      a.vy += (a.baseVy - a.vy) * Math.min(1, 2.2 * dt);
+      a.vx += (a.baseVx - a.vx) * Math.min(1, 2.4 * dt);
+      a.vy += (a.baseVy - a.vy) * Math.min(1, 2.4 * dt);
 
       a.x += a.vx * dt;
       a.y += a.vy * dt;
@@ -321,40 +321,39 @@
 
         if (dist < CURSOR_RADIUS) {
           repelled = true;
-          const safeDist = Math.max(dist, 4);
+          const safeDist = Math.max(dist, 2);
           const nx = dx / safeDist;
           const ny = dy / safeDist;
           const falloff = 1 - dist / CURSOR_RADIUS;
-          const smoothFalloff = falloff * falloff;
 
-          // Smoothly push particle away from cursor; varied per-dot strength keeps spacing organic
-          const repelForce = (760 + Math.min(pointerSpeed * 0.45, 420)) * p.pullStrength * smoothFalloff;
-          p.vx += nx * repelForce * dt;
-          p.vy += ny * repelForce * dt;
+          // Strong, smooth radial repulsion so dots unmistakably part away from cursor
+          const repelAccel = (4400 + Math.min(pointerSpeed * 1.4, 2000)) * p.pullStrength * falloff;
+          p.vx += nx * repelAccel * dt;
+          p.vy += ny * repelAccel * dt;
 
           // Subtle directional wake when sweeping quickly through the ring
-          p.vx += pointer.vx * 0.015 * p.pullStrength * smoothFalloff * frameScale;
-          p.vy += pointer.vy * 0.015 * p.pullStrength * smoothFalloff * frameScale;
+          p.vx += pointer.vx * 0.03 * p.pullStrength * falloff * frameScale;
+          p.vy += pointer.vy * 0.03 * p.pullStrength * falloff * frameScale;
         }
       }
 
-      // Critically-damped spring return toward rotating home position (~1–1.5s settle)
-      const returnMult = repelled ? 0.35 : 1.0;
+      // Smooth critically-damped spring return toward rotating home position (~1–1.5s settle)
+      const returnMult = repelled ? 0.12 : 1.0;
       const fx = (homeX - p.x) * p.springK * returnMult;
       const fy = (homeY - p.y) * p.springK * returnMult;
 
       p.vx += fx * dt;
       p.vy += fy * dt;
 
-      // Frame-rate independent damping (smooth, zero jitter)
-      const damp = Math.pow(repelled ? p.damping : 0.85, frameScale);
+      // Frame-rate independent damping (smooth momentum, zero jitter)
+      const damp = Math.pow(repelled ? 0.90 : 0.87, frameScale);
       p.vx *= damp;
       p.vy *= damp;
 
       // Clamp max speed so fast cursor flicks stay graceful
       const spd = Math.hypot(p.vx, p.vy);
-      if (spd > 720) {
-        const s = 720 / spd;
+      if (spd > 1100) {
+        const s = 1100 / spd;
         p.vx *= s;
         p.vy *= s;
       }
@@ -363,7 +362,7 @@
       p.y += p.vy * dt;
 
       // Track moving-stream brightness boost (fades smoothly back at rest)
-      const targetEnergy = Math.min(1, spd / 210);
+      const targetEnergy = Math.min(1, spd / 240);
       p.streamEnergy += (targetEnergy - p.streamEnergy) * Math.min(1, 6 * dt);
     }
 
@@ -399,7 +398,7 @@
       const p = ringParticles[i];
       if (p.isNeon) continue;
       const fade = textFadeFactor(p.x, p.y);
-      const alpha = Math.min(0.95, (p.baseAlpha + p.streamEnergy * 0.22) * fade);
+      const alpha = Math.min(0.95, (p.baseAlpha + p.streamEnergy * 0.24) * fade);
       ctx.fillStyle = `rgba(${baseRgb}, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -414,7 +413,7 @@
       const p = ringParticles[i];
       if (!p.isNeon) continue;
       const fade = textFadeFactor(p.x, p.y);
-      const alpha = Math.min(1, (p.baseAlpha + p.streamEnergy * 0.26) * fade);
+      const alpha = Math.min(1, (p.baseAlpha + p.streamEnergy * 0.28) * fade);
       ctx.fillStyle = `rgba(${COLOR_NEON}, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -460,21 +459,28 @@
   /* ------------------------------------------------------------------------
      Event Listeners
      ------------------------------------------------------------------------ */
-  window.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch' || isTouch || reducedMotion) return;
+  function onPointerPosition(x, y) {
     const now = performance.now();
     const dt = Math.max(0.008, (now - pointer.lastMoveTime) / 1000);
     if (pointer.active) {
-      pointer.vx = (e.clientX - pointer.x) / dt;
-      pointer.vy = (e.clientY - pointer.y) / dt;
+      pointer.vx = (x - pointer.x) / dt;
+      pointer.vy = (y - pointer.y) / dt;
     }
-    pointer.x = e.clientX;
-    pointer.y = e.clientY;
+    pointer.x = x;
+    pointer.y = y;
     pointer.active = true;
     pointer.lastMoveTime = now;
+  }
 
-    pointer.trail.unshift({ x: e.clientX, y: e.clientY });
-    if (pointer.trail.length > 12) pointer.trail.pop();
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || reducedMotion) return;
+    isTouch = false;
+    onPointerPosition(e.clientX, e.clientY);
+  }, { passive: true });
+
+  window.addEventListener('mousemove', (e) => {
+    if (isTouch || reducedMotion) return;
+    onPointerPosition(e.clientX, e.clientY);
   }, { passive: true });
 
   window.addEventListener('pointerleave', () => {
