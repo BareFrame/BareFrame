@@ -68,7 +68,7 @@
   --bg: #eef1ed;
   --surface: #ffffff;
   --surface-alt: #e3e7e1;
-  --surface-frosted: rgba(238, 241, 237, 0.86);
+  --surface-frosted: rgba(238, 241, 237, 0.72);
 
   --text: #111611;
   --text-secondary: #353e35;
@@ -80,9 +80,9 @@
 
   /* Lime Reserved Strictly for Primary Download CTAs, Active States & Status */
   --lime: #b9f73b;
-  --lime-frosted: rgba(185, 247, 59, 0.86);
-  --lime-frosted-hover: rgba(170, 238, 42, 0.94);
-  --lime-frosted-active: rgba(154, 222, 28, 0.98);
+  --lime-frosted: rgba(185, 247, 59, 0.78);
+  --lime-frosted-hover: rgba(174, 242, 46, 0.88);
+  --lime-frosted-active: rgba(154, 222, 28, 0.94);
   --lime-border: #6a9e08;
   --lime-ink: #101a05; /* 14.02:1 on --lime, 14.40:1 on frosted lime over white */
   --lime-text: #3b6600; /* 6.80:1 on #fff, 6.32:1 on --surface */
@@ -607,12 +607,25 @@ kbd {
   color: var(--lime-ink);
 }
 
-/* 5.3 Hero Section (12-Column Asymmetric Split + Subtle Dot-Matrix Texture) */
+/* 5.3 Interactive Particle Canvas & Hero Section */
+.particle-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+main,
+.site-footer {
+  position: relative;
+  z-index: 1;
+}
+
 .hero-section {
   position: relative;
   padding-block: var(--space-8);
-  background-image: radial-gradient(var(--dot-pattern) 1px, transparent 1px);
-  background-size: 24px 24px;
   border-bottom: 1px solid var(--border);
 }
 
