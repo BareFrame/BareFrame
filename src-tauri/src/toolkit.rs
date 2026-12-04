@@ -540,3 +540,292 @@ pub fn apply_dns_provider(provider_id: &str) -> Result<ApplyDnsResponse, String>
         detail,
     })
 }
+
+// ---------------- NATIVE RUST NETWORK ROUTING & PC STACK DIAGNOSTICS ----------------
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct RouteProbeResult {
+    pub id: String,
+    pub label: String,
+    pub target: String,
+    pub median_ms: Option<f64>,
+    pub jitter_ms: Option<f64>,
+    pub reachable: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct NetStackSummary {
+    pub adapter_name: String,
+    pub link_type: String,
+    pub gateway: String,
+    pub interface_metric: u32,
+    pub mtu: u32,
+    pub pmtu_discovery: bool,
+    pub afd_fast_udp: bool,
+    pub llmnr_disabled: bool,
+    pub tcp_rss_enabled: bool,
+    pub tcp_ecn_disabled: bool,
+    pub tcp_timestamps_disabled: bool,
+    pub routing_optimized: bool,
+    pub stack_optimized: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct NetRouteInspectResponse {
+    pub stack: NetStackSummary,
+    pub routes: Vec<RouteProbeResult>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct NetRouteActionResponse {
+    pub ok: bool,
+    pub detail: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct NetAdapterProbe {
+    #[serde(default)]
+    adapter_name: String,
+    #[serde(default)]
+    link_type: String,
+    #[serde(default)]
+    gateway: String,
+    #[serde(default)]
+    interface_metric: u32,
+    #[serde(default)]
+    mtu: u32,
+    #[serde(default)]
+    rss_enabled: bool,
+    #[serde(default)]
+    ecn_disabled: bool,
+    #[serde(default)]
+    timestamps_disabled: bool,
+}
+
+fn probe_tcp_route(ip: Ipv4Addr, port: u16) -> Option<(f64, f64)> {
+    let target = SocketAddr::new(IpAddr::V4(ip), port);
+    let mut rtts = Vec::with_capacity(4);
+    for i in 0..5 {
+        let t0 = Instant::now();
+        if TcpStream::connect_timeout(&target, Duration::from_millis(600)).is_ok() && i > 0 {
+            rtts.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+    if rtts.is_empty() {
+        return None;
+    }
+    rtts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let median = rtts[rtts.len() / 2];
+    let jitter = if rtts.len() >= 2 {
+        let diffs: f64 = rtts.windows(2).map(|w| (w[1] - w[0]).abs()).sum();
+        diffs / (rtts.len() - 1) as f64
+    } else {
+        0.0
+    };
+    Some((round1(median), round1(jitter)))
+}
+
+pub fn inspect_network_routing() -> NetRouteInspectResponse {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    use winreg::RegKey;
+
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let pmtu_discovery = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters")
+        .and_then(|k| k.get_value::<u32, _>("EnablePMTUDiscovery"))
+        .unwrap_or(0)
+        == 1;
+    let neg_ttl_zero = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters")
+        .and_then(|k| k.get_value::<u32, _>("MaxNegativeCacheTtl"))
+        .ok()
+        == Some(0);
+    let afd_fast_udp = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Services\AFD\Parameters")
+        .and_then(|k| k.get_value::<u32, _>("FastSendDatagramThreshold"))
+        .unwrap_or(0)
+        >= 1500;
+    let llmnr_disabled = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient")
+        .and_then(|k| k.get_value::<u32, _>("EnableMulticast"))
+        .ok()
+        == Some(0);
+
+    let (adapter_info, routes) = std::thread::scope(|s| {
+        let h_net = s.spawn(|| {
+            let ps = r#"
+                $ErrorActionPreference = 'SilentlyContinue'
+                $nic = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | Sort-Object InterfaceMetric | Select-Object -First 1
+                $name = 'None'; $ltype = 'Offline'; $gw = '—'; $metric = 0; $mtu = 1500
+                if ($nic) {
+                  $name = $nic.Name
+                  $ltype = if ($nic.PhysicalMediaType -match '802\.11|Wireless') { 'Wi-Fi' } else { 'Ethernet' }
+                  $ipif = Get-NetIPInterface -InterfaceIndex $nic.ifIndex -AddressFamily IPv4 | Select-Object -First 1
+                  if ($ipif) {
+                    $metric = [int]$ipif.InterfaceMetric
+                    if ($ipif.NlMtu) { $mtu = [int]$ipif.NlMtu }
+                  }
+                  $rt = Get-NetRoute -InterfaceIndex $nic.ifIndex -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1
+                  if ($rt -and $rt.NextHop) { $gw = $rt.NextHop }
+                }
+                $tcp = (netsh int tcp show global 2>$null) -join "`n"
+                $rss = [bool]($tcp -match 'Receive-Side Scaling State\s*:\s*enabled')
+                $ecn = [bool]($tcp -match 'ECN Capability\s*:\s*disabled')
+                $ts  = [bool]($tcp -match 'Timestamps\s*:\s*disabled')
+                [PSCustomObject]@{
+                  adapterName = $name
+                  linkType = $ltype
+                  gateway = $gw
+                  interfaceMetric = $metric
+                  mtu = $mtu
+                  rssEnabled = $rss
+                  ecnDisabled = $ecn
+                  timestampsDisabled = $ts
+                } | ConvertTo-Json -Compress
+            "#;
+            let out = run_ps(ps);
+            serde_json::from_str::<NetAdapterProbe>(&out.stdout).unwrap_or_default()
+        });
+
+        let endpoints = [
+            ("cf_edge", "Cloudflare Edge", Ipv4Addr::new(1, 1, 1, 1), 443u16),
+            ("google_bb", "Google Backbone", Ipv4Addr::new(8, 8, 8, 8), 443u16),
+            ("quad9_any", "Quad9 Anycast", Ipv4Addr::new(9, 9, 9, 9), 443u16),
+            ("cf_alt", "Cloudflare Alt Route", Ipv4Addr::new(1, 0, 0, 1), 443u16),
+        ];
+
+        let handles: Vec<_> = endpoints
+            .into_iter()
+            .map(|(id, label, ip, port)| {
+                s.spawn(move || {
+                    let res = probe_tcp_route(ip, port);
+                    RouteProbeResult {
+                        id: id.into(),
+                        label: label.into(),
+                        target: ip.to_string(),
+                        median_ms: res.map(|x| x.0),
+                        jitter_ms: res.map(|x| x.1),
+                        reachable: res.is_some(),
+                    }
+                })
+            })
+            .collect();
+
+        let vec_routes: Vec<RouteProbeResult> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        (h_net.join().unwrap(), vec_routes)
+    });
+
+    let stack = NetStackSummary {
+        adapter_name: if adapter_info.adapter_name.is_empty() {
+            "Active Network".into()
+        } else {
+            adapter_info.adapter_name
+        },
+        link_type: if adapter_info.link_type.is_empty() {
+            "Unknown".into()
+        } else {
+            adapter_info.link_type
+        },
+        gateway: if adapter_info.gateway.is_empty() {
+            "—".into()
+        } else {
+            adapter_info.gateway
+        },
+        interface_metric: adapter_info.interface_metric,
+        mtu: if adapter_info.mtu == 0 { 1500 } else { adapter_info.mtu },
+        pmtu_discovery,
+        afd_fast_udp,
+        llmnr_disabled,
+        tcp_rss_enabled: adapter_info.rss_enabled,
+        tcp_ecn_disabled: adapter_info.ecn_disabled,
+        tcp_timestamps_disabled: adapter_info.timestamps_disabled,
+        routing_optimized: pmtu_discovery && neg_ttl_zero,
+        stack_optimized: afd_fast_udp && llmnr_disabled && adapter_info.rss_enabled,
+    };
+
+    NetRouteInspectResponse { stack, routes }
+}
+
+pub fn flush_network_routes() -> Result<NetRouteActionResponse, String> {
+    if !is_elevated() {
+        return Err("Administrator permission needed to flush ARP and DNS route caches.".into());
+    }
+    let ps = r#"
+        ipconfig /flushdns 2>$null | Out-Null
+        netsh interface ip delete arpcache 2>$null | Out-Null
+        netsh interface ip delete destinationcache 2>$null | Out-Null
+        Write-Output 'Flushed DNS resolver cache, ARP neighbor table, and IP destination route cache.'
+    "#;
+    let res = run_ps(ps);
+    if res.code != 0 {
+        return Err(if res.stderr.is_empty() {
+            "Failed to flush network route caches.".into()
+        } else {
+            res.stderr
+        });
+    }
+    Ok(NetRouteActionResponse {
+        ok: true,
+        detail: res.stdout.lines().last().unwrap_or("Route caches flushed.").to_string(),
+    })
+}
+
+pub fn optimize_network_routing_and_stack() -> Result<NetRouteActionResponse, String> {
+    if !is_elevated() {
+        return Err("Administrator permission needed to optimize network routing and PC TCP/UDP stack.".into());
+    }
+    let ps = r#"
+        function Ensure-Key([string]$p) { if (-not (Test-Path $p)) { New-Item -Path $p -Force | Out-Null } }
+        $tcp = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'
+        Ensure-Key $tcp
+        Set-ItemProperty -Path $tcp -Name 'EnablePMTUDiscovery' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $tcp -Name 'EnablePMTUBHDetect' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $tcp -Name 'DefaultTTL' -Type DWord -Value 64 -ErrorAction SilentlyContinue
+        $dns = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters'
+        Ensure-Key $dns
+        Set-ItemProperty -Path $dns -Name 'MaxNegativeCacheTtl' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $dns -Name 'NegativeCacheTime' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $dns -Name 'MaxCacheTtl' -Type DWord -Value 86400 -ErrorAction SilentlyContinue
+        netsh interface teredo set state disabled 2>$null | Out-Null
+        netsh interface isatap set state disabled 2>$null | Out-Null
+        netsh interface 6to4 set state disabled 2>$null | Out-Null
+        $wired = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.PhysicalMediaType -notmatch '802\.11|Wireless' } | Select-Object -First 1
+        if ($wired) {
+          Set-NetIPInterface -InterfaceIndex $wired.ifIndex -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric 5 -ErrorAction SilentlyContinue
+        }
+        netsh int tcp set global rss=enabled 2>$null | Out-Null
+        netsh int tcp set global ecncapability=disabled 2>$null | Out-Null
+        netsh int tcp set global timestamps=disabled 2>$null | Out-Null
+        netsh int tcp set global autotuninglevel=normal 2>$null | Out-Null
+        netsh int tcp set global initialRto=2000 2>$null | Out-Null
+        netsh int tcp set global nonsackrttresiliency=disabled 2>$null | Out-Null
+        $afd = 'HKLM:\SYSTEM\CurrentControlSet\Services\AFD\Parameters'
+        Ensure-Key $afd
+        Set-ItemProperty -Path $afd -Name 'FastSendDatagramThreshold' -Type DWord -Value 1500 -ErrorAction SilentlyContinue
+        Set-ItemProperty -Path $afd -Name 'FastCopyReceiveThreshold' -Type DWord -Value 1500 -ErrorAction SilentlyContinue
+        $llmnr = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient'
+        Ensure-Key $llmnr
+        Set-ItemProperty -Path $llmnr -Name 'EnableMulticast' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+        ipconfig /flushdns 2>$null | Out-Null
+        netsh interface ip delete arpcache 2>$null | Out-Null
+        netsh interface ip delete destinationcache 2>$null | Out-Null
+        Write-Output 'Optimized route metric priority, Path MTU, TCP stack (RSS/ECN/Timestamps), 1500B UDP fast-path, and flushed route caches.'
+    "#;
+    let res = run_ps(ps);
+    if res.code != 0 {
+        return Err(if res.stderr.is_empty() {
+            "Failed to apply network routing & stack optimizations.".into()
+        } else {
+            res.stderr
+        });
+    }
+    Ok(NetRouteActionResponse {
+        ok: true,
+        detail: res.stdout.lines().last().unwrap_or("Network routing & PC stack optimized.").to_string(),
+    })
+}

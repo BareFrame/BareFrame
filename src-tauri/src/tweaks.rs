@@ -812,6 +812,170 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
         },
         TweakDef {
             meta: TweakMeta {
+                id: "net_routing_opt".into(),
+                name: "Network routing & DNS path priority".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Routing".into(),
+                impact: "HIGH".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Prioritizes your primary active Ethernet route metric, enables Path MTU Discovery (prevents mid-route packet fragmentation), disables legacy IPv6 Teredo/ISATAP/6to4 tunneling hops, eliminates negative DNS route caching, and flushes stale ARP & DNS routing tables.".into(),
+            },
+            apply_ps: r#"
+                $tcp = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'
+                Ensure-RegKey $tcp
+                Set-ItemProperty -Path $tcp -Name 'EnablePMTUDiscovery' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $tcp -Name 'EnablePMTUBHDetect' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $tcp -Name 'DefaultTTL' -Type DWord -Value 64 -ErrorAction SilentlyContinue
+                $dns = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters'
+                Ensure-RegKey $dns
+                Set-ItemProperty -Path $dns -Name 'MaxNegativeCacheTtl' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $dns -Name 'NegativeCacheTime' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $dns -Name 'MaxCacheTtl' -Type DWord -Value 86400 -ErrorAction SilentlyContinue
+                netsh interface teredo set state disabled 2>$null | Out-Null
+                netsh interface isatap set state disabled 2>$null | Out-Null
+                netsh interface 6to4 set state disabled 2>$null | Out-Null
+                $wired = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.PhysicalMediaType -notmatch '802\.11|Wireless' } | Select-Object -First 1
+                if ($wired) {
+                  Set-NetIPInterface -InterfaceIndex $wired.ifIndex -AddressFamily IPv4 -AutomaticMetric Disabled -InterfaceMetric 5 -ErrorAction SilentlyContinue
+                }
+                ipconfig /flushdns 2>$null | Out-Null
+                netsh interface ip delete arpcache 2>$null | Out-Null
+                Write-Output '[OK] Optimized route metric priority, Path MTU discovery, disabled Teredo/ISATAP/6to4 tunneling & flushed route/DNS cache'
+            "#.into(),
+            revert_ps: r#"
+                $tcp = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters'
+                Remove-ItemProperty -Path $tcp -Name 'EnablePMTUDiscovery' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $tcp -Name 'EnablePMTUBHDetect' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $tcp -Name 'DefaultTTL' -ErrorAction SilentlyContinue
+                $dns = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters'
+                Remove-ItemProperty -Path $dns -Name 'MaxNegativeCacheTtl' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $dns -Name 'NegativeCacheTime' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $dns -Name 'MaxCacheTtl' -ErrorAction SilentlyContinue
+                netsh interface teredo set state default 2>$null | Out-Null
+                netsh interface isatap set state default 2>$null | Out-Null
+                netsh interface 6to4 set state default 2>$null | Out-Null
+                Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
+                  Set-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -AutomaticMetric Enabled -ErrorAction SilentlyContinue
+                }
+                ipconfig /flushdns 2>$null | Out-Null
+                Write-Output '[REVERT] Restored automatic Windows route metrics, tunneling defaults & DNS cache settings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "pc_network_stack".into(),
+                name: "PC network stack & UDP fast-path".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Routing".into(),
+                impact: "HIGH".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Tunes Windows TCP/IP global stack (RSS enabled, ECN & TCP timestamps off, faster 2s Initial RTO, normal auto-tuning), raises AFD FastSend/FastCopy datagram thresholds to 1500B for full-MTU UDP game packets, and disables LLMNR multicast discovery overhead.".into(),
+            },
+            apply_ps: r#"
+                netsh int tcp set global rss=enabled 2>$null | Out-Null
+                netsh int tcp set global ecncapability=disabled 2>$null | Out-Null
+                netsh int tcp set global timestamps=disabled 2>$null | Out-Null
+                netsh int tcp set global autotuninglevel=normal 2>$null | Out-Null
+                netsh int tcp set global initialRto=2000 2>$null | Out-Null
+                netsh int tcp set global nonsackrttresiliency=disabled 2>$null | Out-Null
+                $afd = 'HKLM:\SYSTEM\CurrentControlSet\Services\AFD\Parameters'
+                Ensure-RegKey $afd
+                Set-ItemProperty -Path $afd -Name 'FastSendDatagramThreshold' -Type DWord -Value 1500 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $afd -Name 'FastCopyReceiveThreshold' -Type DWord -Value 1500 -ErrorAction SilentlyContinue
+                $llmnr = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient'
+                Ensure-RegKey $llmnr
+                Set-ItemProperty -Path $llmnr -Name 'EnableMulticast' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Write-Output '[OK] Tuned TCP global stack (RSS on, ECN/Timestamps off, RTO=2000ms), AFD 1500B UDP fast-path & LLMNR multicast off'
+            "#.into(),
+            revert_ps: r#"
+                netsh int tcp set global ecncapability=default 2>$null | Out-Null
+                netsh int tcp set global timestamps=default 2>$null | Out-Null
+                netsh int tcp set global autotuninglevel=normal 2>$null | Out-Null
+                netsh int tcp set global initialRto=3000 2>$null | Out-Null
+                $afd = 'HKLM:\SYSTEM\CurrentControlSet\Services\AFD\Parameters'
+                Remove-ItemProperty -Path $afd -Name 'FastSendDatagramThreshold' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $afd -Name 'FastCopyReceiveThreshold' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' -Name 'EnableMulticast' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows TCP stack, AFD datagram thresholds & LLMNR policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "game_qos_dscp".into(),
+                name: format!("Game packet QoS priority ({})", profile.short_name),
+                group: "Hardware & network".into(),
+                category: format!("Network · {}", profile.short_name),
+                impact: "HIGH".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: format!(
+                    "Creates Windows QoS policies tagging outbound packets from {} with DSCP 46 (Expedited Forwarding) so Windows and your router prioritize game packets ahead of browsers, Discord, and downloads.",
+                    exe_label
+                ),
+            },
+            apply_ps: format!(
+                r#"
+                Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object {{ $_.Name -like 'BareFrame_QoS_*' }} | Remove-NetQosPolicy -Confirm:$false -ErrorAction SilentlyContinue
+                $exes = @({exe_array_ps})
+                $created = 0
+                foreach ($exe in $exes) {{
+                  $pName = "BareFrame_QoS_$($exe -replace '[^A-Za-z0-9]', '_')"
+                  try {{
+                    New-NetQosPolicy -Name $pName -AppPathNameMatchCondition $exe -IPProtocolMatchCondition Both -DSCPAction 46 -NetworkProfile All -ErrorAction Stop | Out-Null
+                    $created++
+                  }} catch {{}}
+                }}
+                Write-Output "[OK] Tagged $created game executable(s) with QoS DSCP 46 (Expedited Forwarding)"
+                "#
+            ),
+            revert_ps: r#"
+                Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'BareFrame_QoS_*' } | Remove-NetQosPolicy -Confirm:$false -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Removed BareFrame QoS DSCP 46 game policies'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "bandwidth_spike_guard".into(),
+                name: "Mid-match bandwidth spike blocker".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Routing".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Caps Windows Update Delivery Optimization and BITS background transfer bandwidth so silent OS and Store downloads cannot spike your ping mid-match.".into(),
+            },
+            apply_ps: r#"
+                $do = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+                Ensure-RegKey $do
+                Set-ItemProperty -Path $do -Name 'DODownloadMode' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $do -Name 'DOMaxBackgroundDownloadBandwidth' -Type DWord -Value 256 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $do -Name 'DOMaxForegroundDownloadBandwidth' -Type DWord -Value 512 -ErrorAction SilentlyContinue
+                $bits = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\BITS'
+                Ensure-RegKey $bits
+                Set-ItemProperty -Path $bits -Name 'EnableBITSMaxBandwidth' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $bits -Name 'MaxTransferRateOnSchedule' -Type DWord -Value 256 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $bits -Name 'MaxTransferRateOffSchedule' -Type DWord -Value 256 -ErrorAction SilentlyContinue
+                Write-Output '[OK] Capped Windows Update Delivery Optimization & BITS background download bandwidth'
+            "#.into(),
+            revert_ps: r#"
+                $do = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization'
+                Remove-ItemProperty -Path $do -Name 'DOMaxBackgroundDownloadBandwidth' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $do -Name 'DOMaxForegroundDownloadBandwidth' -ErrorAction SilentlyContinue
+                $bits = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\BITS'
+                Remove-ItemProperty -Path $bits -Name 'EnableBITSMaxBandwidth' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $bits -Name 'MaxTransferRateOnSchedule' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $bits -Name 'MaxTransferRateOffSchedule' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Update & BITS background bandwidth limits'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
                 id: "nvme_storage".into(),
                 name: "NVMe MSI-X & NTFS low-latency I/O".into(),
                 group: "Hardware & network".into(),
@@ -891,6 +1055,67 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                   }
                 }
                 Write-Output '[REVERT] Restored default GPU interrupt priority'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "gpu_high_perf_pin".into(),
+                name: format!("Dedicated GPU pinning & FSO ({})", profile.short_name),
+                group: "Game & graphics".into(),
+                category: format!("Graphics · {}", profile.short_name),
+                impact: "HIGH".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: format!(
+                    "Pins discovered {} executable(s) to High Performance dedicated GPU (GpuPreference=2) in Windows Graphics Settings and sets GameDVR_FSEBehaviorMode=2 for crisp fullscreen presentation.",
+                    profile.short_name
+                ),
+            },
+            apply_ps: format!(
+                r#"{STEAM_DISCOVERY_PS}
+                $dx = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+                Ensure-RegKey $dx
+                $gcs = 'HKCU:\System\GameConfigStore'
+                Ensure-RegKey $gcs
+                Set-ItemProperty -Path $gcs -Name 'GameDVR_FSEBehaviorMode' -Type DWord -Value 2 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $gcs -Name 'GameDVR_HonorUserFSEBehaviorMode' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                $cands = @(
+                  'C:\Riot Games\VALORANT\live\ShooterGame\Binaries\Win64\VALORANT-Win64-Shipping.exe',
+                  'C:\Program Files\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe',
+                  'D:\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe',
+                  'C:\Program Files\EA Games\Apex\r5apex.exe',
+                  'C:\Program Files\EA Games\Apex\r5apex_dx12.exe',
+                  "C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Tom Clancy's Rainbow Six Siege\RainbowSix.exe",
+                  "C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Tom Clancy's Rainbow Six Siege\RainbowSix_DX12.exe"
+                )
+                foreach ($r in $steamRoots) {{
+                  $cands += (Join-Path $r 'steamapps\common\Counter-Strike Global Offensive\game\bin\win64\cs2.exe')
+                  $cands += (Join-Path $r 'steamapps\common\Apex Legends\r5apex.exe')
+                  $cands += (Join-Path $r 'steamapps\common\Apex Legends\r5apex_dx12.exe')
+                  $cands += (Join-Path $r "steamapps\common\Tom Clancy's Rainbow Six Siege\RainbowSix.exe")
+                  $cands += (Join-Path $r "steamapps\common\Tom Clancy's Rainbow Six Siege\RainbowSix_DX12.exe")
+                }}
+                $pinned = 0
+                foreach ($p in ($cands | Select-Object -Unique)) {{
+                  if (Test-Path $p) {{
+                    Set-ItemProperty -Path $dx -Name $p -Type String -Value 'GpuPreference=2;' -ErrorAction SilentlyContinue
+                    $pinned++
+                  }}
+                }}
+                Write-Output "[OK] Pinned $pinned installed game executable(s) to High Performance GPU & set FSEBehaviorMode=2"
+                "#
+            ),
+            revert_ps: r#"
+                $gcs = 'HKCU:\System\GameConfigStore'
+                Set-ItemProperty -Path $gcs -Name 'GameDVR_FSEBehaviorMode' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $gcs -Name 'GameDVR_HonorUserFSEBehaviorMode' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                $dx = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+                if (Test-Path $dx) {
+                  $props = (Get-ItemProperty $dx).PSObject.Properties | Where-Object { $_.Name -match 'VALORANT|cs2\.exe|FortniteClient|r5apex|RainbowSix' }
+                  foreach ($p in $props) { Remove-ItemProperty -Path $dx -Name $p.Name -ErrorAction SilentlyContinue }
+                }
+                Write-Output '[REVERT] Restored default Windows GPU preference & FSE behavior'
             "#.into(),
         },
         TweakDef {
@@ -1384,8 +1609,13 @@ pub fn undo_summary_for(id: &str, game_id: &str) -> String {
         "ethernet_latency" => "Re-enables Energy Efficient Ethernet, Advanced EEE, Green Ethernet, Interrupt Moderation, and Rx & Tx Flow Control.".into(),
         "tcp_nodelay" => "Removes TcpAckFrequency, TCPNoDelay, NonBestEffortLimit, MaxUserPort, and TcpTimedWaitDelay overrides.".into(),
         "wifi_antispike" => "Restores Packet Coalescing to Enabled and MIMO Power Save Mode to Auto SMPS on wireless adapters.".into(),
+        "net_routing_opt" => "Restores automatic Windows interface metrics, default Teredo/ISATAP/6to4 tunneling state, Path MTU defaults, and DNS cache TTLs.".into(),
+        "pc_network_stack" => "Restores default Windows TCP global parameters (ECN/Timestamps/RTO=3000), removes AFD 1500B datagram thresholds, and removes the LLMNR policy.".into(),
+        "game_qos_dscp" => "Removes all BareFrame_QoS_* Windows QoS DSCP 46 policies via Remove-NetQosPolicy.".into(),
+        "bandwidth_spike_guard" => "Removes Delivery Optimization and BITS background bandwidth policy limits.".into(),
         "nvme_storage" => "Restores default NTFS 8.3 short-filename behavior (fsutil 8dot3name set 2) and NTFS encryption setting (disableencryption 0).".into(),
         "gpu_msi" => "Removes the custom Affinity Policy DevicePriority override on GPU and GPU audio PCIe devices.".into(),
+        "gpu_high_perf_pin" => "Resets GameDVR_FSEBehaviorMode=0 and removes BareFrame GpuPreference=2 game pins from DirectX UserGpuPreferences.".into(),
         "hags_flip_model" => "Removes SwapEffectUpgradeEnable=1 from DirectXUserGlobalSettings while preserving other DirectX user preferences.".into(),
         "dxgkrnl_frame_latency" => "Deletes GraphicsDrivers\\Power latency tolerance overrides and TdrDelay to restore stock dxgkrnl power transitions.".into(),
         "user_gaming" => "Re-enables background UWP apps, Game Bar DVR defaults, desktop transparency and window animations, and removes IFEO PerfOptions keys.".into(),

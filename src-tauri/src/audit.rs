@@ -57,9 +57,14 @@ pub struct AuditStatus {
     pub ethernet_latency: bool,
     pub tcp_nodelay: bool,
     pub wifi_antispike: bool,
+    pub net_routing_opt: bool,
+    pub pc_network_stack: bool,
+    pub game_qos_dscp: bool,
+    pub bandwidth_spike_guard: bool,
     pub nvme_storage: bool,
     // 4. Game & graphics
     pub gpu_msi: bool,
+    pub gpu_high_perf_pin: bool,
     pub hags_flip_model: bool,
     pub dxgkrnl_frame_latency: bool,
     pub user_gaming: bool,
@@ -801,6 +806,61 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         .unwrap_or(0)
         == 1;
 
+    let net_routing_ok = {
+        let pmtu = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters")
+            .and_then(|k| k.get_value::<u32, _>("EnablePMTUDiscovery"))
+            .unwrap_or(0);
+        let neg_ttl = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters")
+            .and_then(|k| k.get_value::<u32, _>("MaxNegativeCacheTtl"))
+            .ok();
+        pmtu == 1 && neg_ttl == Some(0)
+    };
+
+    let pc_network_stack_ok = {
+        let fast_send = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Services\AFD\Parameters")
+            .and_then(|k| k.get_value::<u32, _>("FastSendDatagramThreshold"))
+            .unwrap_or(0);
+        let llmnr = hklm
+            .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient")
+            .and_then(|k| k.get_value::<u32, _>("EnableMulticast"))
+            .ok();
+        fast_send >= 1500 && llmnr == Some(0)
+    };
+
+    let game_qos_dscp_ok = {
+        let mut found = false;
+        if let Ok(qos) = hklm.open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\QoS") {
+            for sub in qos.enum_keys().flatten() {
+                if sub.starts_with("BareFrame_QoS_") {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        found
+    };
+
+    let bandwidth_spike_guard_ok = {
+        let do_bw = hklm
+            .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization")
+            .and_then(|k| k.get_value::<u32, _>("DOMaxBackgroundDownloadBandwidth"))
+            .unwrap_or(0);
+        let bits_bw = hklm
+            .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\BITS")
+            .and_then(|k| k.get_value::<u32, _>("EnableBITSMaxBandwidth"))
+            .unwrap_or(0);
+        do_bw > 0 && bits_bw == 1
+    };
+
+    let gpu_high_perf_pin_ok = hkcu
+        .open_subkey(r"System\GameConfigStore")
+        .and_then(|k| k.get_value::<u32, _>("GameDVR_FSEBehaviorMode"))
+        .unwrap_or(0)
+        == 2;
+
     let status = AuditStatus {
         mmcss_scheduler: mmcss_ok,
         kernel_timer: kernel_ok,
@@ -815,8 +875,13 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         ethernet_latency: wmi_probe.nic_enabled_count == 0,
         tcp_nodelay: tcp_nodelay_ok,
         wifi_antispike: wifi_antispike_ok,
+        net_routing_opt: net_routing_ok,
+        pc_network_stack: pc_network_stack_ok,
+        game_qos_dscp: game_qos_dscp_ok,
+        bandwidth_spike_guard: bandwidth_spike_guard_ok,
         nvme_storage: nvme_storage_ok,
         gpu_msi: gpu_msi_ok && gpu_high_prio,
+        gpu_high_perf_pin: gpu_high_perf_pin_ok,
         hags_flip_model: hags_flip_ok,
         dxgkrnl_frame_latency: dxgkrnl_lat_ok,
         user_gaming: user_gaming_ok,
@@ -847,8 +912,13 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         status.ethernet_latency,
         status.tcp_nodelay,
         status.wifi_antispike,
+        status.net_routing_opt,
+        status.pc_network_stack,
+        status.game_qos_dscp,
+        status.bandwidth_spike_guard,
         status.nvme_storage,
         status.gpu_msi,
+        status.gpu_high_perf_pin,
         status.hags_flip_model,
         status.dxgkrnl_frame_latency,
         status.user_gaming,

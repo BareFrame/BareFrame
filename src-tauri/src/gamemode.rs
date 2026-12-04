@@ -1,0 +1,274 @@
+use libloading::{Library, Symbol};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+use sysinfo::{ProcessesToUpdate, System};
+use tauri::{AppHandle, Emitter};
+use crate::games::get_game_profile;
+use crate::util::{is_elevated, round1, round2};
+
+static TIMER_ACTIVE: AtomicBool = AtomicBool::new(false);
+static WATCHER_ACTIVE: AtomicBool = AtomicBool::new(false);
+static WATCHER_THREAD_RUNNING: AtomicBool = AtomicBool::new(false);
+static WATCHED_GAME_ID: Mutex<Option<String>> = Mutex::new(None);
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerStatusResponse {
+    pub active: bool,
+    pub current_ms: f64,
+    pub min_ms: f64,
+    pub max_ms: f64,
+    pub watcher_active: bool,
+    pub watched_game_id: String,
+    pub detail: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct GameModeEvent {
+    pub kind: String,
+    pub game_name: String,
+    pub message: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayContender {
+    pub process_name: String,
+    pub label: String,
+    pub risk: String,
+    pub ram_mb: f64,
+    pub count: usize,
+    pub tip: String,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayScanResponse {
+    pub total_mb: f64,
+    pub high_risk_count: usize,
+    pub contenders: Vec<OverlayContender>,
+}
+
+fn query_timer_ms() -> (f64, f64, f64) {
+    type NtQueryTimerResolutionFn = unsafe extern "system" fn(*mut u32, *mut u32, *mut u32) -> i32;
+    unsafe {
+        if let Ok(ntdll) = Library::new("ntdll.dll") {
+            if let Ok(func) = ntdll.get::<NtQueryTimerResolutionFn>(b"NtQueryTimerResolution\0") {
+                let mut min_res: u32 = 156_250;
+                let mut max_res: u32 = 5_000;
+                let mut cur_res: u32 = 156_250;
+                if func(&mut min_res, &mut max_res, &mut cur_res) == 0 {
+                    return (
+                        round2(cur_res as f64 / 10_000.0),
+                        round2(max_res as f64 / 10_000.0),
+                        round2(min_res as f64 / 10_000.0),
+                    );
+                }
+            }
+        }
+    }
+    (15.63, 0.50, 15.63)
+}
+
+pub fn set_precision_timer(enable: bool) -> Result<TimerStatusResponse, String> {
+    type NtSetTimerResolutionFn = unsafe extern "system" fn(u32, u8, *mut u32) -> i32;
+    let desired_100ns: u32 = 5_000; // 0.50 ms
+
+    unsafe {
+        let ntdll = Library::new("ntdll.dll").map_err(|e| e.to_string())?;
+        let func: Symbol<NtSetTimerResolutionFn> = ntdll
+            .get(b"NtSetTimerResolution\0")
+            .map_err(|e| e.to_string())?;
+        let mut actual: u32 = 0;
+        let status = func(desired_100ns, if enable { 1 } else { 0 }, &mut actual);
+        if status < 0 {
+            return Err(format!("NtSetTimerResolution returned 0x{:08X}", status as u32));
+        }
+    }
+
+    TIMER_ACTIVE.store(enable, Ordering::SeqCst);
+    Ok(get_gamemode_status())
+}
+
+pub fn get_gamemode_status() -> TimerStatusResponse {
+    let (cur_ms, min_ms, max_ms) = query_timer_ms();
+    let active = TIMER_ACTIVE.load(Ordering::SeqCst);
+    let watcher_active = WATCHER_ACTIVE.load(Ordering::SeqCst);
+    let watched_game_id = WATCHED_GAME_ID
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .unwrap_or_else(|| "valorant".into());
+
+    let detail = if active {
+        format!("0.5 ms precision timer active (current OS tick: {:.2} ms).", cur_ms)
+    } else {
+        format!("Standard Windows timer tick ({:.2} ms).", cur_ms)
+    };
+
+    TimerStatusResponse {
+        active,
+        current_ms: cur_ms,
+        min_ms,
+        max_ms,
+        watcher_active,
+        watched_game_id,
+        detail,
+    }
+}
+
+pub fn set_auto_watcher(app: AppHandle, enable: bool, game_id: &str) -> TimerStatusResponse {
+    if let Ok(mut guard) = WATCHED_GAME_ID.lock() {
+        *guard = Some(game_id.to_string());
+    }
+    WATCHER_ACTIVE.store(enable, Ordering::SeqCst);
+
+    if enable && !WATCHER_THREAD_RUNNING.swap(true, Ordering::SeqCst) {
+        std::thread::spawn(move || {
+            let mut game_was_running = false;
+            let mut timer_auto_enabled = false;
+            let mut sys = System::new();
+
+            while WATCHER_ACTIVE.load(Ordering::SeqCst) {
+                let gid = WATCHED_GAME_ID
+                    .lock()
+                    .ok()
+                    .and_then(|g| g.clone())
+                    .unwrap_or_else(|| "valorant".into());
+                let profile = get_game_profile(&gid);
+                let targets: Vec<String> = profile
+                    .executables
+                    .iter()
+                    .map(|e| e.to_ascii_lowercase())
+                    .collect();
+
+                sys.refresh_processes(ProcessesToUpdate::All, false);
+                let running_now = sys.processes().values().any(|p| {
+                    let n = p.name().to_string_lossy().to_ascii_lowercase();
+                    targets.iter().any(|t| n == *t)
+                });
+
+                if running_now && !game_was_running {
+                    game_was_running = true;
+                    let mut notes = Vec::new();
+                    if !TIMER_ACTIVE.load(Ordering::SeqCst) && set_precision_timer(true).is_ok() {
+                        timer_auto_enabled = true;
+                        notes.push("0.5 ms timer enabled");
+                    }
+                    if is_elevated() {
+                        let _ = crate::toolkit::run_cleaner(crate::toolkit::CleanRunInput {
+                            purge_standby: Some(true),
+                            clean_caches: Some(false),
+                        });
+                        notes.push("Standby RAM purged");
+                    }
+                    let msg = if notes.is_empty() {
+                        format!("{} detected — Game Mode active.", profile.short_name)
+                    } else {
+                        format!("{} launched — {}.", profile.short_name, notes.join(" · "))
+                    };
+                    let _ = app.emit(
+                        "gamemode:event",
+                        GameModeEvent {
+                            kind: "launched".into(),
+                            game_name: profile.short_name.clone(),
+                            message: msg,
+                        },
+                    );
+                } else if !running_now && game_was_running {
+                    game_was_running = false;
+                    if timer_auto_enabled {
+                        let _ = set_precision_timer(false);
+                        timer_auto_enabled = false;
+                    }
+                    let _ = app.emit(
+                        "gamemode:event",
+                        GameModeEvent {
+                            kind: "exited".into(),
+                            game_name: profile.short_name.clone(),
+                            message: format!(
+                                "{} closed — released 0.5 ms timer back to Windows default.",
+                                profile.short_name
+                            ),
+                        },
+                    );
+                }
+
+                std::thread::sleep(Duration::from_millis(2500));
+            }
+
+            if timer_auto_enabled {
+                let _ = set_precision_timer(false);
+            }
+            WATCHER_THREAD_RUNNING.store(false, Ordering::SeqCst);
+        });
+    }
+
+    get_gamemode_status()
+}
+
+pub fn scan_gpu_contention() -> OverlayScanResponse {
+    // Known GPU compositor & overlay contenders
+    let rules: [(&str, &str, &str, &str); 13] = [
+        ("nvidia overlay.exe", "NVIDIA Overlay / Instant Replay", "HIGH", "Hooks DirectX present queue; turn off Overlay in NVIDIA App -> Settings."),
+        ("overwolf.exe", "Overwolf Overlay", "HIGH", "Injects Chromium webviews into DirectX; close before competitive matches."),
+        ("overwolfbrowser.exe", "Overwolf Browser", "HIGH", "Hardware-accelerated overlay renderer competing for GPU frames."),
+        ("wallpaper64.exe", "Wallpaper Engine (64-bit)", "HIGH", "Renders live GPU shaders on desktop; pause or close while gaming."),
+        ("wallpaper32.exe", "Wallpaper Engine (32-bit)", "HIGH", "Renders live GPU shaders on desktop; pause or close while gaming."),
+        ("medalencoder.exe", "Medal Background Clipper", "HIGH", "Continuously encodes GPU frames in the background."),
+        ("discord.exe", "Discord (Hardware Accel / Overlay)", "MED", "Disable In-Game Overlay & Hardware Acceleration in Discord Settings -> Advanced."),
+        ("steamwebhelper.exe", "Steam WebHelper / Overlay", "MED", "Disable GPU accelerated rendering in Steam -> Settings -> Interface."),
+        ("chrome.exe", "Google Chrome", "MED", "Chromium GPU process shares DWM compositor; close or pause video tabs."),
+        ("msedge.exe", "Microsoft Edge", "MED", "Shares GPU compositor memory; close unused tabs before playing."),
+        ("opera.exe", "Opera GX / Opera", "MED", "Active browser tabs & GX effects consume GPU/CPU cycles."),
+        ("brave.exe", "Brave Browser", "MED", "Close hardware-accelerated video tabs before launching your game."),
+        ("spotify.exe", "Spotify Desktop", "MED", "Disable Hardware Acceleration in Spotify -> Settings -> Compatibility."),
+    ];
+
+    let mut sys = System::new();
+    sys.refresh_processes(ProcessesToUpdate::All, false);
+
+    let mut agg: HashMap<&str, (usize, u64, &str, &str, &str)> = HashMap::new();
+    for p in sys.processes().values() {
+        let pname = p.name().to_string_lossy().to_ascii_lowercase();
+        for &(exe, label, risk, tip) in &rules {
+            if pname == exe {
+                let entry = agg.entry(exe).or_insert((0, 0, label, risk, tip));
+                entry.0 += 1;
+                entry.1 += p.memory();
+                break;
+            }
+        }
+    }
+
+    let mut contenders: Vec<OverlayContender> = agg
+        .into_iter()
+        .map(|(exe, (count, bytes, label, risk, tip))| OverlayContender {
+            process_name: exe.trim_end_matches(".exe").to_string(),
+            label: label.into(),
+            risk: risk.into(),
+            ram_mb: round1(bytes as f64 / 1_048_576.0),
+            count,
+            tip: tip.into(),
+        })
+        .collect();
+
+    contenders.sort_by(|a, b| {
+        let ra = if a.risk == "HIGH" { 0 } else { 1 };
+        let rb = if b.risk == "HIGH" { 0 } else { 1 };
+        ra.cmp(&rb).then_with(|| b.ram_mb.partial_cmp(&a.ram_mb).unwrap_or(std::cmp::Ordering::Equal))
+    });
+
+    let total_mb = round1(contenders.iter().map(|c| c.ram_mb).sum());
+    let high_risk_count = contenders.iter().filter(|c| c.risk == "HIGH").count();
+
+    OverlayScanResponse {
+        total_mb,
+        high_risk_count,
+        contenders,
+    }
+}

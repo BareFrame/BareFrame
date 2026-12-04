@@ -3,8 +3,10 @@
 mod audit;
 mod boost;
 mod game_settings;
+mod gamemode;
 mod games;
 mod gpu3d;
+mod network;
 mod stress;
 mod telemetry;
 mod toolkit;
@@ -237,6 +239,96 @@ async fn dns_apply(provider_id: String) -> Result<toolkit::ApplyDnsResponse, Str
 }
 
 #[tauri::command]
+async fn net_route_inspect() -> Result<toolkit::NetRouteInspectResponse, String> {
+    tokio::task::spawn_blocking(toolkit::inspect_network_routing)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn net_route_optimize() -> Result<toolkit::NetRouteActionResponse, String> {
+    tokio::task::spawn_blocking(toolkit::optimize_network_routing_and_stack)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn net_route_flush() -> Result<toolkit::NetRouteActionResponse, String> {
+    tokio::task::spawn_blocking(toolkit::flush_network_routes)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn net_region_ping(game_id: Option<String>) -> Result<network::RegionPingResponse, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || network::ping_game_regions(&gid))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn net_mtu_find() -> Result<network::MtuProbeResponse, String> {
+    tokio::task::spawn_blocking(network::find_optimal_mtu)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn net_mtu_apply(mtu: u32) -> Result<network::NetActionResponse, String> {
+    tokio::task::spawn_blocking(move || network::apply_mtu(mtu))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn net_route_trace(target: String) -> Result<network::RouteTraceResponse, String> {
+    tokio::task::spawn_blocking(move || network::trace_game_route(&target))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn net_warp_status() -> Result<network::WarpStatusResponse, String> {
+    tokio::task::spawn_blocking(network::get_warp_status)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn net_warp_toggle(connect: bool) -> Result<network::NetActionResponse, String> {
+    tokio::task::spawn_blocking(move || network::toggle_warp(connect))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn gamemode_status() -> gamemode::TimerStatusResponse {
+    gamemode::get_gamemode_status()
+}
+
+#[tauri::command]
+fn gamemode_timer_set(enable: bool) -> Result<gamemode::TimerStatusResponse, String> {
+    gamemode::set_precision_timer(enable)
+}
+
+#[tauri::command]
+fn gamemode_watcher_set(
+    app: AppHandle,
+    enable: bool,
+    game_id: Option<String>,
+) -> gamemode::TimerStatusResponse {
+    gamemode::set_auto_watcher(app, enable, &game_id.unwrap_or_else(|| "valorant".into()))
+}
+
+#[tauri::command]
+async fn gamemode_overlays() -> Result<gamemode::OverlayScanResponse, String> {
+    tokio::task::spawn_blocking(gamemode::scan_gpu_contention)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn backups_open() -> Result<String, String> {
     tokio::task::spawn_blocking(|| {
         let bk = backup_root();
@@ -296,6 +388,8 @@ pub fn is_allowed_external_url(raw: &str) -> bool {
             | "www.signpath.io"
             | "signpath.org"
             | "www.signpath.org"
+            | "1.1.1.1"
+            | "one.one.one.one"
     ) {
         return true;
     }
@@ -399,6 +493,19 @@ fn main() {
             cleaner_run,
             dns_benchmark,
             dns_apply,
+            net_route_inspect,
+            net_route_optimize,
+            net_route_flush,
+            net_region_ping,
+            net_mtu_find,
+            net_mtu_apply,
+            net_route_trace,
+            net_warp_status,
+            net_warp_toggle,
+            gamemode_status,
+            gamemode_timer_set,
+            gamemode_watcher_set,
+            gamemode_overlays,
             backups_open,
             support_config,
             external_open,
@@ -486,9 +593,9 @@ mod tests {
         ];
         for g in &games_list {
             let tw = tweaks::get_tweak_list(&g.id);
-            assert_eq!(tw.len(), 28);
+            assert_eq!(tw.len(), 33);
             let safe_count = tw.iter().filter(|t| !t.opt_in).count();
-            assert_eq!(safe_count, 24);
+            assert_eq!(safe_count, 29);
             for t in tw {
                 assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
                 assert!(!t.undo.trim().is_empty(), "Missing undo description for {}", t.id);

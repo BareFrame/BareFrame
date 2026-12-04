@@ -85,6 +85,15 @@
             <span id="nav-gamesettings-label">Game settings</span>
           </button>
 
+          <button class="nav-item" data-tab="network" type="button">
+            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" />
+              <ellipse cx="10" cy="10" rx="3.2" ry="7" />
+              <line x1="3" y1="10" x2="17" y2="10" />
+            </svg>
+            <span>Network</span>
+          </button>
+
           <button class="nav-item" data-tab="throttle" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="2.5 12 6 12 8.5 5 11.5 15 14 10 17.5 10" />
@@ -147,11 +156,11 @@
         <div class="panel-header">
           <div>
             <h1 id="overview-title">Overview</h1>
-            <p id="overview-subtitle" class="subtitle">Automatic Restore Point and 28 reversible Windows, input, network, and GPU settings</p>
+            <p id="overview-subtitle" class="subtitle">Automatic Restore Point and 33 reversible Windows, input, routing, network, and GPU settings</p>
           </div>
           <div class="header-actions">
             <button id="btn-rescan" class="btn-secondary" type="button">Refresh</button>
-            <button id="btn-quick-opt" class="btn-ghost" type="button">Explore 28 tweaks</button>
+            <button id="btn-quick-opt" class="btn-ghost" type="button">Explore 33 tweaks</button>
           </div>
         </div>
 
@@ -259,12 +268,12 @@
         <div class="panel-header">
           <div>
             <h1>Performance</h1>
-            <p class="subtitle">28 reversible OS, scheduler, input, network &amp; GPU tweaks — applied in one fast batch</p>
+            <p class="subtitle">33 reversible OS, scheduler, input, routing, network &amp; GPU tweaks — applied in one fast batch</p>
           </div>
           <div class="header-actions">
-            <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (24)</button>
+            <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (29)</button>
             <button id="btn-revert-all" class="btn-danger-outline" type="button">Restore defaults</button>
-            <button id="btn-apply-tweaks" class="btn-primary" type="button">Apply selected (24)</button>
+            <button id="btn-apply-tweaks" class="btn-primary" type="button">Apply selected (29)</button>
           </div>
         </div>
 
@@ -276,12 +285,12 @@
                 <circle cx="9" cy="9" r="5.5" />
                 <line x1="13.2" y1="13.2" x2="17" y2="17" />
               </svg>
-              <input id="tweak-search-input" class="search-input" type="search" placeholder="Search 28 tweaks by name, registry key, or undo behavior…" autocomplete="off" aria-label="Search performance tweaks" />
+              <input id="tweak-search-input" class="search-input" type="search" placeholder="Search 33 tweaks by name, registry key, or undo behavior…" autocomplete="off" aria-label="Search performance tweaks" />
             </div>
-            <span id="tweak-filter-summary" class="explorer-count mono tabular">28 shown</span>
+            <span id="tweak-filter-summary" class="explorer-count mono tabular">33 shown</span>
           </div>
           <div id="tweak-filter-chips" class="explorer-chips" role="tablist" aria-label="Filter tweaks by group">
-            <button type="button" class="filter-chip active" data-group="ALL">All (28)</button>
+            <button type="button" class="filter-chip active" data-group="ALL">All (33)</button>
             <button type="button" class="filter-chip" data-group="CPU &amp; power">CPU &amp; power</button>
             <button type="button" class="filter-chip" data-group="Input &amp; USB">Input &amp; USB</button>
             <button type="button" class="filter-chip" data-group="Hardware &amp; network">Hardware &amp; network</button>
@@ -472,6 +481,152 @@
         </div>
       </section>
 
+      <!-- NETWORK & ROUTING TAB -->
+      <section id="tab-network" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h1>Network &amp; routing</h1>
+            <p class="subtitle">Regional server ping matrix, PC TCP/UDP stack tuning, Auto-MTU finder, hop tracer, and Cloudflare WARP</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-net-refresh-all" type="button" class="btn-secondary">Test all</button>
+            <button id="btn-net-route-opt" type="button" class="btn-primary">Optimize routing &amp; stack</button>
+          </div>
+        </div>
+
+        <!-- 1. PC Network Stack & Backbone Routing -->
+        <div class="card toolkit-card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">PC network stack &amp; backbone routing</div>
+              <div class="subtitle">Inspects gateway metric, MTU, Path MTU Discovery, TCP RSS/ECN/Timestamps, and 1500B UDP fast-path</div>
+            </div>
+            <div class="header-actions">
+              <span id="net-route-pill" class="pill-neutral">Checking…</span>
+              <button id="btn-net-route-test" type="button" class="btn-secondary btn-sm">Test routes</button>
+              <button id="btn-net-route-flush" type="button" class="btn-ghost btn-sm">Flush cache</button>
+            </div>
+          </div>
+          <div class="net-route-body">
+            <div id="net-route-list" class="dns-list">
+              <div class="empty-state" style="padding:14px;">Select Test routes to probe Cloudflare, Google, and Quad9 edge routing latency.</div>
+            </div>
+            <div class="net-stack-panel">
+              <div class="net-stack-meta" id="net-stack-meta">
+                <div class="toolkit-stat">
+                  <span class="hw-k">Active adapter &amp; gateway</span>
+                  <span class="hw-v mono tabular" id="net-stack-adapter">Checking…</span>
+                </div>
+                <div class="toolkit-stat">
+                  <span class="hw-k">Route metric &amp; MTU</span>
+                  <span class="hw-v mono tabular" id="net-stack-mtu">Checking…</span>
+                </div>
+              </div>
+              <div class="net-stack-chips" id="net-stack-chips">
+                <span class="pill-neutral">Path MTU: —</span>
+                <span class="pill-neutral">TCP RSS: —</span>
+                <span class="pill-neutral">ECN: —</span>
+                <span class="pill-neutral">UDP FastSend: —</span>
+                <span class="pill-neutral">LLMNR: —</span>
+              </div>
+            </div>
+          </div>
+          <div id="net-route-status-msg" class="gpu3d-status-msg hidden"></div>
+        </div>
+
+        <!-- 2. Regional Game Server Ping Matrix + Auto-MTU Optimizer -->
+        <div class="toolkit-grid">
+          <div class="card toolkit-card">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">Regional server ping &amp; jitter</div>
+                <div class="subtitle">Live TCP latency, jitter, and packet loss across major game server regions</div>
+              </div>
+              <div class="header-actions">
+                <span id="region-best-pill" class="pill-neutral">Not tested</span>
+                <button id="btn-region-ping" type="button" class="btn-secondary btn-sm">Test regions</button>
+              </div>
+            </div>
+            <div id="region-ping-list" class="dns-list">
+              <div class="empty-state" style="padding:14px;">Select Test regions to probe US, EU, and Asia game server hubs.</div>
+            </div>
+          </div>
+
+          <div class="card toolkit-card">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">Auto-MTU path optimizer</div>
+                <div class="subtitle">Binary-searches your ISP path for the largest non-fragmenting packet size</div>
+              </div>
+              <span id="mtu-status-pill" class="pill-neutral">Ready</span>
+            </div>
+            <div class="toolkit-stats">
+              <div class="toolkit-stat">
+                <span class="hw-k">Current adapter MTU</span>
+                <span class="hw-v mono tabular" id="mtu-current-val">—</span>
+              </div>
+              <div class="toolkit-stat">
+                <span class="hw-k">Optimal ISP MTU</span>
+                <span class="hw-v mono tabular" id="mtu-optimal-val">—</span>
+              </div>
+            </div>
+            <div id="mtu-note" class="subtitle">Run Find optimal MTU to detect PPPoE/router fragmentation overhead.</div>
+            <div class="toolkit-actions">
+              <button id="btn-mtu-find" type="button" class="btn-secondary btn-sm">Find optimal MTU</button>
+              <button id="btn-mtu-apply" type="button" class="btn-primary btn-sm" disabled>Apply optimal MTU</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Cloudflare WARP Free Backbone Relay + Hop-by-Hop Route Inspector -->
+        <div class="card toolkit-card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">Cloudflare WARP (free backbone relay)</div>
+              <div class="subtitle">Optional WireGuard relay over Cloudflare's private backbone to bypass bad ISP peering</div>
+            </div>
+            <div class="header-actions">
+              <span id="warp-status-pill" class="pill-neutral">Checking…</span>
+              <button id="btn-warp-refresh" type="button" class="btn-ghost btn-sm">Check status</button>
+              <button id="btn-warp-action" type="button" class="btn-primary btn-sm">Connect WARP</button>
+            </div>
+          </div>
+          <div class="toolkit-stats">
+            <div class="toolkit-stat">
+              <span class="hw-k">Relay state</span>
+              <span class="hw-v" id="warp-state-val">Checking…</span>
+            </div>
+            <div class="toolkit-stat">
+              <span class="hw-k">Cloudflare edge RTT</span>
+              <span class="hw-v mono tabular" id="warp-edge-ms">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">Hop-by-hop route inspector</div>
+              <div id="trace-diagnosis" class="subtitle">Traces network hops to pinpoint whether lag is your router, ISP, or game server</div>
+            </div>
+            <div class="header-actions">
+              <select id="trace-target-select" class="gs-select" aria-label="Trace target">
+                <option value="1.1.1.1">Cloudflare Edge (1.1.1.1)</option>
+                <option value="dynamodb.us-east-1.amazonaws.com">US East — Virginia</option>
+                <option value="dynamodb.us-east-2.amazonaws.com">US Central — Ohio</option>
+                <option value="dynamodb.us-west-2.amazonaws.com">US West — Oregon</option>
+                <option value="dynamodb.eu-central-1.amazonaws.com">EU Central — Frankfurt</option>
+                <option value="dynamodb.ap-northeast-1.amazonaws.com">Asia East — Tokyo</option>
+              </select>
+              <button id="btn-trace-run" type="button" class="btn-secondary btn-sm">Trace route</button>
+            </div>
+          </div>
+          <div id="trace-hops-wrap" class="table-wrap">
+            <div class="empty-state" style="padding:14px;">Select a destination and click Trace route (or click Trace on any region above).</div>
+          </div>
+        </div>
+      </section>
+
       <!-- STRESS TESTS TAB -->
       <section id="tab-throttle" class="tab-panel">
         <div class="panel-header">
@@ -628,6 +783,54 @@
             <button id="btn-boost-standby" class="btn-ghost" type="button">Purge standby RAM</button>
             <button id="btn-purge-hogs" class="btn-primary" type="button">Close selected</button>
             <button id="btn-launch-val" class="btn-secondary" type="button">Launch game</button>
+          </div>
+        </div>
+
+        <!-- LIVE GAME MODE & GPU CONTENTION DETECTOR -->
+        <div class="toolkit-grid">
+          <div class="card toolkit-card">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">Live Game Mode &amp; 0.5 ms timer</div>
+                <div class="subtitle">Native Rust precision timer (NtSetTimerResolution) and automatic launch watcher</div>
+              </div>
+              <span id="gm-timer-pill" class="pill-neutral">15.6 ms</span>
+            </div>
+            <div class="gm-toggle-list">
+              <label class="gm-toggle-row" for="chk-gm-timer">
+                <div>
+                  <div class="gm-toggle-title">0.5 ms precision timer</div>
+                  <div id="gm-timer-sub" class="gm-toggle-sub">Tightens Windows OS sleep &amp; frame-pacing jitter while gaming</div>
+                </div>
+                <span class="apple-switch">
+                  <input type="checkbox" id="chk-gm-timer" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+              </label>
+              <label class="gm-toggle-row" for="chk-gm-watcher">
+                <div>
+                  <div class="gm-toggle-title">Auto Game-Launch Mode</div>
+                  <div class="gm-toggle-sub">Automatically enables 0.5 ms timer &amp; purges Standby RAM when your game starts, then restores on exit</div>
+                </div>
+                <span class="apple-switch">
+                  <input type="checkbox" id="chk-gm-watcher" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card toolkit-card">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">GPU contention &amp; overlays</div>
+                <div class="subtitle">Detects DirectX overlays and hardware-accelerated apps competing for frame time</div>
+              </div>
+              <span id="overlay-count-pill" class="pill-neutral">Checking…</span>
+            </div>
+            <div id="overlay-list" class="dns-list">
+              <div class="empty-state" style="padding:14px;">Scanning active overlays and GPU compositor apps…</div>
+            </div>
           </div>
         </div>
 

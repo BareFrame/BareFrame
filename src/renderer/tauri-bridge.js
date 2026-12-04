@@ -103,6 +103,22 @@
     runCleaner: (opts) => call('cleaner_run', { opts: opts || {} }),
     benchmarkDns: () => call('dns_benchmark'),
     applyDns: (providerId) => call('dns_apply', { providerId: providerId || 'cloudflare' }),
+    inspectNetworkRouting: () => call('net_route_inspect'),
+    optimizeNetworkRouting: () => call('net_route_optimize'),
+    flushNetworkRoutes: () => call('net_route_flush'),
+    pingGameRegions: (gameId) => call('net_region_ping', { gameId: gameId || 'valorant' }),
+    findOptimalMtu: () => call('net_mtu_find'),
+    applyMtu: (mtu) => call('net_mtu_apply', { mtu }),
+    traceGameRoute: (target) => call('net_route_trace', { target }),
+    getWarpStatus: () => call('net_warp_status'),
+    toggleWarp: (connect) => call('net_warp_toggle', { connect: Boolean(connect) }),
+
+    getGameModeStatus: () => call('gamemode_status'),
+    setPrecisionTimer: (enable) => call('gamemode_timer_set', { enable: Boolean(enable) }),
+    setAutoWatcher: (enable, gameId) =>
+      call('gamemode_watcher_set', { enable: Boolean(enable), gameId: gameId || 'valorant' }),
+    scanGpuOverlays: () => call('gamemode_overlays'),
+    onGameModeEvent: (cb) => bindEvent('gamemode:event', cb),
 
     openBackups: () => call('backups_open'),
     getSupportConfig: () => call('support_config'),

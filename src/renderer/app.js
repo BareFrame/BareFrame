@@ -190,7 +190,7 @@ function moveNavPill(btn, immediate = false) {
   else navPillY.animateTo(targetY);
 }
 
-const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'gamesettings', 'throttle', 'telemetry', 'boost', 'safety', 'account'];
+const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'gamesettings', 'network', 'throttle', 'telemetry', 'boost', 'safety', 'account'];
 let currentTabId = 'overview';
 
 function switchTab(tabId) {
@@ -224,8 +224,13 @@ function switchTab(tabId) {
   }
   if (tabId === 'gpu3d') loadGpu3d();
   if (tabId === 'gamesettings') loadGameSettings();
+  if (tabId === 'network') loadNetworkTab();
   if (tabId === 'telemetry' && !state.telemetry) loadTelemetry();
-  if (tabId === 'boost') loadHogs();
+  if (tabId === 'boost') {
+    loadGameMode();
+    loadOverlays();
+    loadHogs();
+  }
   if (tabId === 'account') renderAuthUi();
 }
 
@@ -888,6 +893,418 @@ async function applyDnsChoice(providerId) {
 
 $('btn-dns-bench').onclick = () => runDnsBench(false);
 $('btn-dns-dhcp').onclick = () => applyDnsChoice('dhcp');
+
+// ---------------- NETWORK & ROUTING TAB ----------------
+const netRouteState = {
+  loaded: false,
+  data: null,
+};
+
+const netSuiteState = {
+  regionsLoaded: false,
+  warpLoaded: false,
+  optimalMtu: null,
+  warpData: null,
+};
+
+function renderNetRouting() {
+  const d = netRouteState.data;
+  if (!d) return;
+  const s = d.stack;
+  const pill = $('net-route-pill');
+  if (s.routingOptimized && s.stackOptimized) {
+    pill.textContent = 'Routing & stack tuned';
+    pill.className = 'pill-ok';
+  } else if (s.routingOptimized || s.stackOptimized) {
+    pill.textContent = 'Partially tuned';
+    pill.className = 'pill-opt';
+  } else {
+    pill.textContent = 'Windows defaults';
+    pill.className = 'pill-neutral';
+  }
+
+  $('net-stack-adapter').textContent = `${s.adapterName} (${s.linkType}) · GW ${s.gateway}`;
+  $('net-stack-mtu').textContent = `Metric ${s.interfaceMetric || 'Auto'} · MTU ${s.mtu}B`;
+
+  const chip = (label, ok, okTxt, defTxt) =>
+    `<span class="${ok ? 'pill-ok' : 'pill-neutral'}">${label}: ${ok ? okTxt : defTxt}</span>`;
+
+  $('net-stack-chips').innerHTML = [
+    chip('Path MTU', s.pmtuDiscovery, 'On', 'Default'),
+    chip('TCP RSS', s.tcpRssEnabled, 'On', 'Off'),
+    chip('ECN', s.tcpEcnDisabled, 'Off', 'Default'),
+    chip('Timestamps', s.tcpTimestampsDisabled, 'Off', 'Default'),
+    chip('UDP 1500B FastPath', s.afdFastUdp, 'On', 'Default'),
+    chip('LLMNR', s.llmnrDisabled, 'Off', 'On'),
+  ].join('');
+
+  const bestMs = d.routes
+    .filter((r) => r.reachable && r.medianMs != null)
+    .reduce((min, r) => Math.min(min, r.medianMs), Infinity);
+
+  $('net-route-list').innerHTML = d.routes
+    .map((r) => {
+      const isBest = r.reachable && r.medianMs != null && r.medianMs === bestMs;
+      const msTxt = r.reachable && r.medianMs != null
+        ? `${r.medianMs} ms${r.jitterMs != null ? ` (±${r.jitterMs})` : ''}`
+        : 'Unreachable';
+      return `
+      <div class="dns-row ${isBest ? 'is-fastest' : ''}">
+        <div class="dns-row-left">
+          <span class="dns-name">${r.label}</span>
+          <span class="dns-ip">${r.target}</span>
+          ${isBest ? '<span class="pill-ok">Lowest RTT</span>' : ''}
+        </div>
+        <div class="dns-row-right">
+          <span class="dns-ms tabular">${msTxt}</span>
+        </div>
+      </div>`;
+    })
+    .join('');
+}
+
+async function runNetRouteInspect(silent = false) {
+  const btn = $('btn-net-route-test');
+  btn.disabled = true;
+  btn.textContent = 'Testing…';
+  try {
+    netRouteState.data = await window.frameforge.inspectNetworkRouting();
+    netRouteState.loaded = true;
+    renderNetRouting();
+    if (!silent) showToast('Network routing & stack check updated.');
+  } catch (err) {
+    if (!silent) showToast(`Network check error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Test routes';
+  }
+}
+
+$('btn-net-route-test').onclick = () => runNetRouteInspect(false);
+
+$('btn-net-route-flush').onclick = async () => {
+  if (!(await ensureAdmin('Flush ARP and DNS route caches'))) return;
+  const btn = $('btn-net-route-flush');
+  const msgEl = $('net-route-status-msg');
+  btn.disabled = true;
+  btn.textContent = 'Flushing…';
+  try {
+    const res = await window.frameforge.flushNetworkRoutes();
+    msgEl.textContent = res.detail;
+    msgEl.classList.remove('hidden');
+    showToast(res.detail);
+    await runNetRouteInspect(true);
+  } catch (err) {
+    showToast(`Flush error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Flush cache';
+  }
+};
+
+$('btn-net-route-opt').onclick = async () => {
+  if (!(await ensureAdmin('Optimize network routing and PC TCP/UDP stack'))) return;
+  const btn = $('btn-net-route-opt');
+  const msgEl = $('net-route-status-msg');
+  btn.disabled = true;
+  btn.textContent = 'Optimizing…';
+  try {
+    const res = await window.frameforge.optimizeNetworkRouting();
+    msgEl.textContent = res.detail;
+    msgEl.classList.remove('hidden');
+    showToast('Network routing & PC TCP/UDP stack optimized.');
+    await Promise.all([runNetRouteInspect(true), loadAudit()]);
+  } catch (err) {
+    showToast(`Network optimize error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Optimize routing & stack';
+  }
+};
+
+async function loadNetworkTab() {
+  if (!netRouteState.loaded) runNetRouteInspect(true);
+  if (!netSuiteState.regionsLoaded) runRegionPing(true);
+  if (!netSuiteState.warpLoaded) loadWarpStatus(true);
+}
+
+async function runRegionPing(silent = false) {
+  const btn = $('btn-region-ping');
+  btn.disabled = true;
+  btn.textContent = 'Testing…';
+  try {
+    const d = await window.frameforge.pingGameRegions(state.gameId || 'valorant');
+    netSuiteState.regionsLoaded = true;
+    const pill = $('region-best-pill');
+    if (d.bestMs != null) {
+      pill.textContent = `Best: ${d.bestRegion} (${d.bestMs} ms)`;
+      pill.className = 'pill-ok';
+    } else {
+      pill.textContent = 'Unavailable';
+      pill.className = 'pill-neutral';
+    }
+    $('region-ping-list').innerHTML = d.regions
+      .map((r) => {
+        const msTxt = r.reachable && r.medianMs != null
+          ? `${r.medianMs} ms (±${r.jitterMs ?? 0})${r.lossPct > 0 ? ` · ${r.lossPct}% loss` : ''}`
+          : 'Unreachable';
+        return `
+        <div class="dns-row ${r.isBest ? 'is-fastest' : ''}">
+          <div class="dns-row-left">
+            <span class="dns-name">${r.region}</span>
+            <span class="dns-ip">${r.city}</span>
+            ${r.isBest ? '<span class="pill-ok">Best</span>' : ''}
+          </div>
+          <div class="dns-row-right">
+            <span class="dns-ms tabular">${msTxt}</span>
+            <button type="button" class="btn-ghost btn-sm btn-trace-region" data-host="${r.host}">Trace</button>
+          </div>
+        </div>`;
+      })
+      .join('');
+    $('region-ping-list').querySelectorAll('.btn-trace-region').forEach((b) => {
+      b.onclick = () => {
+        $('trace-target-select').value = b.dataset.host;
+        runRouteTrace(b.dataset.host);
+      };
+    });
+    if (!silent) showToast('Regional server ping matrix updated.');
+  } catch (err) {
+    if (!silent) showToast(`Region ping error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Test regions';
+  }
+}
+
+$('btn-region-ping').onclick = () => runRegionPing(false);
+
+$('btn-mtu-find').onclick = async () => {
+  const btn = $('btn-mtu-find');
+  const applyBtn = $('btn-mtu-apply');
+  const pill = $('mtu-status-pill');
+  btn.disabled = true;
+  btn.textContent = 'Probing ISP…';
+  pill.textContent = 'Testing';
+  pill.className = 'pill-ok';
+  try {
+    const res = await window.frameforge.findOptimalMtu();
+    netSuiteState.optimalMtu = res.optimalMtu;
+    $('mtu-current-val').textContent = `${res.currentMtu} B (${res.adapterName})`;
+    $('mtu-optimal-val').textContent = `${res.optimalMtu} B`;
+    $('mtu-note').textContent = res.note;
+    pill.textContent = res.alreadyOptimal ? 'Optimal' : `Recommended: ${res.optimalMtu}B`;
+    pill.className = res.alreadyOptimal ? 'pill-ok' : 'pill-opt';
+    applyBtn.disabled = res.alreadyOptimal;
+    showToast(res.alreadyOptimal ? `MTU ${res.currentMtu}B is already optimal.` : `Optimal ISP MTU found: ${res.optimalMtu}B.`);
+  } catch (err) {
+    pill.textContent = 'Error';
+    pill.className = 'pill-red';
+    showToast(`MTU probe error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Find optimal MTU';
+  }
+};
+
+$('btn-mtu-apply').onclick = async () => {
+  if (!netSuiteState.optimalMtu) return;
+  if (!(await ensureAdmin('Apply optimal network MTU'))) return;
+  const btn = $('btn-mtu-apply');
+  btn.disabled = true;
+  btn.textContent = 'Applying…';
+  try {
+    const res = await window.frameforge.applyMtu(netSuiteState.optimalMtu);
+    $('mtu-current-val').textContent = `${netSuiteState.optimalMtu} B`;
+    $('mtu-status-pill').textContent = 'Optimal';
+    $('mtu-status-pill').className = 'pill-ok';
+    showToast(res.detail);
+    runNetRouteInspect(true);
+  } catch (err) {
+    btn.disabled = false;
+    showToast(`MTU apply error: ${err.message}`);
+  } finally {
+    btn.textContent = 'Apply optimal MTU';
+  }
+};
+
+async function loadWarpStatus(silent = false) {
+  try {
+    const w = await window.frameforge.getWarpStatus();
+    netSuiteState.warpLoaded = true;
+    netSuiteState.warpData = w;
+    const pill = $('warp-status-pill');
+    const actionBtn = $('btn-warp-action');
+    $('warp-state-val').textContent = w.statusText;
+    $('warp-edge-ms').textContent = w.edgeMs != null ? `${w.edgeMs} ms` : 'Unreachable';
+    if (!w.installed) {
+      pill.textContent = 'Not installed';
+      pill.className = 'pill-neutral';
+      actionBtn.textContent = 'Get WARP (Free)';
+    } else if (w.connected) {
+      pill.textContent = 'Relay Active';
+      pill.className = 'pill-ok';
+      actionBtn.textContent = 'Disconnect WARP';
+    } else {
+      pill.textContent = 'Direct ISP';
+      pill.className = 'pill-opt';
+      actionBtn.textContent = 'Connect WARP';
+    }
+    if (!silent) showToast('Cloudflare WARP status refreshed.');
+  } catch (err) {
+    if (!silent) showToast(`WARP status error: ${err.message}`);
+  }
+}
+
+$('btn-warp-refresh').onclick = () => loadWarpStatus(false);
+$('btn-warp-action').onclick = async () => {
+  const w = netSuiteState.warpData;
+  if (!w || !w.installed) {
+    window.frameforge.openExternal('https://1.1.1.1/');
+    return;
+  }
+  const btn = $('btn-warp-action');
+  btn.disabled = true;
+  btn.textContent = w.connected ? 'Disconnecting…' : 'Connecting…';
+  try {
+    const res = await window.frameforge.toggleWarp(!w.connected);
+    showToast(res.detail);
+    await loadWarpStatus(true);
+    runRegionPing(true);
+  } catch (err) {
+    showToast(`WARP error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+async function runRouteTrace(hostOverride = null) {
+  const target = hostOverride || $('trace-target-select').value;
+  const btn = $('btn-trace-run');
+  btn.disabled = true;
+  btn.textContent = 'Tracing…';
+  $('trace-diagnosis').textContent = `Tracing hops to ${target}…`;
+  try {
+    const res = await window.frameforge.traceGameRoute(target);
+    $('trace-diagnosis').textContent = res.diagnosis;
+    if (!res.hops.length) {
+      $('trace-hops-wrap').innerHTML = `<div class="empty-state" style="padding:14px;">No hops returned for ${res.target}.</div>`;
+      return;
+    }
+    $('trace-hops-wrap').innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr><th>Hop</th><th>IP Address</th><th>Avg RTT</th><th>Peak RTT</th><th>Segment</th></tr>
+        </thead>
+        <tbody>
+          ${res.hops
+            .map(
+              (h) => `
+            <tr>
+              <td>#${h.hop}</td>
+              <td class="mono">${h.ip}</td>
+              <td class="mono">${h.avgMs != null ? `${h.avgMs} ms` : '—'}</td>
+              <td class="mono">${h.maxMs != null ? `${h.maxMs} ms` : '—'}</td>
+              <td><span class="${h.timedOut ? 'pill-neutral' : h.role === 'Destination' ? 'pill-ok' : h.hop === 1 && h.avgMs >= 8 ? 'pill-red' : 'pill-neutral'}">${h.role}</span></td>
+            </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>`;
+  } catch (err) {
+    $('trace-diagnosis').textContent = `Trace failed: ${err.message}`;
+    showToast(`Route trace error: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Trace route';
+  }
+}
+
+$('btn-trace-run').onclick = () => runRouteTrace();
+$('btn-net-refresh-all').onclick = async () => {
+  const btn = $('btn-net-refresh-all');
+  btn.disabled = true;
+  btn.textContent = 'Testing…';
+  await Promise.all([runNetRouteInspect(true), runRegionPing(true), loadWarpStatus(true)]);
+  btn.disabled = false;
+  btn.textContent = 'Test all';
+  showToast('All network diagnostics updated.');
+};
+
+// ---------------- LIVE GAME MODE (0.5ms TIMER, AUTO WATCHER, GPU OVERLAYS) ----------------
+async function loadGameMode() {
+  try {
+    const st = await window.frameforge.getGameModeStatus();
+    $('chk-gm-timer').checked = Boolean(st.active);
+    $('chk-gm-watcher').checked = Boolean(st.watcherActive);
+    const pill = $('gm-timer-pill');
+    pill.textContent = `${st.currentMs.toFixed(2)} ms`;
+    pill.className = st.active ? 'pill-ok' : 'pill-neutral';
+    $('gm-timer-sub').textContent = st.detail;
+  } catch {}
+}
+
+$('chk-gm-timer').onchange = async (e) => {
+  try {
+    const st = await window.frameforge.setPrecisionTimer(e.target.checked);
+    const pill = $('gm-timer-pill');
+    pill.textContent = `${st.currentMs.toFixed(2)} ms`;
+    pill.className = st.active ? 'pill-ok' : 'pill-neutral';
+    $('gm-timer-sub').textContent = st.detail;
+    showToast(st.active ? `0.5 ms precision timer active (${st.currentMs.toFixed(2)} ms).` : 'Released precision timer back to Windows default.');
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    showToast(`Timer error: ${err.message}`);
+  }
+};
+
+$('chk-gm-watcher').onchange = async (e) => {
+  try {
+    const g = getActiveGame();
+    const st = await window.frameforge.setAutoWatcher(e.target.checked, g.id);
+    showToast(
+      st.watcherActive
+        ? `Auto Game-Launch Mode watching for ${g.shortName}.`
+        : 'Auto Game-Launch Mode paused.'
+    );
+  } catch (err) {
+    e.target.checked = !e.target.checked;
+    showToast(`Watcher error: ${err.message}`);
+  }
+};
+
+window.frameforge.onGameModeEvent((evt) => {
+  if (evt && evt.message) showToast(evt.message, 4500);
+  loadGameMode();
+});
+
+async function loadOverlays() {
+  try {
+    const res = await window.frameforge.scanGpuOverlays();
+    const pill = $('overlay-count-pill');
+    const list = $('overlay-list');
+    if (!res.contenders.length) {
+      pill.textContent = 'Clean';
+      pill.className = 'pill-ok';
+      list.innerHTML = `<div class="empty-state" style="padding:14px;">No competing DirectX overlays or GPU compositor hogs detected.</div>`;
+      return;
+    }
+    pill.textContent = `${res.contenders.length} active · ${Math.round(res.totalMb)} MB`;
+    pill.className = res.highRiskCount > 0 ? 'pill-red' : 'pill-opt';
+    list.innerHTML = res.contenders
+      .map(
+        (c) => `
+      <div class="overlay-item ${c.risk === 'HIGH' ? 'is-high' : ''}">
+        <div>
+          <div class="dns-name">${c.label} <span class="${c.risk === 'HIGH' ? 'pill-red' : 'pill-opt'}">${c.risk === 'HIGH' ? 'High impact' : 'Medium'}</span></div>
+          <div class="overlay-tip">${c.tip}</div>
+        </div>
+        <span class="dns-ms tabular">${Math.round(c.ramMb)} MB</span>
+      </div>`
+      )
+      .join('');
+  } catch {}
+}
 
 // ---------------- HARDWARE & UEFI ----------------
 async function loadBiosGuide(vendor, model) {
@@ -1737,7 +2154,11 @@ async function loadHogs() {
   }
 }
 
-$('btn-scan-hogs').onclick = loadHogs;
+$('btn-scan-hogs').onclick = () => {
+  loadGameMode();
+  loadOverlays();
+  loadHogs();
+};
 $('btn-purge-hogs').onclick = async () => {
   const names = [...document.querySelectorAll('.hog-check:checked')].map((c) => c.dataset.name);
   if (!names.length) return showToast('No processes selected.');

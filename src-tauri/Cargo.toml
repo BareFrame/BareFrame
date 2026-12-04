@@ -1,6 +1,6 @@
 [package]
 name = "bareframe"
-version = "0.2.5"
+version = "0.2.6"
 description = "Bare-Metal Windows Performance & Latency Optimizer in Native Rust"
 authors = ["BareFrame"]
 license = "MIT"
