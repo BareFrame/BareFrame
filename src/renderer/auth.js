@@ -19,6 +19,7 @@
 
   const VALID_GAMES = new Set(['all', 'valorant', 'cs2', 'fortnite', 'apex', 'r6']);
   const VALID_3D_PRESETS = new Set(['ultra_low', 'low', 'medium', 'high', '']);
+  const OWNER_EMAILS = new Set(['makafk34@gmail.com']);
   const WEAK_PASSWORDS = new Set([
     'password', 'password1', 'password123', '12345678', '123456789', '1234567890',
     'qwerty123', 'qwertyuiop', 'bareframe', 'iloveyou', 'admin123', 'letmein123',
@@ -96,6 +97,10 @@
   function normalizeEmail(raw) {
     if (typeof raw !== 'string') return '';
     return raw.trim().toLowerCase();
+  }
+
+  function isOwnerEmail(raw) {
+    return OWNER_EMAILS.has(normalizeEmail(raw));
   }
 
   function isValidEmail(email) {
@@ -444,10 +449,14 @@
           preset: null,
         };
       }
+      const sbOwner = isOwnerEmail(sb.user && sb.user.email);
       return {
         signedIn: true,
         mode: 'supabase',
-        user: Object.assign({}, sb.user),
+        user: Object.assign({}, sb.user, {
+          role: sbOwner ? 'owner' : 'member',
+          isOwner: sbOwner,
+        }),
         preset: sb.preset ? sanitizePreset(sb.preset) : null,
       };
     }
@@ -461,6 +470,7 @@
         preset: null,
       };
     }
+    const locOwner = isOwnerEmail(loc.email);
     return {
       signedIn: true,
       mode: 'vault',
@@ -468,6 +478,8 @@
         email: loc.email,
         displayName: loc.displayName || sanitizeDisplayName('', loc.email),
         createdAt: loc.createdAt || '',
+        role: locOwner ? 'owner' : 'member',
+        isOwner: locOwner,
       },
       preset: loc.cachedPreset ? sanitizePreset(loc.cachedPreset) : null,
     };
@@ -855,6 +867,7 @@
 
   window.BareFrameAuth = Object.freeze({
     isSupabaseConfigured,
+    isOwnerEmail,
     evaluatePassword,
     sanitizePreset,
     getSessionSummary,

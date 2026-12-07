@@ -484,16 +484,38 @@ function renderTweaks() {
         })
         .join('');
 
+      const selectedCount = items.filter((t) => state.selectedTweaks.has(t.id)).length;
+      const shouldOpen =
+        Boolean(q) ||
+        (groupFilter !== 'ALL' && groupFilter !== 'OPTIONAL') ||
+        (state.openTweakGroups && state.openTweakGroups.has(groupName));
+
       return `
-      <div class="tweak-group">
-        <div class="tweak-group-head">
-          <span class="tweak-group-title">${escapeHtml(groupName)}</span>
-          <span class="tweak-group-meta mono tabular">${appliedCount}/${items.length} applied</span>
-        </div>
+      <details class="tweak-group" data-group="${escapeHtml(groupName)}" ${shouldOpen ? 'open' : ''}>
+        <summary class="tweak-group-head">
+          <div class="tweak-group-head-left">
+            <svg class="tweak-group-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="tweak-group-title">${escapeHtml(groupName)}</span>
+          </div>
+          <div class="tweak-group-head-right">
+            <span class="tweak-group-meta mono tabular">${selectedCount} selected</span>
+            <span class="tweak-group-meta mono tabular">${appliedCount}/${items.length} applied</span>
+          </div>
+        </summary>
         <div class="tweak-group-items">${cardsHtml}</div>
-      </div>`;
+      </details>`;
     })
     .join('');
+
+  if (!state.openTweakGroups) state.openTweakGroups = new Set();
+  container.querySelectorAll('details.tweak-group').forEach((det) => {
+    det.addEventListener('toggle', () => {
+      const g = det.dataset.group;
+      if (!g) return;
+      if (det.open) state.openTweakGroups.add(g);
+      else state.openTweakGroups.delete(g);
+    });
+  });
 
   container.querySelectorAll('.tweak-check').forEach((chk) => {
     chk.onchange = () => {
@@ -624,30 +646,120 @@ function renderResultsBreakdown(res) {
   card.classList.remove('hidden');
 }
 
-async function ensureAdmin(actionLabel) {
+const PENDING_ADMIN_KEY = 'bf_pending_admin_action';
+
+async function ensureAdmin(actionLabel, pendingAction = null) {
   if (state.audit?.isAdmin) return true;
   const ok = await confirmModal(
     'Administrator permission needed',
-    `BareFrame launches in standard mode so Statistics and Background apps open without prompts. "${actionLabel}" changes Windows system settings — approve Windows User Account Control once for this session.`
+    `BareFrame launches in standard mode so Statistics and Background apps open without prompts. "${actionLabel}" changes Windows system settings — approve Windows User Account Control once and BareFrame will automatically continue.`
   );
   if (!ok) return false;
+  if (pendingAction) {
+    try {
+      const activeTab = document.querySelector('.nav-item.active')?.dataset?.tab || 'overview';
+      localStorage.setItem(
+        PENDING_ADMIN_KEY,
+        JSON.stringify({ ...pendingAction, tab: activeTab, ts: Date.now() })
+      );
+    } catch {}
+  }
   showToast('Requesting Administrator permission…');
   const res = await window.frameforge.relaunchAsAdmin();
-  if (!res.ok) showToast('Permission canceled.');
+  if (!res.ok) {
+    try { localStorage.removeItem(PENDING_ADMIN_KEY); } catch {}
+    showToast('Permission canceled.');
+  }
   return false;
 }
 
+async function resumePendingAdminAction() {
+  if (!state.audit?.isAdmin) return;
+  let raw = null;
+  try {
+    raw = localStorage.getItem(PENDING_ADMIN_KEY);
+    if (!raw) return;
+    localStorage.removeItem(PENDING_ADMIN_KEY);
+  } catch {
+    return;
+  }
+  let action = null;
+  try { action = JSON.parse(raw); } catch { return; }
+  if (!action || !action.type || Date.now() - (action.ts || 0) > 120_000) return;
+
+  if (action.tab) {
+    const navBtn = document.querySelector(`.nav-item[data-tab="${action.tab}"]`);
+    if (navBtn) navBtn.click();
+  }
+
+  showToast('Administrator access granted — continuing your action…');
+
+  switch (action.type) {
+    case 'hero_optimize': {
+      const chk = $('chk-hero-vbs');
+      if (chk && typeof action.includeVbs === 'boolean') chk.checked = action.includeVbs;
+      $('btn-hero-optimize')?.click();
+      break;
+    }
+    case 'apply_tweaks': {
+      if (Array.isArray(action.selectedIds) && action.selectedIds.length > 0) {
+        state.selectedTweaks = new Set(action.selectedIds);
+        renderTweaks();
+      }
+      $('btn-apply-tweaks')?.click();
+      break;
+    }
+    case 'revert_all':
+      $('btn-revert-all')?.click();
+      break;
+    case 'cleaner':
+      executeCleaner(Boolean(action.purgeStandby), Boolean(action.cleanCaches));
+      break;
+    case 'dns':
+      if (action.providerId) applyDnsChoice(action.providerId);
+      break;
+    case 'net_route_flush':
+      $('btn-net-route-flush')?.click();
+      break;
+    case 'net_route_opt':
+      $('btn-net-route-opt')?.click();
+      break;
+    case 'mtu_apply':
+      if (action.mtu) {
+        netSuiteState.optimalMtu = action.mtu;
+        $('btn-mtu-apply')?.click();
+      }
+      break;
+    case 'reboot_bios':
+      $('btn-reboot-bios')?.click();
+      break;
+    case 'gpu3d_apply':
+      $('btn-gpu3d-apply')?.click();
+      break;
+    default:
+      break;
+  }
+}
+
 $('btn-hero-optimize').onclick = async () => {
-  if (!(await ensureAdmin('Apply recommended settings'))) return;
   const includeVbs = $('chk-hero-vbs').checked;
-  const ids = state.tweaks
+  if (!(await ensureAdmin('Apply recommended settings', { type: 'hero_optimize', includeVbs }))) return;
+  const allIds = state.tweaks
     .filter((t) => !t.optIn || (t.id === 'baremetal_vbs' && includeVbs))
     .map((t) => t.id);
+  const auditStatus = state.audit?.status || {};
+  const ids = allIds.filter((id) => !auditStatus[id]);
+  const skippedCount = allIds.length - ids.length;
 
-  if (includeVbs) {
+  if (ids.length === 0) {
+    showToast(`All ${allIds.length} recommended settings are already applied!`);
+    return;
+  }
+
+  if (includeVbs && ids.includes('baremetal_vbs')) {
     const ok = await confirmModal(
       'Apply recommended settings and turn off VBS?',
-      `BareFrame will create a System Restore Point and backups first, then apply ${ids.length} settings including turning off Memory Integrity (VBS). WSL2 and Hyper-V will pause until restored; TPM 2.0 and Secure Boot stay on.`
+      `BareFrame will create a System Restore Point and backups first, then apply ${ids.length} remaining setting(s)${skippedCount ? ` (${skippedCount} already applied — skipped)` : ''} including turning off Memory Integrity (VBS). WSL2 and Hyper-V will pause until restored; TPM 2.0 and Secure Boot stay on.`
     );
     if (!ok) return;
   }
@@ -657,14 +769,17 @@ $('btn-hero-optimize').onclick = async () => {
   $('hero-progress-state').classList.remove('hidden');
   heroProgSpring.setImmediate(4);
   $('hero-progress-label').textContent = 'Creating parallel registry/config backups & Restore Point…';
-  resetConsole(`Applying configuration (${ids.length} settings in streamed batch)…`);
+  resetConsole(
+    `Applying ${ids.length} remaining setting(s)${skippedCount ? ` (${skippedCount} already optimized — skipped)` : ''} in streamed batch…`
+  );
 
   try {
     const res = await window.frameforge.applyTweaks(ids, state.gameId || 'all');
     heroProgSpring.animateTo(100);
-    $('hero-progress-label').textContent = `Completed (${res.applied} settings applied)`;
+    const skipNote = skippedCount ? `, ${skippedCount} already optimized` : '';
+    $('hero-progress-label').textContent = `Completed (${res.applied} applied${skipNote})`;
     renderResultsBreakdown(res);
-    showToast(`Applied ${res.applied} settings.`);
+    showToast(`Applied ${res.applied} setting(s)${skipNote}.`);
     await loadAudit();
     maybePromptTip(
       `${res.applied} Settings Applied`,
@@ -699,9 +814,15 @@ $('btn-results-bios').onclick = () => {
 $('btn-results-tip').onclick = () => $('btn-tip-sidebar').click();
 
 $('btn-apply-tweaks').onclick = async () => {
-  if (!(await ensureAdmin('Apply selected settings'))) return;
-  const ids = [...state.selectedTweaks];
-  if (ids.length === 0) return showToast('Turn on at least one setting first.');
+  const selectedIds = [...state.selectedTweaks];
+  if (selectedIds.length === 0) return showToast('Turn on at least one setting first.');
+  if (!(await ensureAdmin('Apply selected settings', { type: 'apply_tweaks', selectedIds }))) return;
+  const auditStatus = state.audit?.status || {};
+  const ids = selectedIds.filter((id) => !auditStatus[id]);
+  const skippedCount = selectedIds.length - ids.length;
+  if (ids.length === 0) {
+    return showToast(`All ${selectedIds.length} selected settings are already applied!`);
+  }
   if (ids.includes('baremetal_vbs')) {
     const ok = await confirmModal(
       'Turn off Memory Integrity (VBS)?',
@@ -709,13 +830,14 @@ $('btn-apply-tweaks').onclick = async () => {
     );
     if (!ok) return;
   }
-  resetConsole(`Applying ${ids.length} setting(s) in a single streamed batch…`);
+  const skipNote = skippedCount ? ` (${skippedCount} already optimized — skipped)` : '';
+  resetConsole(`Applying ${ids.length} remaining setting(s)${skipNote} in a single streamed batch…`);
   $('btn-apply-tweaks').disabled = true;
   try {
     const res = await window.frameforge.applyTweaks(ids, state.gameId || 'all');
-    $('tweak-console').textContent += `\n\n[DONE] Applied ${res.applied} setting(s).${res.requiresReboot ? ' Restart recommended to activate system changes.' : ''}`;
+    $('tweak-console').textContent += `\n\n[DONE] Applied ${res.applied} setting(s)${skipNote}.${res.requiresReboot ? ' Restart recommended to activate system changes.' : ''}`;
     if (res.requiresReboot) $('btn-reboot-now').classList.remove('hidden');
-    showToast(`Applied ${res.applied} settings.`);
+    showToast(`Applied ${res.applied} setting(s)${skippedCount ? `, skipped ${skippedCount} already applied` : ''}.`);
     await loadAudit();
     maybePromptTip(
       `${res.applied} Settings Applied`,
@@ -730,7 +852,7 @@ $('btn-apply-tweaks').onclick = async () => {
 };
 
 $('btn-revert-all').onclick = async () => {
-  if (!(await ensureAdmin('Restore defaults'))) return;
+  if (!(await ensureAdmin('Restore defaults', { type: 'revert_all' }))) return;
   const ok = await confirmModal(
     'Restore defaults?',
     'Restores stock Windows defaults across all 28 BareFrame scheduler, timer, power, input, interrupt, network, debloat, and security settings.'
@@ -776,7 +898,7 @@ async function loadCleanerStatus() {
 }
 
 async function executeCleaner(purgeStandby, cleanCaches) {
-  if (purgeStandby && !(await ensureAdmin('Purge Windows Standby RAM'))) return;
+  if (purgeStandby && !(await ensureAdmin('Purge Windows Standby RAM', { type: 'cleaner', purgeStandby, cleanCaches }))) return;
   const btnStandby = $('btn-purge-standby');
   const btnAll = $('btn-clean-all');
   const btnBoost = $('btn-boost-standby');
@@ -878,7 +1000,7 @@ async function runDnsBench(silent = false) {
 }
 
 async function applyDnsChoice(providerId) {
-  if (!(await ensureAdmin('Change network DNS server'))) return;
+  if (!(await ensureAdmin('Change network DNS server', { type: 'dns', providerId }))) return;
   const msgEl = $('dns-status-msg');
   try {
     const res = await window.frameforge.applyDns(providerId);
@@ -983,7 +1105,7 @@ async function runNetRouteInspect(silent = false) {
 $('btn-net-route-test').onclick = () => runNetRouteInspect(false);
 
 $('btn-net-route-flush').onclick = async () => {
-  if (!(await ensureAdmin('Flush ARP and DNS route caches'))) return;
+  if (!(await ensureAdmin('Flush ARP and DNS route caches', { type: 'net_route_flush' }))) return;
   const btn = $('btn-net-route-flush');
   const msgEl = $('net-route-status-msg');
   btn.disabled = true;
@@ -1003,7 +1125,7 @@ $('btn-net-route-flush').onclick = async () => {
 };
 
 $('btn-net-route-opt').onclick = async () => {
-  if (!(await ensureAdmin('Optimize network routing and PC TCP/UDP stack'))) return;
+  if (!(await ensureAdmin('Optimize network routing and PC TCP/UDP stack', { type: 'net_route_opt' }))) return;
   const btn = $('btn-net-route-opt');
   const msgEl = $('net-route-status-msg');
   btn.disabled = true;
@@ -1109,7 +1231,7 @@ $('btn-mtu-find').onclick = async () => {
 
 $('btn-mtu-apply').onclick = async () => {
   if (!netSuiteState.optimalMtu) return;
-  if (!(await ensureAdmin('Apply optimal network MTU'))) return;
+  if (!(await ensureAdmin('Apply optimal network MTU', { type: 'mtu_apply', mtu: netSuiteState.optimalMtu }))) return;
   const btn = $('btn-mtu-apply');
   btn.disabled = true;
   btn.textContent = 'Applying…';
@@ -1736,7 +1858,7 @@ $('btn-run-all-stress').onclick = async () => {
 };
 
 $('btn-reboot-bios').onclick = async () => {
-  if (!(await ensureAdmin('Restart to BIOS'))) return;
+  if (!(await ensureAdmin('Restart to BIOS', { type: 'reboot_bios' }))) return;
   const ok = await confirmModal(
     'Restart to BIOS?',
     'Your PC will restart in 8 seconds directly into motherboard UEFI BIOS setup. Save any open work first.'
@@ -1928,7 +2050,7 @@ async function applySelectedGpu3d(presetOverride = null) {
   const activeGame = getActiveGame();
 
   if (vendor !== 'nvidia') {
-    if (!(await ensureAdmin(`Apply ${vendor.toUpperCase()} 3D settings`))) return;
+    if (!(await ensureAdmin(`Apply ${vendor.toUpperCase()} 3D settings`, { type: 'gpu3d_apply' }))) return;
   }
 
   const applyBtn = $('btn-gpu3d-apply');
@@ -2285,16 +2407,19 @@ function renderAuthUi() {
 
   if (summary.signedIn && summary.user) {
     const name = summary.user.displayName || summary.user.email || 'Account';
+    const isOwner = Boolean(summary.user.isOwner);
     const initials = name.slice(0, 2).toUpperCase();
     $('account-avatar-initials').textContent = initials;
     $('account-display-name').textContent = name;
     $('account-email-readout').textContent = summary.user.email;
+    $('account-owner-pill').classList.toggle('hidden', !isOwner);
     $('account-mode-pill').textContent = summary.mode === 'supabase' ? 'Cloud synced' : 'Encrypted vault';
 
-    navBadge.textContent = 'Synced';
+    navBadge.textContent = isOwner ? 'Owner' : 'Synced';
     navBadge.classList.add('is-signed-in');
+    navBadge.classList.toggle('is-owner', isOwner);
     sideDot.classList.add('is-signed-in');
-    sideTxt.textContent = `${name} · Preset sync`;
+    sideTxt.textContent = isOwner ? `${name} · Owner` : `${name} · Preset sync`;
 
     if (summary.preset) {
       const gameObj = state.games.find((g) => g.id === summary.preset.gameId);
@@ -2311,8 +2436,9 @@ function renderAuthUi() {
       $('btn-load-preset').disabled = true;
     }
   } else {
+    $('account-owner-pill').classList.add('hidden');
     navBadge.textContent = 'Optional';
-    navBadge.classList.remove('is-signed-in');
+    navBadge.classList.remove('is-signed-in', 'is-owner');
     sideDot.classList.remove('is-signed-in');
     sideTxt.textContent = 'Sign in · Sync presets';
   }
@@ -2702,9 +2828,363 @@ function detectMatchingPresetId(cat, draft) {
   return 'custom';
 }
 
+let proProfileTierFilter = 'all';
+let proSelectedTeam = null;
+
+function renderProProfiles() {
+  const grid = $('gs-pro-profiles-grid');
+  const api = window.BareFrameProProfiles;
+  const cat = gameSettingsState.catalog;
+  if (!grid || !api || !cat) return;
+
+  document.querySelectorAll('#gs-pro-tier-tabs .vendor-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.proTier === proProfileTierFilter);
+  });
+
+  const auth = window.BareFrameAuth?.getSessionSummary?.();
+  const userName = auth?.signedIn
+    ? auth.user?.displayName || auth.user?.email?.split('@')[0] || ''
+    : '';
+  const origLabel = userName ? `${userName}'s profile` : 'Original profile';
+
+  const originalCardHtml = `
+    <div class="pro-profile-item pro-profile-original">
+      <div class="pro-profile-top">
+        <div>
+          <div class="pro-profile-name-row">
+            <strong>${escapeHtml(origLabel)}</strong>
+            <span class="pill-ok">Your backup</span>
+          </div>
+          <div class="pro-profile-role">Revert ${escapeHtml(cat.shortName)} back to your original settings anytime</div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="btn-pro-restore-original">Restore original</button>
+      </div>
+    </div>`;
+
+  const allProfiles = api.getProfilesForGame(cat.gameId, proProfileTierFilter);
+
+  // Team-first drill-down when browsing All or Pros and no team is selected yet
+  const showTeamGrid = proProfileTierFilter !== 'community' && !proSelectedTeam;
+  let bodyHtml = '';
+  let visibleProfiles = allProfiles;
+
+  if (showTeamGrid) {
+    const teamMap = new Map();
+    const communityItems = [];
+    for (const p of allProfiles) {
+      if (p.tier === 'community') {
+        communityItems.push(p);
+      } else {
+        const tName = p.team || 'Pro Players';
+        if (!teamMap.has(tName)) teamMap.set(tName, []);
+        teamMap.get(tName).push(p);
+      }
+    }
+
+    const teamCards = [...teamMap.entries()]
+      .map(([teamName, members]) => {
+        const names = members.map((m) => m.name).join(', ');
+        return `
+        <button type="button" class="pro-profile-item pro-team-card" data-team-name="${escapeHtml(teamName)}">
+          <div class="pro-profile-top">
+            <div>
+              <div class="pro-profile-name-row">
+                <strong>${escapeHtml(teamName)}</strong>
+                <span class="pill-ok">${members.length} pro${members.length === 1 ? '' : 's'}</span>
+              </div>
+              <div class="pro-profile-role">${escapeHtml(names)}</div>
+            </div>
+            <span class="pill-neutral">View →</span>
+          </div>
+        </button>`;
+      })
+      .join('');
+
+    const commCards = communityItems
+      .map((p) => {
+        const hasXhair = Boolean(p.crosshairCode && p.crosshairCode.trim());
+        return `
+        <div class="pro-profile-item" data-pro-id="${escapeHtml(p.id)}">
+          <div class="pro-profile-top">
+            <div>
+              <div class="pro-profile-name-row">
+                <strong>${escapeHtml(p.name)}</strong>
+                <span class="pill-neutral">Community</span>
+              </div>
+              <div class="pro-profile-role">${escapeHtml(p.teamOrRole)}</div>
+            </div>
+            <span class="pill-neutral mono">Copied ${escapeHtml(p.copiedDate || '2026-12-06')}</span>
+          </div>
+          <details class="pro-settings-dropdown">
+            <summary>View settings</summary>
+            <div class="pro-profile-specs">
+              <div><span>Video &amp; General:</span> ${escapeHtml(p.general)}</div>
+              ${hasXhair ? `<div class="pro-xhair-row"><span>Crosshair:</span> <code class="mono">${escapeHtml(p.crosshairCode)}</code></div>` : ''}
+            </div>
+          </details>
+          <div class="pro-profile-actions">
+            <button type="button" class="btn-primary btn-sm btn-pro-apply" data-pro-id="${escapeHtml(p.id)}">Apply profile</button>
+            ${hasXhair ? `<button type="button" class="btn-secondary btn-sm btn-pro-copy-xhair" data-pro-id="${escapeHtml(p.id)}">Copy crosshair</button>` : ''}
+            <button type="button" class="btn-ghost btn-sm btn-pro-share" data-pro-id="${escapeHtml(p.id)}">Share code</button>
+            <button type="button" class="btn-ghost btn-sm btn-pro-del" data-pro-id="${escapeHtml(p.id)}">Delete</button>
+          </div>
+        </div>`;
+      })
+      .join('');
+
+    bodyHtml = teamCards + commCards;
+    visibleProfiles = communityItems;
+  } else {
+    if (proSelectedTeam) {
+      visibleProfiles = allProfiles.filter((p) => (p.team || 'Pro Players') === proSelectedTeam);
+      bodyHtml += `
+        <div class="pro-team-back-row">
+          <button type="button" class="btn-ghost btn-sm" id="btn-pro-team-back">← All teams</button>
+          <strong class="pro-team-heading">${escapeHtml(proSelectedTeam)}</strong>
+        </div>`;
+    }
+
+    bodyHtml += visibleProfiles.length
+      ? visibleProfiles
+          .map((p) => {
+            const tierBadge =
+              p.tier === 'pro'
+                ? '<span class="pill-ok">Pro</span>'
+                : '<span class="pill-neutral">Community</span>';
+            const hasXhair = Boolean(p.crosshairCode && p.crosshairCode.trim());
+            return `
+            <div class="pro-profile-item" data-pro-id="${escapeHtml(p.id)}">
+              <div class="pro-profile-top">
+                <div>
+                  <div class="pro-profile-name-row">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    ${tierBadge}
+                  </div>
+                  <div class="pro-profile-role">${escapeHtml(p.teamOrRole)}</div>
+                </div>
+                <span class="pill-neutral mono" title="Date this profile was copied into BareFrame">Copied ${escapeHtml(p.copiedDate || '2026-12-06')}</span>
+              </div>
+              <details class="pro-settings-dropdown">
+                <summary>View settings</summary>
+                <div class="pro-profile-specs">
+                  <div><span>Video &amp; General:</span> ${escapeHtml(p.general)}</div>
+                  ${hasXhair ? `<div class="pro-xhair-row"><span>Crosshair:</span> <code class="mono">${escapeHtml(p.crosshairCode)}</code></div>` : ''}
+                </div>
+              </details>
+              <div class="pro-profile-actions">
+                <button type="button" class="btn-primary btn-sm btn-pro-apply" data-pro-id="${escapeHtml(p.id)}">Apply profile</button>
+                ${hasXhair ? `<button type="button" class="btn-secondary btn-sm btn-pro-copy-xhair" data-pro-id="${escapeHtml(p.id)}">Copy crosshair</button>` : ''}
+                ${p.tier === 'community' ? `<button type="button" class="btn-ghost btn-sm btn-pro-share" data-pro-id="${escapeHtml(p.id)}">Share code</button>` : ''}
+                ${p.tier === 'community' ? `<button type="button" class="btn-ghost btn-sm btn-pro-del" data-pro-id="${escapeHtml(p.id)}">Delete</button>` : ''}
+              </div>
+            </div>`;
+          })
+          .join('')
+      : `<div class="empty-state">No ${escapeHtml(proProfileTierFilter)} profiles for ${escapeHtml(cat.shortName)} yet. Click <strong>Publish my setup</strong> or <strong>Import code</strong>.</div>`;
+  }
+
+  grid.innerHTML = originalCardHtml + bodyHtml;
+
+  grid.querySelectorAll('.pro-team-card').forEach((card) => {
+    card.onclick = () => {
+      proSelectedTeam = card.dataset.teamName || null;
+      renderProProfiles();
+    };
+  });
+
+  const backBtn = $('btn-pro-team-back');
+  if (backBtn) {
+    backBtn.onclick = () => {
+      proSelectedTeam = null;
+      renderProProfiles();
+    };
+  }
+
+  const profiles = visibleProfiles;
+
+  const restoreOrigBtn = $('btn-pro-restore-original');
+  if (restoreOrigBtn) {
+    restoreOrigBtn.onclick = async () => {
+      restoreOrigBtn.disabled = true;
+      restoreOrigBtn.textContent = 'Restoring…';
+      try {
+        await applyGameSettingsChoice(true);
+        showToast(`Restored ${origLabel} for ${cat.shortName}.`);
+      } catch (err) {
+        showToast(`Could not restore original profile: ${err.message}`);
+      } finally {
+        restoreOrigBtn.disabled = false;
+        restoreOrigBtn.textContent = 'Restore original';
+      }
+    };
+  }
+
+  grid.querySelectorAll('.btn-pro-apply').forEach((btn) => {
+    btn.onclick = async () => {
+      const p = profiles.find((x) => x.id === btn.dataset.proId);
+      if (!p) return;
+      // Merge profile video values into draftValues
+      for (const [k, v] of Object.entries(p.videoValues || {})) {
+        if (cat.fields.some((f) => f.key === k)) {
+          gameSettingsState.draftValues[k] = String(v);
+        }
+      }
+      renderGameSettings();
+
+      // Copy crosshair code automatically if present
+      if (p.crosshairCode && navigator.clipboard) {
+        navigator.clipboard.writeText(p.crosshairCode).catch(() => {});
+      }
+
+      if (!cat.configFound) {
+        showToast(`Loaded ${p.name}'s settings into editor${p.crosshairCode ? ' & copied crosshair code' : ''}. Launch ${cat.shortName} once to create its config file, then click Apply.`);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Applying…';
+      try {
+        const res = await window.frameforge.applyGameSettings({
+          gameId: cat.gameId,
+          presetId: p.id,
+          values: { ...gameSettingsState.draftValues },
+          restoreBackup: false,
+        });
+        showToast(
+          `Applied ${p.name}'s ${cat.shortName} config (${res.filesUpdated ?? 1} file)${p.crosshairCode ? ' · Crosshair code copied!' : ''}`,
+          4500
+        );
+        await loadGameSettings(cat.gameId);
+      } catch (err) {
+        showToast(`Could not apply ${p.name}'s profile: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Apply profile';
+      }
+    };
+  });
+
+  grid.querySelectorAll('.btn-pro-copy-xhair').forEach((btn) => {
+    btn.onclick = async () => {
+      const p = profiles.find((x) => x.id === btn.dataset.proId);
+      if (!p || !p.crosshairCode) return;
+      try {
+        await navigator.clipboard.writeText(p.crosshairCode);
+        showToast(`Copied ${p.name}'s crosshair code — paste it in ${cat.shortName} Settings → Crosshair.`);
+      } catch {
+        showToast(`Crosshair: ${p.crosshairCode}`);
+      }
+    };
+  });
+
+  grid.querySelectorAll('.btn-pro-share').forEach((btn) => {
+    btn.onclick = async () => {
+      const p = profiles.find((x) => x.id === btn.dataset.proId);
+      if (!p) return;
+      const code = api.encodeShareCode(p);
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast(`Copied shareable BFPRO1. code for "${p.name}".`);
+      } catch {
+        showToast('Share code generated.');
+      }
+    };
+  });
+
+  grid.querySelectorAll('.btn-pro-del').forEach((btn) => {
+    btn.onclick = () => {
+      api.deleteCommunityProfile(btn.dataset.proId);
+      renderProProfiles();
+      showToast('Removed community profile.');
+    };
+  });
+}
+
+document.querySelectorAll('#gs-pro-tier-tabs .vendor-tab').forEach((btn) => {
+  btn.onclick = () => {
+    proProfileTierFilter = btn.dataset.proTier || 'all';
+    proSelectedTeam = null;
+    renderProProfiles();
+  };
+});
+
+if ($('btn-pro-publish-toggle')) {
+  $('btn-pro-publish-toggle').onclick = () => {
+    const auth = window.BareFrameAuth?.getSessionSummary?.();
+    if (!auth?.signedIn) {
+      showToast('Sign in to your BareFrame account first to publish a community setup.');
+      const accNav = document.querySelector('.nav-item[data-tab="account"]');
+      if (accNav) accNav.click();
+      return;
+    }
+    $('pro-publish-form')?.classList.toggle('hidden');
+  };
+}
+
+if ($('btn-pro-publish-save')) {
+  $('btn-pro-publish-save').onclick = async () => {
+    const api = window.BareFrameProProfiles;
+    const cat = gameSettingsState.catalog;
+    const auth = window.BareFrameAuth?.getSessionSummary?.();
+    if (!api || !cat) return;
+    if (!auth?.signedIn) {
+      showToast('Sign in to publish a community profile.');
+      return;
+    }
+    const name = ($('pro-pub-name')?.value || '').trim();
+    if (!name) return showToast('Enter a setup name first.');
+
+    const created = api.publishCommunityProfile({
+      gameId: cat.gameId,
+      name,
+      authorName: auth.user?.displayName || auth.user?.email?.split('@')[0] || 'Player',
+      authorRole: auth.user?.role || 'member',
+      sensitivity: $('pro-pub-sens')?.value || 'Custom',
+      resolution: $('pro-pub-res')?.value || '1920x1080 (16:9)',
+      crosshairCode: $('pro-pub-xhair')?.value || '',
+      general: $('pro-pub-notes')?.value || 'Published from BareFrame',
+      videoValues: { ...gameSettingsState.draftValues },
+    });
+
+    const code = api.encodeShareCode(created);
+    try { await navigator.clipboard.writeText(code); } catch {}
+    $('pro-publish-form')?.classList.add('hidden');
+    if ($('pro-pub-name')) $('pro-pub-name').value = '';
+    proProfileTierFilter = 'community';
+    renderProProfiles();
+    showToast(`Published "${created.name}" & copied BFPRO1. share code!`, 4500);
+  };
+}
+
+if ($('btn-pro-import')) {
+  $('btn-pro-import').onclick = () => {
+    const api = window.BareFrameProProfiles;
+    if (!api) return;
+    const code = window.prompt('Paste a BareFrame BFPRO1. community profile code:');
+    if (!code) return;
+    try {
+      const decoded = api.decodeShareCode(code);
+      const list = api.loadCommunityProfiles();
+      list.unshift(decoded);
+      api.saveCommunityProfiles(list);
+      proProfileTierFilter = 'community';
+      if (decoded.gameId && decoded.gameId !== gameSettingsState.targetGameId && GS_SUPPORTED_GAMES.includes(decoded.gameId)) {
+        loadGameSettings(decoded.gameId);
+      } else {
+        renderProProfiles();
+      }
+      showToast(`Imported "${decoded.name}" into Community profiles!`);
+    } catch (err) {
+      showToast(err.message || 'Invalid community profile code.');
+    }
+  };
+}
+
 function renderGameSettings() {
   const cat = gameSettingsState.catalog;
   if (!cat) return;
+
+  renderProProfiles();
 
   $('gs-title').textContent = `${cat.gameName} settings`;
   $('gs-subtitle').textContent = `Edit ${cat.shortName} local config presets (${cat.configFormat}) with automatic backup & restore`;
@@ -2872,9 +3352,9 @@ function applyGameUi() {
   syncGameSettingsTabLabel();
   $('overview-title').textContent = g.id === 'all' ? 'Overview' : g.name;
   $('overview-subtitle').textContent =
-    `${g.antiCheat} · automatic System Restore Point and 28 reversible Windows, input, network & GPU settings`;
+    `${g.antiCheat} · 39 reversible Windows, network & GPU optimizations`;
   $('hero-cta-desc').textContent =
-    `Configured for ${g.name}. Creates a Windows System Restore Point and parallel backups first, then batches CPU idle/boost policy, CSRSS raw-input priority, 1:1 mouse curves, 32-packet HID queues, DXGKrnl frame latency tolerances, MSI-X interrupts, and ${g.shortName} settings (${g.tweakSummary}).`;
+    `Configured for ${g.name}. Saves an automatic Restore Point and backups first, then applies only the remaining optimizations in one fast pass.`;
   $('hero-vbs-sub').textContent = g.vbsNote;
 
   const launchBtn = $('btn-launch-val');
@@ -3020,6 +3500,7 @@ async function bootApp() {
     applyGameUi();
     await initTweaks();
     await loadAudit();
+    await resumePendingAdminAction();
   }
 }
 

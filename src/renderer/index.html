@@ -156,11 +156,11 @@
         <div class="panel-header">
           <div>
             <h1 id="overview-title">Overview</h1>
-            <p id="overview-subtitle" class="subtitle">Automatic Restore Point and 33 reversible Windows, input, routing, network, and GPU settings</p>
+            <p id="overview-subtitle" class="subtitle">One-click reversible Windows, network &amp; GPU optimization</p>
           </div>
           <div class="header-actions">
             <button id="btn-rescan" class="btn-secondary" type="button">Refresh</button>
-            <button id="btn-quick-opt" class="btn-ghost" type="button">Explore 33 tweaks</button>
+            <button id="btn-quick-opt" class="btn-ghost" type="button">Explore 39 tweaks</button>
           </div>
         </div>
 
@@ -179,7 +179,7 @@
             </div>
             <div>
               <div id="score-verdict" class="score-verdict">Checking system…</div>
-              <div id="score-sub" class="score-sub">Checking 28 Windows, input, network &amp; GPU settings</div>
+              <div id="score-sub" class="score-sub">Auditing 39 system, network &amp; GPU settings</div>
             </div>
           </div>
 
@@ -187,15 +187,15 @@
             <div id="hero-idle-state">
               <h2 class="hero-cta-title">Apply recommended settings</h2>
               <p id="hero-cta-desc" class="hero-cta-desc">
-                Creates a System Restore Point and parallel registry/config backups first, then batches thread scheduling, CPU idle/boost policy, CSRSS raw-input priority, DXGKrnl latency tolerances, MSI-X interrupts, and display settings in a single fast pass.
+                Creates an automatic Restore Point and backups first, then applies only the remaining optimizations in one fast pass.
               </p>
               <label class="hero-vbs-toggle" for="chk-hero-vbs">
                 <div>
                   <div class="hero-vbs-title-row">
                     <strong>Also turn off Memory Integrity (VBS)</strong>
-                    <span class="pill-opt">Optional · off by default</span>
+                    <span class="pill-opt">Optional</span>
                   </div>
-                  <div id="hero-vbs-sub" class="hero-vbs-sub">Keeps TPM 2.0 &amp; Secure Boot enabled. Pauses WSL2, Hyper-V &amp; Docker until restored.</div>
+                  <div id="hero-vbs-sub" class="hero-vbs-sub">Keeps TPM &amp; Secure Boot on. Pauses WSL2/Docker until restored.</div>
                 </div>
                 <span class="apple-switch">
                   <input type="checkbox" id="chk-hero-vbs" />
@@ -203,7 +203,7 @@
                 </span>
               </label>
               <div class="hero-btn-row">
-                <button id="btn-hero-optimize" class="btn-hero-big" type="button">Apply recommended (24)</button>
+                <button id="btn-hero-optimize" class="btn-hero-big" type="button">Apply recommended (35)</button>
                 <button id="btn-hero-revert" class="btn-danger-outline" type="button">Restore defaults</button>
               </div>
             </div>
@@ -268,7 +268,7 @@
         <div class="panel-header">
           <div>
             <h1>Performance</h1>
-            <p class="subtitle">33 reversible OS, scheduler, input, routing, network &amp; GPU tweaks — applied in one fast batch</p>
+            <p class="subtitle">39 reversible tweaks grouped by category</p>
           </div>
           <div class="header-actions">
             <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (29)</button>
@@ -309,7 +309,7 @@
             <div class="card-header-row">
               <div>
                 <div class="card-title">Standby RAM &amp; shader cache</div>
-                <div class="subtitle">Purges cached Windows standby memory and clears stale DirectX, GPU, and Temp files</div>
+                <div class="subtitle">Purge standby RAM and stale shader/temp caches</div>
               </div>
               <span id="cleaner-ram-pill" class="pill-ok">Ready</span>
             </div>
@@ -334,7 +334,7 @@
             <div class="card-header-row">
               <div>
                 <div class="card-title">Gaming DNS benchmark</div>
-                <div class="subtitle">Tests live UDP port-53 latency and switches your active network adapter</div>
+                <div class="subtitle">Benchmark live DNS latency and switch adapter</div>
               </div>
               <div class="header-actions">
                 <span id="dns-active-pill" class="pill-neutral">Checking…</span>
@@ -354,7 +354,7 @@
           <div class="card-header-row">
             <div>
               <div class="card-title" id="bios-card-title">Motherboard BIOS settings</div>
-              <div class="subtitle">Hardware-level XMP/EXPO, power limits, and Resizable BAR settings for your detected board</div>
+              <div class="subtitle">XMP/EXPO, power limits, and Resizable BAR checklist</div>
             </div>
             <div class="header-actions">
               <span id="bios-key-pill" class="pill-neutral">Del / F2</span>
@@ -385,7 +385,7 @@
         <div class="panel-header">
           <div>
             <h1 id="gpu3d-title">3D graphics</h1>
-            <p id="gpu3d-subtitle" class="subtitle">Automatically configured for your detected graphics hardware and selected game</p>
+            <p id="gpu3d-subtitle" class="subtitle">Tailored 3D driver presets for your GPU and game</p>
           </div>
           <div class="header-actions">
             <span id="gpu3d-vendor-pill" class="pill-ok">Detecting GPU…</span>
@@ -437,7 +437,7 @@
         <div class="panel-header">
           <div>
             <h1 id="gs-title">In-game settings</h1>
-            <p id="gs-subtitle" class="subtitle">Choose an esports preset or edit individual local config settings with automatic backup</p>
+            <p id="gs-subtitle" class="subtitle">Esports presets and local config editor with backup</p>
           </div>
           <div class="header-actions">
             <div class="gpu3d-vendor-tabs" id="gs-game-tabs" role="tablist" aria-label="Game config profiles">
@@ -465,6 +465,39 @@
 
         <div class="gpu3d-presets-grid" id="gs-presets-grid"></div>
 
+        <!-- PRO PLAYERS & COMMUNITY PROFILES -->
+        <div class="card pro-profiles-card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">Pro &amp; community profiles</div>
+              <div class="subtitle">1-to-1 video &amp; general settings — never touches your sens or resolution</div>
+            </div>
+            <div class="header-actions">
+              <div class="gpu3d-vendor-tabs" id="gs-pro-tier-tabs" role="tablist" aria-label="Profile source filter">
+                <button type="button" class="vendor-tab active" data-pro-tier="all">All</button>
+                <button type="button" class="vendor-tab" data-pro-tier="pro">Pros</button>
+                <button type="button" class="vendor-tab" data-pro-tier="community">Community</button>
+              </div>
+              <button id="btn-pro-import" class="btn-ghost btn-sm" type="button">Import code</button>
+              <button id="btn-pro-publish-toggle" class="btn-secondary btn-sm" type="button">Publish my setup</button>
+            </div>
+          </div>
+
+          <div id="pro-publish-form" class="pro-publish-form hidden">
+            <div class="pro-publish-grid">
+              <input id="pro-pub-name" class="input-field" type="text" placeholder="Setup name (e.g. My Radiant Config)" maxlength="32" />
+              <input id="pro-pub-sens" class="input-field" type="text" placeholder="Sensitivity (e.g. 800 DPI · 0.32)" maxlength="64" />
+              <input id="pro-pub-xhair" class="input-field" type="text" placeholder="Crosshair import code (optional)" maxlength="120" />
+              <input id="pro-pub-notes" class="input-field" type="text" placeholder="General settings / keybind notes (optional)" maxlength="140" />
+            </div>
+            <div class="pro-publish-actions">
+              <button id="btn-pro-publish-save" class="btn-primary btn-sm" type="button">Save &amp; copy share code</button>
+            </div>
+          </div>
+
+          <div id="gs-pro-profiles-grid" class="pro-profiles-grid"></div>
+        </div>
+
         <div class="card">
           <div class="card-header-row">
             <div>
@@ -486,7 +519,7 @@
         <div class="panel-header">
           <div>
             <h1>Network &amp; routing</h1>
-            <p class="subtitle">Regional server ping matrix, PC TCP/UDP stack tuning, Auto-MTU finder, hop tracer, and Cloudflare WARP</p>
+            <p class="subtitle">Ping matrix, TCP/UDP stack, Auto-MTU &amp; WARP relay</p>
           </div>
           <div class="header-actions">
             <button id="btn-net-refresh-all" type="button" class="btn-secondary">Test all</button>
@@ -499,7 +532,7 @@
           <div class="card-header-row">
             <div>
               <div class="card-title">PC network stack &amp; backbone routing</div>
-              <div class="subtitle">Inspects gateway metric, MTU, Path MTU Discovery, TCP RSS/ECN/Timestamps, and 1500B UDP fast-path</div>
+              <div class="subtitle">Gateway metric, MTU, TCP RSS/ECN &amp; UDP fast-path</div>
             </div>
             <div class="header-actions">
               <span id="net-route-pill" class="pill-neutral">Checking…</span>
@@ -540,7 +573,7 @@
             <div class="card-header-row">
               <div>
                 <div class="card-title">Regional server ping &amp; jitter</div>
-                <div class="subtitle">Live TCP latency, jitter, and packet loss across major game server regions</div>
+                <div class="subtitle">Live latency, jitter, and loss by region</div>
               </div>
               <div class="header-actions">
                 <span id="region-best-pill" class="pill-neutral">Not tested</span>
@@ -556,7 +589,7 @@
             <div class="card-header-row">
               <div>
                 <div class="card-title">Auto-MTU path optimizer</div>
-                <div class="subtitle">Binary-searches your ISP path for the largest non-fragmenting packet size</div>
+                <div class="subtitle">Find largest non-fragmenting packet size</div>
               </div>
               <span id="mtu-status-pill" class="pill-neutral">Ready</span>
             </div>
@@ -583,7 +616,7 @@
           <div class="card-header-row">
             <div>
               <div class="card-title">Cloudflare WARP (free backbone relay)</div>
-              <div class="subtitle">Optional WireGuard relay over Cloudflare's private backbone to bypass bad ISP peering</div>
+              <div class="subtitle">Optional Cloudflare backbone relay for cleaner routing</div>
             </div>
             <div class="header-actions">
               <span id="warp-status-pill" class="pill-neutral">Checking…</span>
@@ -607,7 +640,7 @@
           <div class="card-header-row">
             <div>
               <div class="card-title">Hop-by-hop route inspector</div>
-              <div id="trace-diagnosis" class="subtitle">Traces network hops to pinpoint whether lag is your router, ISP, or game server</div>
+              <div id="trace-diagnosis" class="subtitle">Pinpoint whether lag is your router, ISP, or server</div>
             </div>
             <div class="header-actions">
               <select id="trace-target-select" class="gs-select" aria-label="Trace target">
@@ -632,7 +665,7 @@
         <div class="panel-header">
           <div>
             <h1>Stress tests</h1>
-            <p class="subtitle">Test sustained CPU clocks, GPU render stability, RAM bandwidth, and system latency</p>
+            <p class="subtitle">Benchmark CPU, GPU, RAM, and system latency</p>
           </div>
           <div class="header-actions">
             <button id="btn-run-all-stress" class="btn-primary" type="button">Run all tests</button>
@@ -776,7 +809,7 @@
         <div class="panel-header">
           <div>
             <h1>Background apps</h1>
-            <p class="subtitle">Close unnecessary background apps to free memory and CPU cycles before playing</p>
+            <p class="subtitle">Close background apps to free RAM and CPU</p>
           </div>
           <div class="header-actions">
             <button id="btn-scan-hogs" class="btn-secondary" type="button">Refresh</button>
@@ -862,7 +895,7 @@
         <div class="panel-header">
           <div>
             <h1>Safety &amp; undo</h1>
-            <p class="subtitle">Plain-language overview of what BareFrame modifies, how backups work, and how to roll back anytime</p>
+            <p class="subtitle">What BareFrame changes, backups, and one-click undo</p>
           </div>
           <div class="header-actions">
             <button id="btn-safety-backups" class="btn-secondary" type="button">Open backup folder</button>
@@ -938,7 +971,7 @@
         <div class="panel-header">
           <div>
             <h1>Account &amp; preset sync</h1>
-            <p class="subtitle">Optional sign-in to save your game profile, selected tweaks, and 3D preset — or export an encrypted sync code</p>
+            <p class="subtitle">Sync presets or export an encrypted backup code</p>
           </div>
           <div class="header-actions">
             <span id="auth-engine-badge" class="pill-ok">AES-256-GCM Vault</span>
@@ -1005,6 +1038,7 @@
                 <div class="account-meta">
                   <div class="account-name-row">
                     <strong id="account-display-name">Player</strong>
+                    <span class="pill-owner hidden" id="account-owner-pill">Owner</span>
                     <span class="pill-ok" id="account-mode-pill">Signed in</span>
                   </div>
                   <div id="account-email-readout" class="subtitle mono"></div>
@@ -1165,6 +1199,7 @@
   <script src="tauri-bridge.js"></script>
   <script src="auth-config.js"></script>
   <script src="auth.js"></script>
+  <script src="pro-profiles.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1591,6 +1591,264 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Write-Output '[REVERT] Re-enabled VBS, HVCI & hypervisorlaunchtype=Auto (Restart required)'
             "#.into(),
         },
+        TweakDef {
+            meta: TweakMeta {
+                id: "cpu_pcore_pin".into(),
+                name: "Hybrid CPU P-Core priority (Intel 12th-15th Gen)".into(),
+                group: "CPU & power".into(),
+                category: "CPU Scheduling".into(),
+                impact: "HIGH".into(),
+                safety: "Standard Power Policy".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Configures Windows Heterogeneous Thread Scheduling on the active power plan so foreground game threads prefer Performance Cores (P-cores) over Efficiency Cores (E-cores).".into(),
+            },
+            apply_ps: r#"
+                $sub = '54533251-82be-4824-96c1-47b60b740d00'
+                powercfg /setacvalueindex SCHEME_CURRENT $sub 7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5 0 2>$null
+                powercfg /setacvalueindex SCHEME_CURRENT $sub 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 2 2>$null
+                powercfg /setacvalueindex SCHEME_CURRENT $sub bae08b81-2d5e-4688-ad6a-13243356654b 2 2>$null
+                powercfg /setactive SCHEME_CURRENT 2>$null
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'CpuPCorePin' -Type DWord -Value 1
+                Write-Output '[OK] Configured Heterogeneous Thread Scheduling to prefer P-cores for foreground game threads'
+            "#.into(),
+            revert_ps: r#"
+                $sub = '54533251-82be-4824-96c1-47b60b740d00'
+                powercfg /setacvalueindex SCHEME_CURRENT $sub 7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5 4 2>$null
+                powercfg /setacvalueindex SCHEME_CURRENT $sub 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 2>$null
+                powercfg /setacvalueindex SCHEME_CURRENT $sub bae08b81-2d5e-4688-ad6a-13243356654b 5 2>$null
+                powercfg /setactive SCHEME_CURRENT 2>$null
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'CpuPCorePin' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Heterogeneous Thread Scheduling policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "audio_apo_disable".into(),
+                name: "Disable Windows audio enhancements (APO)".into(),
+                group: "CPU & power".into(),
+                category: "Audio Latency".into(),
+                impact: "MED".into(),
+                safety: "Standard Audio Endpoint".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Audio Processing Objects (SysFx enhancements) on active playback endpoints to reduce audio DPC latency and background CPU cycles.".into(),
+            },
+            apply_ps: r#"
+                $base = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render'
+                $count = 0
+                if (Test-Path $base) {
+                  Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object {
+                    $fx = Join-Path $_.PSPath 'FxProperties'
+                    if (Test-Path $fx) {
+                      Set-ItemProperty -LiteralPath $fx -Name '{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                      $count++
+                    }
+                  }
+                }
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'AudioApoDisabled' -Type DWord -Value 1
+                Write-Output "[OK] Disabled Windows Audio Enhancements (SysFx) on $count playback endpoint(s)"
+            "#.into(),
+            revert_ps: r#"
+                $base = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render'
+                if (Test-Path $base) {
+                  Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object {
+                    $fx = Join-Path $_.PSPath 'FxProperties'
+                    if (Test-Path $fx) {
+                      Set-ItemProperty -LiteralPath $fx -Name '{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                    }
+                  }
+                }
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'AudioApoDisabled' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled default Windows Audio Enhancements (SysFx)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "nvidia_app_filters".into(),
+                name: "NVIDIA App Game Filters & telemetry off".into(),
+                group: "Game & graphics".into(),
+                category: "GPU · NVIDIA App".into(),
+                impact: "HIGH".into(),
+                safety: "Reversible App/Task Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables NVIDIA App Game Filters / Photo Mode (known 10-15% FPS drain even when unused) and NVIDIA telemetry scheduled tasks without breaking Instant Replay.".into(),
+            },
+            apply_ps: r#"
+                $nvAppDir = Join-Path $env:LOCALAPPDATA 'NVIDIA Corporation\NVIDIA App'
+                $updated = $false
+                foreach ($cfgName in @('NvBackend\ApplicationOntology\data\fingerprints.db', 'Settings.json')) {
+                  $p = Join-Path $nvAppDir $cfgName
+                  if ($cfgName -eq 'Settings.json' -and (Test-Path $p)) {
+                    try {
+                      $raw = Get-Content $p -Raw
+                      $raw = $raw -replace '"enableGameFilters"\s*:\s*true', '"enableGameFilters":false'
+                      $raw = $raw -replace '"enablePhotoMode"\s*:\s*true', '"enablePhotoMode":false'
+                      Write-Utf8NoBom $p $raw
+                      $updated = $true
+                    } catch {}
+                  }
+                }
+                Ensure-RegKey 'HKCU:\SOFTWARE\NVIDIA Corporation\Global\FTS'
+                Set-ItemProperty -Path 'HKCU:\SOFTWARE\NVIDIA Corporation\Global\FTS' -Name 'EnableRID44231' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\SOFTWARE\NVIDIA Corporation\Global\FTS' -Name 'EnableRID64640' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\SOFTWARE\NVIDIA Corporation\Global\FTS' -Name 'EnableRID66610' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Get-ScheduledTask -TaskName 'NvTmRep*','NvTmMon*','NvProfileUpdater*' -ErrorAction SilentlyContinue | ForEach-Object {
+                  Disable-ScheduledTask -InputObject $_ -ErrorAction SilentlyContinue | Out-Null
+                }
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'NvidiaAppFiltersOff' -Type DWord -Value 1
+                Write-Output "[OK] Disabled NVIDIA App Game Filters/Telemetry policies & scheduled tasks (Settings.json updated: $updated)"
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKCU:\SOFTWARE\NVIDIA Corporation\Global\FTS' -Name 'EnableRID44231' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKCU:\SOFTWARE\NVIDIA Corporation\Global\FTS' -Name 'EnableRID64640' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKCU:\SOFTWARE\NVIDIA Corporation\Global\FTS' -Name 'EnableRID66610' -ErrorAction SilentlyContinue
+                Get-ScheduledTask -TaskName 'NvTmRep*','NvTmMon*','NvProfileUpdater*' -ErrorAction SilentlyContinue | ForEach-Object {
+                  Enable-ScheduledTask -InputObject $_ -ErrorAction SilentlyContinue | Out-Null
+                }
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'NvidiaAppFiltersOff' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored NVIDIA App telemetry policies & scheduled tasks'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "nvidia_shader_cache".into(),
+                name: "GPU Shader Cache size (100 GB)".into(),
+                group: "Game & graphics".into(),
+                category: "GPU · Stutter Fix".into(),
+                impact: "HIGH".into(),
+                safety: "Standard Driver Cache".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Expands persistent DirectX/NVIDIA shader cache limits so modern DX12 and Vulkan games stop evicting and recompiling shaders mid-match (major 1% low stutter fix).".into(),
+            },
+            apply_ps: r#"
+                Ensure-RegKey 'HKLM:\SOFTWARE\NVIDIA Corporation\Global\NVTweak'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\NVIDIA Corporation\Global\NVTweak' -Name 'ShaderCacheSize' -Type DWord -Value 102400 -ErrorAction SilentlyContinue
+                Ensure-RegKey 'HKCU:\SOFTWARE\Microsoft\DirectX\UserGpuPreferences'
+                Set-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\DirectX\UserGpuPreferences' -Name 'DirectXShaderCacheEnable' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'ShaderCache100GB' -Type DWord -Value 1
+                Write-Output '[OK] Expanded GPU Shader Cache policy to 100 GB and ensured DirectX Shader Cache is enabled'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\NVIDIA Corporation\Global\NVTweak' -Name 'ShaderCacheSize' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\DirectX\UserGpuPreferences' -Name 'DirectXShaderCacheEnable' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'ShaderCache100GB' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default GPU Shader Cache size policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "vrr_autohdr_opt".into(),
+                name: "Windows 11 VRR On & Auto HDR Off".into(),
+                group: "Game & graphics".into(),
+                category: "Display & Compositor".into(),
+                impact: "MED".into(),
+                safety: "Standard Display Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Enables Variable Refresh Rate (G-Sync/FreeSync) optimization and disables Windows Auto HDR to prevent unnecessary compositor overhead in competitive games.".into(),
+            },
+            apply_ps: r#"
+                $p = 'HKCU:\SOFTWARE\Microsoft\DirectX\UserGpuPreferences'
+                Ensure-RegKey $p
+                $cur = (Get-ItemProperty -Path $p -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
+                $parts = @{}
+                if ($cur) {
+                  foreach ($seg in ($cur -split ';')) {
+                    if ($seg -match '^([^=]+)=(.*)$') { $parts[$matches[1]] = $matches[2] }
+                  }
+                }
+                $parts['VRROptimizeEnable'] = '1'
+                $parts['AutoHDREnable'] = '0'
+                $joined = (($parts.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';') + ';'
+                Set-ItemProperty -Path $p -Name 'DirectXUserGlobalSettings' -Type String -Value $joined
+                Write-Output '[OK] Enabled VRROptimizeEnable=1 and set AutoHDREnable=0 in DirectXUserGlobalSettings'
+            "#.into(),
+            revert_ps: r#"
+                $p = 'HKCU:\SOFTWARE\Microsoft\DirectX\UserGpuPreferences'
+                if (Test-Path $p) {
+                  $cur = (Get-ItemProperty -Path $p -Name 'DirectXUserGlobalSettings' -ErrorAction SilentlyContinue).DirectXUserGlobalSettings
+                  if ($cur) {
+                    $parts = @{}
+                    foreach ($seg in ($cur -split ';')) {
+                      if ($seg -match '^([^=]+)=(.*)$') { $parts[$matches[1]] = $matches[2] }
+                    }
+                    $parts.Remove('VRROptimizeEnable')
+                    $parts.Remove('AutoHDREnable')
+                    $joined = if ($parts.Count -gt 0) { (($parts.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ';') + ';' } else { '' }
+                    Set-ItemProperty -Path $p -Name 'DirectXUserGlobalSettings' -Type String -Value $joined
+                  }
+                }
+                Write-Output '[REVERT] Removed VRR and Auto HDR overrides from DirectXUserGlobalSettings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "app_hw_accel_guard".into(),
+                name: "Background app GPU accel guard (Discord/Spotify)".into(),
+                group: "Windows debloat".into(),
+                category: "GPU Contention".into(),
+                impact: "MED".into(),
+                safety: "Reversible App Config".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables GPU hardware acceleration in Discord and Spotify config files so background Electron/CEF windows stop competing for GPU queues during matches.".into(),
+            },
+            apply_ps: r#"
+                $changed = @()
+                $discordCfg = Join-Path $env:APPDATA 'discord\settings.json'
+                if (Test-Path $discordCfg) {
+                  try {
+                    $obj = Get-Content $discordCfg -Raw | ConvertFrom-Json
+                    $obj | Add-Member -NotePropertyName 'enableHardwareAcceleration' -NotePropertyValue $false -Force
+                    Write-Utf8NoBom $discordCfg ($obj | ConvertTo-Json -Depth 10)
+                    $changed += 'Discord'
+                  } catch {}
+                }
+                $spotifyPrefs = Join-Path $env:APPDATA 'Spotify\prefs'
+                if (Test-Path $spotifyPrefs) {
+                  try {
+                    $lines = @(Get-Content $spotifyPrefs | Where-Object { $_ -notmatch '^ui\.hardware_acceleration=' })
+                    $lines += 'ui.hardware_acceleration=false'
+                    Write-Utf8NoBom $spotifyPrefs ($lines -join "`r`n")
+                    $changed += 'Spotify'
+                  } catch {}
+                }
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'AppHwAccelGuard' -Type DWord -Value 1
+                if ($changed.Count -gt 0) {
+                  Write-Output "[OK] Disabled GPU hardware acceleration for: $($changed -join ', ') (restart those apps to take effect)"
+                } else {
+                  Write-Output '[OK] Marked GPU accel guard active (Discord/Spotify configs not present)'
+                }
+            "#.into(),
+            revert_ps: r#"
+                $discordCfg = Join-Path $env:APPDATA 'discord\settings.json'
+                if (Test-Path $discordCfg) {
+                  try {
+                    $obj = Get-Content $discordCfg -Raw | ConvertFrom-Json
+                    $obj | Add-Member -NotePropertyName 'enableHardwareAcceleration' -NotePropertyValue $true -Force
+                    Write-Utf8NoBom $discordCfg ($obj | ConvertTo-Json -Depth 10)
+                  } catch {}
+                }
+                $spotifyPrefs = Join-Path $env:APPDATA 'Spotify\prefs'
+                if (Test-Path $spotifyPrefs) {
+                  try {
+                    $lines = @(Get-Content $spotifyPrefs | Where-Object { $_ -notmatch '^ui\.hardware_acceleration=' })
+                    $lines += 'ui.hardware_acceleration=true'
+                    Write-Utf8NoBom $spotifyPrefs ($lines -join "`r`n")
+                  } catch {}
+                }
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'AppHwAccelGuard' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled GPU hardware acceleration in Discord & Spotify'
+            "#.into(),
+        },
     ]
 }
 
@@ -1633,6 +1891,12 @@ pub fn undo_summary_for(id: &str, game_id: &str) -> String {
         "memory_services" => "Re-enables Memory Compression, restores SysMain & DiagTrack (Automatic) and WerSvc (Manual), re-enables CEIP tasks, and resets NTFS defaults.".into(),
         "defender_exclusions" => "Removes BareFrame game folder exclusions via Remove-MpPreference.".into(),
         "baremetal_vbs" => "Sets EnableVirtualizationBasedSecurity=1, HVCI Enabled=1, and bcdedit hypervisorlaunchtype=auto (restart required).".into(),
+        "cpu_pcore_pin" => "Restores default Windows Heterogeneous Thread Scheduling policy on the active power plan.".into(),
+        "audio_apo_disable" => "Re-enables default Windows Audio Enhancements (SysFx) on playback endpoints.".into(),
+        "nvidia_app_filters" => "Restores NVIDIA App FTS telemetry registry keys and re-enables NvTmRep/NvTmMon/NvProfileUpdater scheduled tasks.".into(),
+        "nvidia_shader_cache" => "Removes custom 100 GB ShaderCacheSize and DirectXShaderCacheEnable overrides.".into(),
+        "vrr_autohdr_opt" => "Removes VRROptimizeEnable and AutoHDREnable overrides from DirectXUserGlobalSettings.".into(),
+        "app_hw_accel_guard" => "Re-enables GPU hardware acceleration in Discord (settings.json) and Spotify (prefs).".into(),
         _ => "Restores stock Windows default values.".into(),
     }
 }

@@ -47,6 +47,8 @@ pub struct AuditStatus {
     pub power_plan: bool,
     pub cpu_idle_states: bool,
     pub audio_mmcss_lowlat: bool,
+    pub cpu_pcore_pin: bool,
+    pub audio_apo_disable: bool,
     // 2. Input & USB
     pub raw_mouse_input: bool,
     pub hid_queue_size: bool,
@@ -70,11 +72,15 @@ pub struct AuditStatus {
     pub user_gaming: bool,
     pub game_config: bool,
     pub nvidia_shadowplay: bool,
+    pub nvidia_app_filters: bool,
+    pub nvidia_shader_cache: bool,
+    pub vrr_autohdr_opt: bool,
     pub mpo_toggle: bool,
     pub nvidia_pstate: bool,
     // 5. Windows debloat
     pub edge_webview_bloat: bool,
     pub win11_ai_widgets: bool,
+    pub app_hw_accel_guard: bool,
     pub extra_services: bool,
     // 6. Memory & security
     pub memory_services: bool,
@@ -861,12 +867,51 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         .unwrap_or(0)
         == 2;
 
+    let bf_reg = hklm.open_subkey(r"SOFTWARE\BareFrame").ok();
+    let cpu_pcore_pin_ok = bf_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<u32, _>("CpuPCorePin").ok())
+        .unwrap_or(0)
+        == 1;
+    let audio_apo_disable_ok = bf_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<u32, _>("AudioApoDisabled").ok())
+        .unwrap_or(0)
+        == 1;
+    let nvidia_app_filters_ok = bf_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<u32, _>("NvidiaAppFiltersOff").ok())
+        .unwrap_or(0)
+        == 1
+        || hkcu
+            .open_subkey(r"SOFTWARE\NVIDIA Corporation\Global\FTS")
+            .and_then(|k| k.get_value::<u32, _>("EnableRID44231"))
+            .map(|v| v == 0)
+            .unwrap_or(false);
+    let nvidia_shader_cache_ok = hklm
+        .open_subkey(r"SOFTWARE\NVIDIA Corporation\Global\NVTweak")
+        .and_then(|k| k.get_value::<u32, _>("ShaderCacheSize"))
+        .map(|v| v >= 10240)
+        .unwrap_or(false);
+    let vrr_autohdr_opt_ok = hkcu
+        .open_subkey(r"SOFTWARE\Microsoft\DirectX\UserGpuPreferences")
+        .and_then(|k| k.get_value::<String, _>("DirectXUserGlobalSettings"))
+        .map(|s| s.contains("VRROptimizeEnable=1") && s.contains("AutoHDREnable=0"))
+        .unwrap_or(false);
+    let app_hw_accel_guard_ok = bf_reg
+        .as_ref()
+        .and_then(|k| k.get_value::<u32, _>("AppHwAccelGuard").ok())
+        .unwrap_or(0)
+        == 1;
+
     let status = AuditStatus {
         mmcss_scheduler: mmcss_ok,
         kernel_timer: kernel_ok,
         power_plan: power_plan_ok,
         cpu_idle_states: cpu_idle_ok,
         audio_mmcss_lowlat: audio_mmcss_ok,
+        cpu_pcore_pin: cpu_pcore_pin_ok,
+        audio_apo_disable: audio_apo_disable_ok,
         raw_mouse_input: raw_mouse_ok,
         hid_queue_size: hid_queue_ok,
         csrss_priority: csrss_prio_ok,
@@ -887,23 +932,29 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         user_gaming: user_gaming_ok,
         game_config: game_config_ok,
         nvidia_shadowplay: sp_rec_off && !nv_overlay_running,
+        nvidia_app_filters: nvidia_app_filters_ok,
+        nvidia_shader_cache: nvidia_shader_cache_ok,
+        vrr_autohdr_opt: vrr_autohdr_opt_ok,
         mpo_toggle: mpo_off,
         nvidia_pstate: nvidia_pstate_locked,
         edge_webview_bloat: edge_bloat_ok,
         win11_ai_widgets: win11_debloat_ok,
+        app_hw_accel_guard: app_hw_accel_guard_ok,
         extra_services: extra_services_ok,
         memory_services: services_ok,
         defender_exclusions: def_ok,
         baremetal_vbs: wmi_probe.vbs_status == 0,
     };
 
-    // 24 Safe Default settings = 90 pts proportionally, VBS = +10 pts, other opt-ins = +2 bonus capped at 100
+    // Safe Default settings = 90 pts proportionally, VBS = +10 pts, other opt-ins = +2 bonus capped at 100
     let default_flags = [
         status.mmcss_scheduler,
         status.kernel_timer,
         status.power_plan,
         status.cpu_idle_states,
         status.audio_mmcss_lowlat,
+        status.cpu_pcore_pin,
+        status.audio_apo_disable,
         status.raw_mouse_input,
         status.hid_queue_size,
         status.csrss_priority,
@@ -924,8 +975,12 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         status.user_gaming,
         status.game_config,
         status.nvidia_shadowplay,
+        status.nvidia_app_filters,
+        status.nvidia_shader_cache,
+        status.vrr_autohdr_opt,
         status.edge_webview_bloat,
         status.win11_ai_widgets,
+        status.app_hw_accel_guard,
         status.memory_services,
         status.defender_exclusions,
     ];

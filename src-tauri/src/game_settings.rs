@@ -122,15 +122,23 @@ pub fn discover_config_files(game_id: &str) -> Vec<PathBuf> {
                 for entry in entries.flatten() {
                     let p = entry.path();
                     if p.is_dir() {
-                        for sub in ["WindowsClient", "Windows"] {
-                            let ini = p.join(sub).join("GameUserSettings.ini");
-                            if ini.is_file() {
-                                found.push(ini);
+                        for sub in ["Windows", "WindowsClient"] {
+                            for fname in ["RiotUserSettings.ini", "GameUserSettings.ini"] {
+                                let ini = p.join(sub).join(fname);
+                                if ini.is_file() && !found.contains(&ini) {
+                                    found.push(ini);
+                                }
                             }
                         }
                     }
                 }
             }
+            // Sort newest modified first so catalog reads the user's active account
+            found.sort_by(|a, b| {
+                let ma = fs::metadata(a).and_then(|m| m.modified()).ok();
+                let mb = fs::metadata(b).and_then(|m| m.modified()).ok();
+                mb.cmp(&ma)
+            });
         }
         "cs2" => {
             for steam in discover_steam_roots() {
@@ -308,15 +316,15 @@ pub fn patch_kv_content(original: &str, updates: &[(String, String)]) -> String 
 }
 
 fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField>, Vec<GameSettingsPreset>) {
-    let q03 = vec![opt("0", "Low"), opt("1", "Medium"), opt("2", "High"), opt("3", "Ultra")];
+    let q02 = vec![opt("0", "Low"), opt("1", "Medium"), opt("2", "High")];
     let fields = vec![
         GameSettingField {
-            key: "FullscreenMode".into(),
+            key: "PreferredFullscreenMode".into(),
             section: "/Script/ShooterGame.ShooterGameUserSettings".into(),
             label: "Display Mode".into(),
             category: "Display".into(),
             description: "Exclusive Fullscreen minimizes DWM compositor overhead for lowest click-to-photon latency.".into(),
-            options: vec![opt("0", "Exclusive Fullscreen"), opt("1", "Windowed Fullscreen"), opt("2", "Windowed")],
+            options: vec![opt("0", "Fullscreen"), opt("1", "Windowed Fullscreen"), opt("2", "Windowed")],
             current_value: None,
         },
         GameSettingField {
@@ -329,75 +337,111 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
             current_value: None,
         },
         GameSettingField {
-            key: "bUseDynamicResolution".into(),
-            section: "/Script/ShooterGame.ShooterGameUserSettings".into(),
-            label: "Dynamic Resolution".into(),
+            key: "EAresIntSettingName::NvidiaReflexLowLatencySetting".into(),
+            section: "Settings".into(),
+            label: "NVIDIA Reflex Low Latency".into(),
             category: "Display".into(),
-            description: "Keep Off for consistent crosshair pixel clarity and frametime stability.".into(),
+            description: "Slashes render-queue latency; On + Boost keeps GPU clocks up in CPU-bound fights.".into(),
+            options: vec![opt("0", "Off"), opt("1", "On"), opt("2", "On + Boost")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::MaterialQuality".into(),
+            section: "Settings".into(),
+            label: "Material Quality".into(),
+            category: "Graphics".into(),
+            description: "Controls shader/material detail (RiotUserSettings.ini). Low maximizes FPS.".into(),
+            options: q02.clone(),
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::TextureQuality".into(),
+            section: "Settings".into(),
+            label: "Texture Quality".into(),
+            category: "Graphics".into(),
+            description: "Controls surface texture resolution. Low frees VRAM; Medium/High is crisp on 8+ GB GPUs.".into(),
+            options: q02.clone(),
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::DetailQuality".into(),
+            section: "Settings".into(),
+            label: "Detail Quality".into(),
+            category: "Graphics".into(),
+            description: "Low removes non-essential map clutter and particle spikes during executes.".into(),
+            options: q02.clone(),
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::UIQuality".into(),
+            section: "Settings".into(),
+            label: "UI Quality".into(),
+            category: "Graphics".into(),
+            description: "Controls HUD element sharpness and effects.".into(),
+            options: q02,
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::AntiAliasing".into(),
+            section: "Settings".into(),
+            label: "Anti-Aliasing".into(),
+            category: "Graphics".into(),
+            description: "None maximizes sharpness & FPS; MSAA 2x/4x smooths jagged distant edges.".into(),
+            options: vec![opt("0", "None"), opt("1", "MSAA 2x"), opt("2", "MSAA 4x")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::AnisotropicFiltering".into(),
+            section: "Settings".into(),
+            label: "Anisotropic Filtering".into(),
+            category: "Graphics".into(),
+            description: "Improves angled texture clarity with near-zero GPU cost.".into(),
+            options: vec![opt("1", "1x"), opt("2", "2x"), opt("4", "4x"), opt("8", "8x"), opt("16", "16x")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresBoolSettingName::VignetteEnabled".into(),
+            section: "Settings".into(),
+            label: "Vignette".into(),
+            category: "Graphics".into(),
+            description: "Keep Off for bright peripheral vision around screen edges.".into(),
             options: vec![opt("False", "Off"), opt("True", "On")],
             current_value: None,
         },
         GameSettingField {
-            key: "sg.TextureQuality".into(),
-            section: "ScalabilityGroups".into(),
-            label: "Texture Quality".into(),
+            key: "EAresBoolSettingName::ImproveClarity".into(),
+            section: "Settings".into(),
+            label: "Improve Clarity".into(),
             category: "Graphics".into(),
-            description: "Controls surface detail. Low frees VRAM; Medium/High has minimal CPU cost on 8+ GB GPUs.".into(),
-            options: q03.clone(),
+            description: "Post-process contrast filter; most pros keep Off for lowest frametime.".into(),
+            options: vec![opt("False", "Off"), opt("True", "On")],
             current_value: None,
         },
         GameSettingField {
-            key: "sg.EffectsQuality".into(),
-            section: "ScalabilityGroups".into(),
-            label: "Effects / Detail Quality".into(),
+            key: "EAresIntSettingName::BloomQuality".into(),
+            section: "Settings".into(),
+            label: "Bloom".into(),
             category: "Graphics".into(),
-            description: "Reduces ability particle clutter and smoke/explosion GPU spikes.".into(),
-            options: q03.clone(),
+            description: "Keep Off to eliminate distracting glow on abilities and weapon skins.".into(),
+            options: vec![opt("0", "Off"), opt("1", "On")],
             current_value: None,
         },
         GameSettingField {
-            key: "sg.ShadowQuality".into(),
-            section: "ScalabilityGroups".into(),
-            label: "Shadow Quality".into(),
+            key: "EAresBoolSettingName::DisableDistortion".into(),
+            section: "Settings".into(),
+            label: "Distortion".into(),
             category: "Graphics".into(),
-            description: "Lower shadow cascades reduce CPU draw-call overhead during heavy utility executes.".into(),
-            options: q03.clone(),
+            description: "Keep Off (DisableDistortion=True) to prevent heat/smoke screen distortion.".into(),
+            options: vec![opt("True", "Off"), opt("False", "On")],
             current_value: None,
         },
         GameSettingField {
-            key: "sg.PostProcessQuality".into(),
-            section: "ScalabilityGroups".into(),
-            label: "Post-Processing & Bloom".into(),
+            key: "EAresBoolSettingName::ShadowsEnabled".into(),
+            section: "Settings".into(),
+            label: "Cast Shadows".into(),
             category: "Graphics".into(),
-            description: "Low disables distracting bloom/vignette filters and cuts render-pass latency.".into(),
-            options: q03.clone(),
-            current_value: None,
-        },
-        GameSettingField {
-            key: "sg.AntiAliasingQuality".into(),
-            section: "ScalabilityGroups".into(),
-            label: "Anti-Aliasing".into(),
-            category: "Graphics".into(),
-            description: "Low/Off maximizes edge sharpness; Medium smooths distant angles.".into(),
-            options: q03.clone(),
-            current_value: None,
-        },
-        GameSettingField {
-            key: "sg.ViewDistanceQuality".into(),
-            section: "ScalabilityGroups".into(),
-            label: "View Distance".into(),
-            category: "Graphics".into(),
-            description: "Controls prop render distance across long sightlines.".into(),
-            options: q03.clone(),
-            current_value: None,
-        },
-        GameSettingField {
-            key: "sg.FoliageQuality".into(),
-            section: "ScalabilityGroups".into(),
-            label: "Foliage Detail".into(),
-            category: "Graphics".into(),
-            description: "Low minimizes map foliage clutter for cleaner sightlines.".into(),
-            options: q03,
+            description: "Keep Off for higher FPS and lower CPU draw-call overhead.".into(),
+            options: vec![opt("False", "Off"), opt("True", "On")],
             current_value: None,
         },
     ];
@@ -408,12 +452,16 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
             name: "Competitive Pro".into(),
             tag: "Max FPS".into(),
             badge_class: "pill-red".into(),
-            summary: "Exclusive Fullscreen, V-Sync Off, and all scalability groups set to Low for lowest latency and zero visual clutter.".into(),
+            summary: "Fullscreen, V-Sync Off, Reflex On + Boost, and all RiotUserSettings.ini graphics set to Low.".into(),
             values: map_of(&[
-                ("FullscreenMode", "0"), ("bUseVSync", "False"), ("bUseDynamicResolution", "False"),
-                ("sg.TextureQuality", "0"), ("sg.EffectsQuality", "0"), ("sg.ShadowQuality", "0"),
-                ("sg.PostProcessQuality", "0"), ("sg.AntiAliasingQuality", "0"), ("sg.ViewDistanceQuality", "0"),
-                ("sg.FoliageQuality", "0"),
+                ("PreferredFullscreenMode", "0"), ("bUseVSync", "False"),
+                ("EAresIntSettingName::NvidiaReflexLowLatencySetting", "2"),
+                ("EAresIntSettingName::MaterialQuality", "0"), ("EAresIntSettingName::TextureQuality", "0"),
+                ("EAresIntSettingName::DetailQuality", "0"), ("EAresIntSettingName::UIQuality", "0"),
+                ("EAresIntSettingName::AntiAliasing", "0"), ("EAresIntSettingName::AnisotropicFiltering", "1"),
+                ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
+                ("EAresIntSettingName::BloomQuality", "0"), ("EAresBoolSettingName::DisableDistortion", "True"),
+                ("EAresBoolSettingName::ShadowsEnabled", "False"),
             ]),
         },
         GameSettingsPreset {
@@ -421,12 +469,16 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
             name: "Balanced Esports".into(),
             tag: "Recommended".into(),
             badge_class: "pill-ok".into(),
-            summary: "Low shadows & post-processing with Medium textures and View Distance for crisp character models.".into(),
+            summary: "Low clutter with MSAA 4x and 4x Anisotropic Filtering for crisp distant angles.".into(),
             values: map_of(&[
-                ("FullscreenMode", "0"), ("bUseVSync", "False"), ("bUseDynamicResolution", "False"),
-                ("sg.TextureQuality", "1"), ("sg.EffectsQuality", "0"), ("sg.ShadowQuality", "0"),
-                ("sg.PostProcessQuality", "0"), ("sg.AntiAliasingQuality", "1"), ("sg.ViewDistanceQuality", "1"),
-                ("sg.FoliageQuality", "0"),
+                ("PreferredFullscreenMode", "0"), ("bUseVSync", "False"),
+                ("EAresIntSettingName::NvidiaReflexLowLatencySetting", "2"),
+                ("EAresIntSettingName::MaterialQuality", "0"), ("EAresIntSettingName::TextureQuality", "0"),
+                ("EAresIntSettingName::DetailQuality", "0"), ("EAresIntSettingName::UIQuality", "0"),
+                ("EAresIntSettingName::AntiAliasing", "2"), ("EAresIntSettingName::AnisotropicFiltering", "4"),
+                ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
+                ("EAresIntSettingName::BloomQuality", "0"), ("EAresBoolSettingName::DisableDistortion", "True"),
+                ("EAresBoolSettingName::ShadowsEnabled", "False"),
             ]),
         },
         GameSettingsPreset {
@@ -434,12 +486,16 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
             name: "High Clarity".into(),
             tag: "Sharp visuals".into(),
             badge_class: "pill-opt".into(),
-            summary: "High textures and anti-aliasing while keeping V-Sync, bloom, and heavy shadows off.".into(),
+            summary: "Medium materials, High textures, MSAA 4x & 8x AF while keeping bloom and shadows off.".into(),
             values: map_of(&[
-                ("FullscreenMode", "0"), ("bUseVSync", "False"), ("bUseDynamicResolution", "False"),
-                ("sg.TextureQuality", "2"), ("sg.EffectsQuality", "1"), ("sg.ShadowQuality", "1"),
-                ("sg.PostProcessQuality", "0"), ("sg.AntiAliasingQuality", "2"), ("sg.ViewDistanceQuality", "2"),
-                ("sg.FoliageQuality", "0"),
+                ("PreferredFullscreenMode", "0"), ("bUseVSync", "False"),
+                ("EAresIntSettingName::NvidiaReflexLowLatencySetting", "2"),
+                ("EAresIntSettingName::MaterialQuality", "1"), ("EAresIntSettingName::TextureQuality", "2"),
+                ("EAresIntSettingName::DetailQuality", "0"), ("EAresIntSettingName::UIQuality", "1"),
+                ("EAresIntSettingName::AntiAliasing", "2"), ("EAresIntSettingName::AnisotropicFiltering", "8"),
+                ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
+                ("EAresIntSettingName::BloomQuality", "0"), ("EAresBoolSettingName::DisableDistortion", "True"),
+                ("EAresBoolSettingName::ShadowsEnabled", "False"),
             ]),
         },
         GameSettingsPreset {
@@ -447,17 +503,21 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
             name: "Stock / Backup".into(),
             tag: "Restore".into(),
             badge_class: "pill-neutral".into(),
-            summary: "Restores your original pre-BareFrame GameUserSettings.ini backup or default High preset.".into(),
+            summary: "Restores your original pre-BareFrame RiotUserSettings.ini & GameUserSettings.ini backup.".into(),
             values: map_of(&[
-                ("FullscreenMode", "0"), ("bUseVSync", "False"), ("bUseDynamicResolution", "False"),
-                ("sg.TextureQuality", "2"), ("sg.EffectsQuality", "2"), ("sg.ShadowQuality", "2"),
-                ("sg.PostProcessQuality", "2"), ("sg.AntiAliasingQuality", "2"), ("sg.ViewDistanceQuality", "2"),
-                ("sg.FoliageQuality", "2"),
+                ("PreferredFullscreenMode", "0"), ("bUseVSync", "False"),
+                ("EAresIntSettingName::NvidiaReflexLowLatencySetting", "1"),
+                ("EAresIntSettingName::MaterialQuality", "2"), ("EAresIntSettingName::TextureQuality", "2"),
+                ("EAresIntSettingName::DetailQuality", "2"), ("EAresIntSettingName::UIQuality", "2"),
+                ("EAresIntSettingName::AntiAliasing", "2"), ("EAresIntSettingName::AnisotropicFiltering", "4"),
+                ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
+                ("EAresIntSettingName::BloomQuality", "1"), ("EAresBoolSettingName::DisableDistortion", "False"),
+                ("EAresBoolSettingName::ShadowsEnabled", "True"),
             ]),
         },
     ];
 
-    ("VALORANT", "VALORANT", "Unreal INI (GameUserSettings.ini)", fields, presets)
+    ("VALORANT", "VALORANT", "RiotUserSettings.ini + GameUserSettings.ini", fields, presets)
 }
 
 fn cs2_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField>, Vec<GameSettingsPreset>) {
@@ -1091,7 +1151,22 @@ pub fn get_game_settings_catalog(game_id: &str) -> GameSettingsCatalog {
 
     let files = discover_config_files(normalized);
     let mut live_map: HashMap<String, String> = HashMap::new();
-    if let Some(first) = files.first() {
+    if normalized == "valorant" {
+        // Merge the newest RiotUserSettings.ini AND newest GameUserSettings.ini
+        let newest_riot = files
+            .iter()
+            .find(|p| p.file_name().and_then(|n| n.to_str()).map(|s| s.eq_ignore_ascii_case("RiotUserSettings.ini")).unwrap_or(false));
+        let newest_gus = files
+            .iter()
+            .find(|p| p.file_name().and_then(|n| n.to_str()).map(|s| s.eq_ignore_ascii_case("GameUserSettings.ini")).unwrap_or(false));
+        for target in [newest_gus, newest_riot].into_iter().flatten() {
+            if let Ok(content) = fs::read_to_string(target) {
+                for (k, v) in parse_ini_values(&content) {
+                    live_map.insert(k, v);
+                }
+            }
+        }
+    } else if let Some(first) = files.first() {
         if let Ok(content) = fs::read_to_string(first) {
             live_map = if is_kv_game(normalized) {
                 parse_kv_values(&content)
@@ -1202,10 +1277,13 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
         return Err("No valid settings were selected to apply.".into());
     }
 
-    // Save first-time stock backup + timestamped snapshot
-    if !stock_dir.is_dir() {
-        for (idx, f) in files.iter().enumerate() {
-            backup_file(f, &stock_dir, idx);
+    // Save first-time stock backup (per-file so newly supported files like RiotUserSettings.ini are always backed up) + timestamped snapshot
+    let _ = fs::create_dir_all(&stock_dir);
+    for (idx, f) in files.iter().enumerate() {
+        let fname = f.file_name().and_then(|n| n.to_str()).unwrap_or("config.txt");
+        let dest = stock_dir.join(format!("{}_{}", idx, fname));
+        if !dest.is_file() {
+            let _ = fs::copy(f, dest);
         }
     }
     let stamp = Local::now().format("%Y%m%d-%H%M%S").to_string();
@@ -1224,6 +1302,45 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
                 .map(|(_, k, v)| (k.clone(), v.clone()))
                 .collect();
             patch_kv_content(&original, &kv_pairs)
+        } else if game_id == "valorant" {
+            let is_riot_ini = target
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|s| s.eq_ignore_ascii_case("RiotUserSettings.ini"))
+                .unwrap_or(false);
+            if is_riot_ini {
+                let riot_updates: Vec<(String, String, String)> = clean_updates
+                    .iter()
+                    .filter(|(sec, _, _)| sec.eq_ignore_ascii_case("Settings"))
+                    .cloned()
+                    .collect();
+                if riot_updates.is_empty() {
+                    continue;
+                }
+                patch_ini_content(&original, &riot_updates)
+            } else {
+                let mut gus_updates: Vec<(String, String, String)> = clean_updates
+                    .iter()
+                    .filter(|(sec, _, _)| !sec.eq_ignore_ascii_case("Settings"))
+                    .cloned()
+                    .collect();
+                // Keep LastConfirmedFullscreenMode in sync with PreferredFullscreenMode
+                if let Some((_, _, mode_val)) = gus_updates
+                    .iter()
+                    .find(|(_, k, _)| k == "PreferredFullscreenMode")
+                    .cloned()
+                {
+                    gus_updates.push((
+                        "/Script/ShooterGame.ShooterGameUserSettings".into(),
+                        "LastConfirmedFullscreenMode".into(),
+                        mode_val,
+                    ));
+                }
+                if gus_updates.is_empty() {
+                    continue;
+                }
+                patch_ini_content(&original, &gus_updates)
+            }
         } else {
             patch_ini_content(&original, &clean_updates)
         };
