@@ -58,6 +58,8 @@ pub struct ApplyGameSettingsInput {
     pub preset_id: Option<String>,
     pub values: HashMap<String, String>,
     pub restore_backup: Option<bool>,
+    pub crosshair_code: Option<String>,
+    pub profile_name: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1209,6 +1211,298 @@ fn backup_file(src: &Path, dir: &Path, idx: usize) {
     let _ = fs::copy(src, dest);
 }
 
+fn val_preset_rgba(idx: u8) -> (u8, u8, u8, u8) {
+    match idx {
+        1 => (0, 255, 0, 255),       // Green
+        2 => (127, 255, 0, 255),     // Yellow Green
+        3 => (210, 255, 0, 255),     // Green Yellow
+        4 => (255, 255, 0, 255),     // Yellow
+        5 => (0, 255, 255, 255),     // Cyan
+        6 => (255, 0, 255, 255),     // Pink
+        7 => (255, 0, 0, 255),       // Red
+        _ => (255, 255, 255, 255),   // White
+    }
+}
+
+fn parse_hex_rgba(hex: &str) -> Option<(u8, u8, u8, u8)> {
+    let h = hex.trim().trim_start_matches('#');
+    if h.len() < 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&h[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&h[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&h[4..6], 16).ok()?;
+    let a = if h.len() >= 8 {
+        u8::from_str_radix(&h[6..8], 16).unwrap_or(255)
+    } else {
+        255
+    };
+    Some((r, g, b, a))
+}
+
+/// Parses a VALORANT `0;P;...` crosshair share code into Riot's exact SavedCrosshairProfileData JSON object.
+fn build_valorant_crosshair_profile(code: &str, display_name: &str) -> Option<serde_json::Value> {
+    let trimmed = code.trim();
+    if !trimmed.starts_with("0;") {
+        return None;
+    }
+    let tokens: Vec<&str> = trimmed.split(';').collect();
+
+    let mut color = val_preset_rgba(0);
+    let mut color_custom = (255u8, 255u8, 255u8, 255u8);
+    let mut use_custom = false;
+    let mut has_outline = true;
+    let mut outline_thick: f64 = 1.0;
+    let mut outline_opacity: f64 = 0.5;
+    let mut show_dot = false;
+    let mut dot_size: f64 = 2.0;
+    let mut dot_opacity: f64 = 1.0;
+    let mut fade_firing = true;
+    let mut show_spec = true;
+
+    let mut in_show = true;
+    let mut in_thick: f64 = 2.0;
+    let mut in_len: f64 = 6.0;
+    let mut in_len_v: Option<f64> = None;
+    let mut in_off: f64 = 3.0;
+    let mut in_op: f64 = 0.8;
+    let mut in_mov = false;
+    let mut in_fire = true;
+
+    let mut out_show = true;
+    let mut out_thick: f64 = 2.0;
+    let mut out_len: f64 = 2.0;
+    let mut out_len_v: Option<f64> = None;
+    let mut out_off: f64 = 10.0;
+    let mut out_op: f64 = 0.35;
+    let mut out_mov = true;
+    let mut out_fire = true;
+
+    let mut sniper_color = (255u8, 0u8, 0u8, 255u8);
+    let mut sniper_custom = (255u8, 255u8, 255u8, 255u8);
+    let mut sniper_use_custom = false;
+    let mut sniper_size: f64 = 1.0;
+    let mut sniper_op: f64 = 0.75;
+    let mut sniper_show = true;
+
+    let mut section = "G";
+    let mut i = 1usize;
+    while i < tokens.len() {
+        let tok = tokens[i];
+        if matches!(tok, "P" | "A" | "S") {
+            section = tok;
+            i += 1;
+            continue;
+        }
+        if i + 1 >= tokens.len() {
+            break;
+        }
+        let val = tokens[i + 1];
+        match section {
+            "P" => match tok {
+                "c" => {
+                    if let Ok(n) = val.parse::<u8>() {
+                        if n == 8 {
+                            use_custom = true;
+                        } else {
+                            color = val_preset_rgba(n);
+                        }
+                    }
+                }
+                "u" => {
+                    if let Some(rgba) = parse_hex_rgba(val) {
+                        color_custom = rgba;
+                        use_custom = true;
+                    }
+                }
+                "h" => has_outline = val != "0",
+                "t" => { if let Ok(v) = val.parse::<f64>() { outline_thick = v; } }
+                "o" => { if let Ok(v) = val.parse::<f64>() { outline_opacity = v; } }
+                "d" => show_dot = val == "1",
+                "z" => { if let Ok(v) = val.parse::<f64>() { dot_size = v; } }
+                "a" => { if let Ok(v) = val.parse::<f64>() { dot_opacity = v; } }
+                "f" => fade_firing = val != "0",
+                "s" => show_spec = val != "0",
+                "0b" => in_show = val != "0",
+                "0t" => { if let Ok(v) = val.parse::<f64>() { in_thick = v; } }
+                "0l" => { if let Ok(v) = val.parse::<f64>() { in_len = v; } }
+                "0v" => { if let Ok(v) = val.parse::<f64>() { in_len_v = Some(v); } }
+                "0o" => { if let Ok(v) = val.parse::<f64>() { in_off = v; } }
+                "0a" => { if let Ok(v) = val.parse::<f64>() { in_op = v; } }
+                "0m" => in_mov = val == "1",
+                "0f" => in_fire = val != "0",
+                "1b" => out_show = val != "0",
+                "1t" => { if let Ok(v) = val.parse::<f64>() { out_thick = v; } }
+                "1l" => { if let Ok(v) = val.parse::<f64>() { out_len = v; } }
+                "1v" => { if let Ok(v) = val.parse::<f64>() { out_len_v = Some(v); } }
+                "1o" => { if let Ok(v) = val.parse::<f64>() { out_off = v; } }
+                "1a" => { if let Ok(v) = val.parse::<f64>() { out_op = v; } }
+                "1m" => out_mov = val == "1",
+                "1f" => out_fire = val != "0",
+                _ => {}
+            },
+            "S" => match tok {
+                "c" => {
+                    if let Ok(n) = val.parse::<u8>() {
+                        if n == 8 { sniper_use_custom = true; } else { sniper_color = val_preset_rgba(n); }
+                    }
+                }
+                "t" => {
+                    if let Some(rgba) = parse_hex_rgba(val) {
+                        sniper_custom = rgba;
+                        sniper_use_custom = true;
+                    }
+                }
+                "s" => { if let Ok(v) = val.parse::<f64>() { sniper_size = v; } }
+                "o" => { if let Ok(v) = val.parse::<f64>() { sniper_op = v; } }
+                "d" => sniper_show = val != "0",
+                _ => {}
+            },
+            _ => {}
+        }
+        i += 2;
+    }
+
+    let in_v = in_len_v.unwrap_or(in_len);
+    let out_v = out_len_v.unwrap_or(out_len);
+    let primary = serde_json::json!({
+        "color": { "b": color.2, "g": color.1, "r": color.0, "a": color.3 },
+        "colorCustom": { "b": color_custom.2, "g": color_custom.1, "r": color_custom.0, "a": color_custom.3 },
+        "bUseCustomColor": use_custom,
+        "bHasOutline": has_outline,
+        "outlineThickness": outline_thick,
+        "outlineColor": { "b": 0, "g": 0, "r": 0, "a": 255 },
+        "outlineOpacity": outline_opacity,
+        "centerDotSize": dot_size,
+        "centerDotOpacity": dot_opacity,
+        "bDisplayCenterDot": show_dot,
+        "bFadeCrosshairWithFiringError": fade_firing,
+        "bShowSpectatedPlayerCrosshair": show_spec,
+        "bHideCrosshair": false,
+        "bFixMinErrorAcrossWeapons": false,
+        "innerLines": {
+            "lineThickness": in_thick,
+            "lineLength": in_len,
+            "lineLengthVertical": in_v,
+            "lineOffset": in_off,
+            "bAllowVertScaling": in_len_v.is_some(),
+            "bShowMovementError": in_mov,
+            "bShowShootingError": in_fire,
+            "bShowMinError": false,
+            "opacity": in_op,
+            "bShowLines": in_show,
+            "firingErrorScale": 1,
+            "movementErrorScale": 1
+        },
+        "outerLines": {
+            "lineThickness": out_thick,
+            "lineLength": out_len,
+            "lineLengthVertical": out_v,
+            "lineOffset": out_off,
+            "bAllowVertScaling": out_len_v.is_some(),
+            "bShowMovementError": out_mov,
+            "bShowShootingError": out_fire,
+            "bShowMinError": false,
+            "opacity": out_op,
+            "bShowLines": out_show,
+            "firingErrorScale": 1,
+            "movementErrorScale": 1
+        }
+    });
+
+    Some(serde_json::json!({
+        "primary": primary,
+        "aDS": primary,
+        "focusMode": primary,
+        "sniper": {
+            "centerDotColor": { "b": sniper_color.2, "g": sniper_color.1, "r": sniper_color.0, "a": sniper_color.3 },
+            "centerDotColorCustom": { "b": sniper_custom.2, "g": sniper_custom.1, "r": sniper_custom.0, "a": sniper_custom.3 },
+            "centerDotSize": sniper_size,
+            "centerDotOpacity": sniper_op,
+            "bDisplayCenterDot": sniper_show,
+            "bUseCustomCenterDotColor": sniper_use_custom
+        },
+        "bUsePrimaryCrosshairForADS": true,
+        "bUsePrimaryCrosshairForFocusMode": true,
+        "bUseCustomCrosshairOnAllPrimary": false,
+        "bUseAdvancedOptions": false,
+        "bScaleToResolution": false,
+        "profileName": display_name
+    }))
+}
+
+/// Injects a parsed VALORANT crosshair profile into `EAresStringSettingName::SavedCrosshairProfileData`
+/// inside `RiotUserSettings.ini` and selects it as `currentProfile` without deleting user crosshairs.
+fn build_valorant_crosshair_ini_updates(
+    original_ini: &str,
+    code: &str,
+    pro_name: &str,
+) -> Vec<(String, String, String)> {
+    let label = format!("BareFrame - {}", pro_name);
+    let Some(new_profile) = build_valorant_crosshair_profile(code, &label) else {
+        return Vec::new();
+    };
+
+    let existing_line = original_ini
+        .lines()
+        .find(|l| l.trim_start().starts_with("EAresStringSettingName::SavedCrosshairProfileData="));
+
+    let mut root: serde_json::Value = existing_line
+        .and_then(|line| line.split_once('=').map(|(_, v)| v.trim()))
+        .map(|raw| raw.trim_matches('"').replace("\\\"", "\""))
+        .and_then(|unescaped| serde_json::from_str::<serde_json::Value>(&unescaped).ok())
+        .unwrap_or_else(|| serde_json::json!({ "currentProfile": 0, "profiles": [] }));
+
+    let profiles = root
+        .as_object_mut()
+        .and_then(|o| o.get_mut("profiles"))
+        .and_then(|v| v.as_array_mut());
+
+    let Some(profiles_arr) = profiles else {
+        return Vec::new();
+    };
+
+    // Reuse an existing "BareFrame - ..." slot if present (or replace last slot if at 10-profile cap)
+    let target_idx = if let Some(pos) = profiles_arr.iter().position(|p| {
+        p.get("profileName")
+            .and_then(|n| n.as_str())
+            .map(|s| s.starts_with("BareFrame - "))
+            .unwrap_or(false)
+    }) {
+        profiles_arr[pos] = new_profile;
+        pos
+    } else if profiles_arr.len() >= 10 {
+        let last = profiles_arr.len() - 1;
+        profiles_arr[last] = new_profile;
+        last
+    } else {
+        profiles_arr.push(new_profile);
+        profiles_arr.len() - 1
+    };
+
+    if let Some(obj) = root.as_object_mut() {
+        obj.insert("currentProfile".into(), serde_json::json!(target_idx));
+    }
+
+    let Ok(serialized) = serde_json::to_string(&root) else {
+        return Vec::new();
+    };
+    let escaped = format!("\"{}\"", serialized.replace('"', "\\\""));
+
+    vec![
+        (
+            "Settings".into(),
+            "EAresStringSettingName::SavedCrosshairProfileData".into(),
+            escaped,
+        ),
+        (
+            "Settings".into(),
+            "EAresStringSettingName::CrosshairProfileName".into(),
+            label,
+        ),
+    ]
+}
+
 pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSettingsResponse, String> {
     let game_id = match input.game_id.as_str() {
         "valorant" | "cs2" | "fortnite" | "apex" | "r6" => input.game_id.as_str(),
@@ -1309,11 +1603,15 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
                 .map(|s| s.eq_ignore_ascii_case("RiotUserSettings.ini"))
                 .unwrap_or(false);
             if is_riot_ini {
-                let riot_updates: Vec<(String, String, String)> = clean_updates
+                let mut riot_updates: Vec<(String, String, String)> = clean_updates
                     .iter()
                     .filter(|(sec, _, _)| sec.eq_ignore_ascii_case("Settings"))
                     .cloned()
                     .collect();
+                if let Some(ref xhair_code) = input.crosshair_code {
+                    let pname = input.profile_name.as_deref().unwrap_or("Pro");
+                    riot_updates.extend(build_valorant_crosshair_ini_updates(&original, xhair_code, pname));
+                }
                 if riot_updates.is_empty() {
                     continue;
                 }
@@ -1365,4 +1663,60 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
             if files_updated == 1 { "" } else { "s" }
         ),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_pro_valorant_crosshair_codes() {
+        let mada = build_valorant_crosshair_profile(
+            "0;s;1;P;u;000000FF;o;1;d;1;f;0;m;1;0l;2;0v;3;0o;0;0a;1;0f;0;1b;0;S;b;1;c;8;t;00FF66FF;o;1",
+            "BareFrame - mada",
+        )
+        .expect("mada crosshair should parse");
+
+        assert_eq!(mada["profileName"], "BareFrame - mada");
+        assert_eq!(mada["primary"]["bUseCustomColor"], true);
+        assert_eq!(mada["primary"]["colorCustom"]["r"], 0);
+        assert_eq!(mada["primary"]["bDisplayCenterDot"], true);
+        assert_eq!(mada["primary"]["innerLines"]["lineLength"], 2.0);
+        assert_eq!(mada["primary"]["innerLines"]["lineLengthVertical"], 3.0);
+        assert_eq!(mada["primary"]["innerLines"]["bAllowVertScaling"], true);
+        assert_eq!(mada["primary"]["outerLines"]["bShowLines"], false);
+        assert_eq!(mada["sniper"]["centerDotColorCustom"]["g"], 255);
+    }
+
+    #[test]
+    fn injects_and_reuses_bareframe_crosshair_slot_preserving_user_profiles() {
+        let sample_ini = concat!(
+            "[Settings]\r\n",
+            "EAresIntSettingName::MaterialQuality=2\r\n",
+            "EAresStringSettingName::CrosshairProfileName=MyMain\r\n",
+            "EAresStringSettingName::SavedCrosshairProfileData=\"{\\\"currentProfile\\\":0,\\\"profiles\\\":[{\\\"profileName\\\":\\\"MyMain\\\"}]}\"\r\n",
+        );
+
+        let updates1 = build_valorant_crosshair_ini_updates(
+            sample_ini,
+            "0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0",
+            "OXY",
+        );
+        assert_eq!(updates1.len(), 2);
+        let patched1 = patch_ini_content(sample_ini, &updates1);
+        assert!(patched1.contains("EAresStringSettingName::CrosshairProfileName=BareFrame - OXY"));
+        assert!(patched1.contains("MyMain"));
+        assert!(patched1.contains("BareFrame - OXY"));
+
+        // Second apply reuses the BareFrame slot instead of duplicating
+        let updates2 = build_valorant_crosshair_ini_updates(
+            &patched1,
+            "0;P;c;4;h;1;d;0;0b;0;0t;2;0l;2;0o;1;0a;1;0f;0;1b;0;1l;0;1a;0",
+            "TenZ",
+        );
+        let patched2 = patch_ini_content(&patched1, &updates2);
+        assert!(patched2.contains("BareFrame - TenZ"));
+        assert!(!patched2.contains("BareFrame - OXY"));
+        assert!(patched2.contains("MyMain"));
+    }
 }

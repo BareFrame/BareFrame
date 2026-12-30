@@ -396,10 +396,17 @@ fn classify_vendor(pnp: &str, name: &str) -> String {
     }
 }
 
-/// Fast native registry scan of Windows Display Class `{4d36e968-e325-11ce-bfc1-08002be10318}` (<1 ms!).
+/// Fast native scan of ACTIVE display adapters using Win32 `EnumDisplayDevicesW` first
+/// (so uninstalled/stale registry drivers from another GPU never falsely show up!),
+/// enriched with driver version from `{4d36e968-e325-11ce-bfc1-08002be10318}`.
 pub fn detect_gpu_driver() -> DetectGpuResponse {
+    use windows_sys::Win32::Graphics::Gdi::{
+        EnumDisplayDevicesW, DISPLAY_DEVICEW, DISPLAY_DEVICE_ACTIVE,
+    };
+
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let mut gpus = Vec::new();
+    let mut reg_versions: HashMap<String, (String, String)> = HashMap::new();
+    let mut reg_gpus: Vec<GpuAdapterInfo> = Vec::new();
 
     if let Ok(class_key) = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}") {
         for sub in class_key.enum_keys().flatten() {
@@ -415,8 +422,9 @@ pub fn detect_gpu_driver() -> DetectGpuResponse {
                         && !lower.contains("remote")
                         && !lower.contains("parsec")
                     {
+                        reg_versions.insert(lower.clone(), (pnp.clone(), drv.clone()));
                         let vendor = classify_vendor(&pnp, &name);
-                        gpus.push(GpuAdapterInfo {
+                        reg_gpus.push(GpuAdapterInfo {
                             name,
                             pnp,
                             driver_version: drv,
@@ -427,6 +435,50 @@ pub fn detect_gpu_driver() -> DetectGpuResponse {
             }
         }
     }
+
+    // Enumerate ACTUALLY ACTIVE hardware display adapters on this PC right now
+    let mut active_gpus: Vec<GpuAdapterInfo> = Vec::new();
+    let mut seen_names: std::collections::HashSet<String> = std::collections::HashSet::new();
+    unsafe {
+        let mut idx = 0u32;
+        loop {
+            let mut dd: DISPLAY_DEVICEW = std::mem::zeroed();
+            dd.cb = std::mem::size_of::<DISPLAY_DEVICEW>() as u32;
+            if EnumDisplayDevicesW(std::ptr::null(), idx, &mut dd, 0) == 0 {
+                break;
+            }
+            idx += 1;
+            if (dd.StateFlags & DISPLAY_DEVICE_ACTIVE) == 0 {
+                continue;
+            }
+            let len = dd.DeviceString.iter().position(|&c| c == 0).unwrap_or(dd.DeviceString.len());
+            let name = String::from_utf16_lossy(&dd.DeviceString[..len]).trim().to_string();
+            let lower = name.to_ascii_lowercase();
+            if name.is_empty()
+                || seen_names.contains(&lower)
+                || lower.contains("basic")
+                || lower.contains("virtual")
+                || lower.contains("remote")
+                || lower.contains("parsec")
+            {
+                continue;
+            }
+            seen_names.insert(lower.clone());
+            let (pnp, drv) = reg_versions
+                .get(&lower)
+                .cloned()
+                .unwrap_or_else(|| (String::new(), "Active Driver".into()));
+            let vendor = classify_vendor(&pnp, &name);
+            active_gpus.push(GpuAdapterInfo {
+                name,
+                pnp,
+                driver_version: drv,
+                vendor,
+            });
+        }
+    }
+
+    let gpus = if !active_gpus.is_empty() { active_gpus } else { reg_gpus };
 
     let primary = gpus
         .iter()

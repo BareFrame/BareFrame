@@ -117,14 +117,6 @@
             <span>Background apps</span>
           </button>
 
-          <button class="nav-item" data-tab="safety" type="button">
-            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M10 2.5l6 2.4v4.7c0 4-2.5 6.8-6 8-3.5-1.2-6-4-6-8V4.9l6-2.4z" />
-              <polyline points="7.5 10.2 9.3 12 12.8 8.4" />
-            </svg>
-            <span>Safety &amp; undo</span>
-          </button>
-
           <button class="nav-item" data-tab="account" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="10" cy="7" r="3.2" />
@@ -141,7 +133,6 @@
           <span class="account-pill-dot" id="sidebar-account-dot" aria-hidden="true"></span>
           <span class="account-pill-text" id="sidebar-account-text">Sign in · Sync presets</span>
         </button>
-        <div class="vanguard-pill">Local OS settings · No process injection</div>
         <div class="sidebar-footer-btns">
           <button id="btn-tip-sidebar" class="btn-tip btn-sm" type="button">Ko-fi</button>
           <button id="btn-open-backups" class="btn-ghost btn-sm" type="button">Backups</button>
@@ -151,6 +142,7 @@
 
     <!-- Main Scrollable Workspace -->
     <main class="content" id="main-content">
+      <div class="content-scroll-blur" aria-hidden="true"></div>
       <!-- OVERVIEW TAB -->
       <section id="tab-overview" class="tab-panel active">
         <div class="panel-header">
@@ -168,10 +160,10 @@
         <div class="card hero-opt-card">
           <div class="hero-opt-left">
             <div>
-              <div class="score-kicker">Configuration readiness</div>
+              <div class="score-kicker">PC Score</div>
               <div class="score-readout-row">
                 <span id="score-num" class="score-num">--</span>
-                <span class="score-denom">/100</span>
+                <span class="score-denom">%</span>
               </div>
             </div>
             <div class="score-bar-track">
@@ -187,13 +179,24 @@
             <div id="hero-idle-state">
               <h2 class="hero-cta-title">Apply recommended settings</h2>
               <p id="hero-cta-desc" class="hero-cta-desc">
-                Creates an automatic Restore Point and backups first, then applies only the remaining optimizations in one fast pass.
+                Auto-backups first, then applies only your remaining optimizations in one fast pass.
               </p>
+              <div class="target-fps-box">
+                <div class="target-fps-head">
+                  <label class="target-fps-label" for="overview-fps-slider">Target FPS</label>
+                  <span id="overview-fps-value" class="pill-ok mono tabular">240 FPS</span>
+                </div>
+                <input id="overview-fps-slider" class="fps-slider" type="range" min="0" max="8" step="1" value="4" />
+                <div class="target-fps-ticks mono tabular">
+                  <span>60</span><span>144</span><span>240</span><span>360</span><span>540</span><span>720</span>
+                </div>
+                <div id="overview-fps-hint" class="target-fps-hint">Balanced esports profile tuned for 240 Hz play.</div>
+              </div>
               <label class="hero-vbs-toggle" for="chk-hero-vbs">
                 <div>
                   <div class="hero-vbs-title-row">
                     <strong>Also turn off Memory Integrity (VBS)</strong>
-                    <span class="pill-opt">Optional</span>
+                    <span id="hero-vbs-pill" class="pill-opt">Optional</span>
                   </div>
                   <div id="hero-vbs-sub" class="hero-vbs-sub">Keeps TPM &amp; Secure Boot on. Pauses WSL2/Docker until restored.</div>
                 </div>
@@ -419,15 +422,18 @@
         <div class="card">
           <div class="card-header-row">
             <div>
-              <div class="card-title" id="gpu3d-manifest-title">Ultra low — 3D driver settings</div>
-              <div class="subtitle" id="gpu3d-manifest-sub">Inspect every driver setting before applying</div>
+              <div class="card-title" id="gpu3d-manifest-title">Recommended 3D profile</div>
+              <div class="subtitle" id="gpu3d-manifest-sub">Pick a preset above and apply in one click</div>
             </div>
             <div class="header-actions">
               <button id="btn-gpu3d-reset" class="btn-ghost btn-sm" type="button">Reset to stock</button>
               <button id="btn-gpu3d-apply" class="btn-primary" type="button">Apply preset</button>
             </div>
           </div>
-          <div id="gpu3d-settings-grid" class="gpu3d-settings-grid"></div>
+          <details class="minimal-disclosure">
+            <summary>Inspect individual driver settings</summary>
+            <div id="gpu3d-settings-grid" class="gpu3d-settings-grid"></div>
+          </details>
           <div id="gpu3d-status-msg" class="gpu3d-status-msg hidden"></div>
         </div>
       </section>
@@ -1090,6 +1096,10 @@
           </div>
         </div>
       </section>
+
+      <footer class="workspace-safety-footer">
+        <button type="button" id="btn-open-safety-link" class="safety-subtle-link">Safety, backups &amp; one-click undo →</button>
+      </footer>
     </main>
   </div>
 
@@ -1097,14 +1107,25 @@
   <div id="game-picker-overlay" class="game-picker-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="game-picker-title">
     <div class="game-picker-inner">
       <div class="game-picker-head">
-        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Beta (v0.2.4)</div>
-        <h1 id="game-picker-title">Choose a game profile</h1>
+        <div id="game-picker-kicker" class="game-picker-kicker">BareFrame Quick Setup</div>
+        <h1 id="game-picker-title">Choose your game &amp; target FPS</h1>
         <p class="game-picker-sub">
-          Start with <strong>All games (global)</strong> for universal PC gaming optimizations, or pick a specific competitive title to tailor CPU priority, Defender exclusions, and display config. Switch anytime from the sidebar.
+          Pick your main game and target framerate. BareFrame will auto-configure your profile and elevate to Administrator mode to apply cleanly.
         </p>
       </div>
 
       <div id="game-picker-grid" class="game-picker-grid"></div>
+
+      <div class="target-fps-box picker-fps-box">
+        <div class="target-fps-head">
+          <label class="target-fps-label" for="picker-fps-slider">What's your target FPS for this game?</label>
+          <span id="picker-fps-value" class="pill-ok mono tabular">240 FPS</span>
+        </div>
+        <input id="picker-fps-slider" class="fps-slider" type="range" min="0" max="8" step="1" value="4" />
+        <div class="target-fps-ticks mono tabular">
+          <span>60</span><span>144</span><span>240</span><span>360</span><span>540</span><span>720</span>
+        </div>
+      </div>
 
       <div class="game-picker-footer">
         <div id="game-picker-selected-note" class="game-picker-note">Select a game profile to continue.</div>
@@ -1154,7 +1175,7 @@
     <div class="modal tip-modal">
       <h2 id="tip-modal-title">Support BareFrame</h2>
       <p id="tip-modal-body">
-        BareFrame is free and MIT open-source with no paywalls or ads. Optional Ko-fi tips (0% platform fee) help cover Windows code-signing and ongoing hardware testing.
+        BareFrame is free and MIT open-source with no paywalls or ads. Questions or bug reports? Reach us at <strong>bareframeapp@gmail.com</strong>. Optional Ko-fi tips (0% platform fee) help cover Windows code-signing and testing.
       </p>
       <div class="tip-btn-grid">
         <button id="btn-tip-kofi" class="btn-primary" type="button">Support on Ko-fi (0% Fee)</button>

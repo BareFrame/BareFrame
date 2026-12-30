@@ -19,7 +19,7 @@
 
   const VALID_GAMES = new Set(['all', 'valorant', 'cs2', 'fortnite', 'apex', 'r6']);
   const VALID_3D_PRESETS = new Set(['ultra_low', 'low', 'medium', 'high', '']);
-  const OWNER_EMAILS = new Set(['makafk34@gmail.com']);
+  const OWNER_EMAILS = new Set(['makafk34@gmail.com', 'bareframeapp@gmail.com']);
   const WEAK_PASSWORDS = new Set([
     'password', 'password1', 'password123', '12345678', '123456789', '1234567890',
     'qwerty123', 'qwertyuiop', 'bareframe', 'iloveyou', 'admin123', 'letmein123',

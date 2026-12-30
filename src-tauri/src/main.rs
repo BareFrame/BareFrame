@@ -593,9 +593,9 @@ mod tests {
         ];
         for g in &games_list {
             let tw = tweaks::get_tweak_list(&g.id);
-            assert_eq!(tw.len(), 33);
+            assert_eq!(tw.len(), 39);
             let safe_count = tw.iter().filter(|t| !t.opt_in).count();
-            assert_eq!(safe_count, 29);
+            assert_eq!(safe_count, 35);
             for t in tw {
                 assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
                 assert!(!t.undo.trim().is_empty(), "Missing undo description for {}", t.id);

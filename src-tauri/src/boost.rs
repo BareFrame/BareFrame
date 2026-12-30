@@ -234,15 +234,37 @@ pub fn scan_background_hogs(game_id: &str) -> ScanHogsResponse {
 
     let game_pids = collect_game_pids(&sys);
 
-    // Group matching processes by canonical catalog name
+    // Group matching processes (catalog + dynamic user background apps)
     struct Acc {
-        meta: HogMeta,
+        name: String,
+        label: String,
+        category: String,
+        default_check: bool,
+        is_overlay: bool,
+        service_name: Option<String>,
         count: usize,
         bytes: u64,
         cpu_ms: u64,
         inaccessible: bool,
     }
-    let mut grouped: HashMap<&'static str, Acc> = HashMap::new();
+    let mut grouped: HashMap<String, Acc> = HashMap::new();
+
+    let system_deny: HashSet<&'static str> = [
+        "system", "registry", "idle", "memory compression", "smss", "csrss", "wininit",
+        "winlogon", "services", "lsass", "lsaiso", "svchost", "dwm", "explorer", "sihost",
+        "taskhostw", "ctfmon", "conhost", "fontdrvhost", "runtimebroker", "searchhost",
+        "searchindexer", "startmenuexperiencehost", "shellexperiencehost", "textinputhost",
+        "applicationframehost", "systemsettings", "dllhost", "wmiprvse", "msmpeng", "nissrv",
+        "mpdefendercoreService", "securityhealthservice", "securityhealthsystray", "audiodg",
+        "spoolsv", "wudfhost", "dashost", "aggregatorhost", "tiworker", "trustedinstaller",
+        "mousocoreworker", "bareframe", "msedgewebview2", "vgc", "vgtray", "riotclientservices",
+        "easyanticheat", "easyanticheat_eos", "beservice", "battleye", "nvcontainer",
+        "nvdisplay.container", "amdrsserv", "radeonsoftware", "igfxem", "igfxtray",
+        "valorant", "valorant-win64-shipping", "fortniteclient-win64-shipping", "cs2",
+        "r5apex", "r5apex_dx12", "rainbowsix", "rainbowsix_dx12", "powershell", "pwsh", "cmd",
+    ]
+    .into_iter()
+    .collect();
 
     for (pid, proc_) in sys.processes() {
         let raw_name = proc_.name().to_string_lossy();
@@ -253,8 +275,13 @@ pub fn scan_background_hogs(game_id: &str) -> ScanHogsResponse {
                 continue;
             }
             let inaccessible = !is_admin && proc_.exe().is_none();
-            let entry = grouped.entry(meta.name).or_insert_with(|| Acc {
-                meta: meta.clone(),
+            let entry = grouped.entry(meta.name.to_ascii_lowercase()).or_insert_with(|| Acc {
+                name: meta.name.to_string(),
+                label: meta.label.to_string(),
+                category: meta.category.to_string(),
+                default_check: meta.default_check,
+                is_overlay: meta.is_overlay,
+                service_name: meta.service_name.map(|s| s.to_string()),
                 count: 0,
                 bytes: 0,
                 cpu_ms: 0,
@@ -266,24 +293,59 @@ pub fn scan_background_hogs(game_id: &str) -> ScanHogsResponse {
             if inaccessible {
                 entry.inaccessible = true;
             }
+        } else {
+            // Dynamic detection for ANY other running user-space background app (>= 25 MB)
+            if system_deny.contains(lower.as_str()) || lower.is_empty() {
+                continue;
+            }
+            if let Some(exe_path) = proc_.exe() {
+                let path_lower = exe_path.to_string_lossy().to_ascii_lowercase();
+                if path_lower.starts_with(r"c:\windows\system32")
+                    || path_lower.starts_with(r"c:\windows\syswow64")
+                    || path_lower.starts_with(r"c:\windows\systemapps")
+                    || path_lower.starts_with(r"c:\windows\immersivecontrolpanel")
+                    || path_lower.contains("riot vanguard")
+                {
+                    continue;
+                }
+            } else {
+                // Skip inaccessible kernel/system processes not in catalog
+                continue;
+            }
+            let entry = grouped.entry(lower.clone()).or_insert_with(|| Acc {
+                name: stem.to_string(),
+                label: stem.to_string(),
+                category: "Background App".into(),
+                default_check: false,
+                is_overlay: false,
+                service_name: None,
+                count: 0,
+                bytes: 0,
+                cpu_ms: 0,
+                inaccessible: false,
+            });
+            entry.count += 1;
+            entry.bytes += proc_.memory();
+            entry.cpu_ms += process_cpu_ms(pid.as_u32());
         }
     }
 
     let mut hogs: Vec<HogEntry> = grouped
         .into_values()
+        .filter(|acc| cat_map.contains_key(&acc.name.to_ascii_lowercase()) || acc.bytes >= 25 * 1_048_576)
         .map(|acc| {
-            let keep_for_game = keep_set.contains(&acc.meta.name.to_ascii_lowercase());
-            let needs_admin = acc.inaccessible || (!is_admin && acc.meta.service_name.is_some());
-            let default_check = acc.meta.default_check && !keep_for_game && !acc.meta.is_overlay;
+            let keep_for_game = keep_set.contains(&acc.name.to_ascii_lowercase());
+            let needs_admin = acc.inaccessible || (!is_admin && acc.service_name.is_some());
+            let default_check = acc.default_check && !keep_for_game && !acc.is_overlay;
             HogEntry {
-                name: acc.meta.name.to_string(),
+                name: acc.name,
                 count: acc.count,
                 mb: round1(acc.bytes as f64 / 1_048_576.0),
                 cpu_sec: round1(acc.cpu_ms as f64 / 1000.0),
-                label: acc.meta.label.to_string(),
-                category: acc.meta.category.to_string(),
-                is_overlay: acc.meta.is_overlay,
-                service_name: acc.meta.service_name.map(|s| s.to_string()),
+                label: acc.label,
+                category: acc.category,
+                is_overlay: acc.is_overlay,
+                service_name: acc.service_name,
                 needs_admin,
                 keep_for_game,
                 default_check,
@@ -312,13 +374,30 @@ pub fn purge_background_hogs(selected_names: &[String]) -> PurgeHogsResponse {
         cat_map.insert(m.name.to_ascii_lowercase(), m);
     }
 
-    let mut safe_metas: Vec<HogMeta> = Vec::new();
+    let mut safe_targets: Vec<(String, bool, Option<&'static str>)> = Vec::new();
+    let protected_deny: HashSet<&'static str> = [
+        "system", "registry", "idle", "memory compression", "smss", "csrss", "wininit",
+        "winlogon", "services", "lsass", "lsaiso", "svchost", "dwm", "explorer", "sihost",
+        "taskhostw", "ctfmon", "conhost", "bareframe", "vgc", "vgtray", "riotclientservices",
+        "easyanticheat", "easyanticheat_eos", "beservice", "battleye", "msmpeng",
+        "valorant", "valorant-win64-shipping", "fortniteclient-win64-shipping", "cs2",
+        "r5apex", "r5apex_dx12", "rainbowsix", "rainbowsix_dx12",
+    ]
+    .into_iter()
+    .collect();
+
     for n in selected_names {
-        if let Some(m) = cat_map.get(&n.to_ascii_lowercase()) {
-            safe_metas.push(m.clone());
+        let lower = n.trim().to_ascii_lowercase();
+        if lower.is_empty() || protected_deny.contains(lower.as_str()) {
+            continue;
+        }
+        if let Some(m) = cat_map.get(&lower) {
+            safe_targets.push((m.name.to_string(), m.is_child, m.service_name));
+        } else if n.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-' | '.')) {
+            safe_targets.push((n.trim().to_string(), false, None));
         }
     }
-    if safe_metas.is_empty() {
+    if safe_targets.is_empty() {
         return PurgeHogsResponse {
             is_admin,
             closed_count: 0,
@@ -332,7 +411,7 @@ pub fn purge_background_hogs(selected_names: &[String]) -> PurgeHogsResponse {
     let mut sys = System::new();
     sys.refresh_processes(ProcessesToUpdate::All, true);
     let game_pids = collect_game_pids(&sys);
-    let target_set: HashSet<String> = safe_metas.iter().map(|m| m.name.to_ascii_lowercase()).collect();
+    let target_set: HashSet<String> = safe_targets.iter().map(|(n, _, _)| n.to_ascii_lowercase()).collect();
 
     let mut before_count = 0usize;
     let mut before_bytes = 0u64;
@@ -350,19 +429,19 @@ pub fn purge_background_hogs(selected_names: &[String]) -> PurgeHogsResponse {
     }
 
     // Parents first, then helper children
-    let (parents, children): (Vec<_>, Vec<_>) = safe_metas.iter().partition(|m| !m.is_child);
+    let (parents, children): (Vec<_>, Vec<_>) = safe_targets.iter().partition(|(_, is_child, _)| !*is_child);
 
-    let kill_meta = |m: &HogMeta| {
-        if let Some(svc) = m.service_name {
+    let kill_meta = |(name, _, svc_opt): &&(String, bool, Option<&'static str>)| {
+        if let Some(svc) = svc_opt {
             let _ = run_cmd("sc.exe", &["stop", svc]);
         }
-        if m.name.eq_ignore_ascii_case("EpicWebHelper") {
+        if name.eq_ignore_ascii_case("EpicWebHelper") {
             for pid in &epic_pids_to_kill {
                 let pid_str = pid.to_string();
                 let _ = run_cmd("taskkill.exe", &["/F", "/PID", &pid_str]);
             }
         } else {
-            let img = format!("{}.exe", m.name);
+            let img = format!("{}.exe", name);
             let _ = run_cmd("taskkill.exe", &["/F", "/T", "/IM", &img]);
         }
     };
@@ -389,12 +468,14 @@ pub fn purge_background_hogs(selected_names: &[String]) -> PurgeHogsResponse {
     for proc_ in sys.processes().values() {
         let raw_stem = stem_exe(&proc_.name().to_string_lossy()).to_string();
         let lower = raw_stem.to_ascii_lowercase();
-        if let Some(meta) = cat_map.get(&lower) {
-            if target_set.contains(&lower) && !is_game_owned_epic_helper(&sys, proc_, &game_pids_after) {
-                after_count += 1;
-                after_bytes += proc_.memory();
-                still_set.insert(meta.name.to_string());
-            }
+        if target_set.contains(&lower) && !is_game_owned_epic_helper(&sys, proc_, &game_pids_after) {
+            after_count += 1;
+            after_bytes += proc_.memory();
+            let display = cat_map
+                .get(&lower)
+                .map(|m| m.name.to_string())
+                .unwrap_or(raw_stem);
+            still_set.insert(display);
         }
     }
 

@@ -946,58 +946,10 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         baremetal_vbs: wmi_probe.vbs_status == 0,
     };
 
-    // Safe Default settings = 90 pts proportionally, VBS = +10 pts, other opt-ins = +2 bonus capped at 100
-    let default_flags = [
-        status.mmcss_scheduler,
-        status.kernel_timer,
-        status.power_plan,
-        status.cpu_idle_states,
-        status.audio_mmcss_lowlat,
-        status.cpu_pcore_pin,
-        status.audio_apo_disable,
-        status.raw_mouse_input,
-        status.hid_queue_size,
-        status.csrss_priority,
-        status.accessibility_hotkeys,
-        status.usb_power,
-        status.ethernet_latency,
-        status.tcp_nodelay,
-        status.wifi_antispike,
-        status.net_routing_opt,
-        status.pc_network_stack,
-        status.game_qos_dscp,
-        status.bandwidth_spike_guard,
-        status.nvme_storage,
-        status.gpu_msi,
-        status.gpu_high_perf_pin,
-        status.hags_flip_model,
-        status.dxgkrnl_frame_latency,
-        status.user_gaming,
-        status.game_config,
-        status.nvidia_shadowplay,
-        status.nvidia_app_filters,
-        status.nvidia_shader_cache,
-        status.vrr_autohdr_opt,
-        status.edge_webview_bloat,
-        status.win11_ai_widgets,
-        status.app_hw_accel_guard,
-        status.memory_services,
-        status.defender_exclusions,
-    ];
-    let default_done = default_flags.iter().filter(|&&b| b).count() as i32;
-    let mut score: i32 = (default_done * 90 + 12) / (default_flags.len() as i32);
-    if status.baremetal_vbs {
-        score += 10;
-    }
-    for opt in [status.mpo_toggle, status.nvidia_pstate, status.extra_services] {
-        if opt {
-            score += 2;
-        }
-    }
-    score = score.min(100);
-    if nv_overlay_running {
-        score = (score - 8).max(0);
-    }
+    // Impact-weighted optimization score (0-100):
+    // Grades by real FPS / 1% low / latency impact rather than linear tweak count.
+    // High-impact core tweaks carry 5x weight, medium-impact carry 3x, low-impact polish carry 1x.
+    let score: i32 = compute_weighted_score(&status, nv_overlay_running);
 
     let mut bottlenecks = Vec::new();
     if nv_overlay_running {
@@ -1138,4 +1090,146 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         score: score as u32,
         bottlenecks,
     })
+}
+
+/// Computes an impact-weighted optimization score (0-100).
+/// High-impact FPS/latency tweaks carry 5x weight, medium-impact carry 3x, low-impact polish carry 1x.
+pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) -> i32 {
+    let weighted_defaults: [(bool, i32); 35] = [
+        // High-impact FPS, frame-pacing, input & network latency (weight = 5)
+        (status.mmcss_scheduler, 5),
+        (status.kernel_timer, 5),
+        (status.power_plan, 5),
+        (status.cpu_idle_states, 5),
+        (status.cpu_pcore_pin, 5),
+        (status.raw_mouse_input, 5),
+        (status.hid_queue_size, 5),
+        (status.csrss_priority, 5),
+        (status.gpu_msi, 5),
+        (status.gpu_high_perf_pin, 5),
+        (status.hags_flip_model, 5),
+        (status.dxgkrnl_frame_latency, 5),
+        (status.nvidia_shadowplay, 5),
+        (status.nvidia_app_filters, 5),
+        (status.nvidia_shader_cache, 5),
+        (status.ethernet_latency, 5),
+        (status.tcp_nodelay, 5),
+        (status.net_routing_opt, 5),
+        (status.pc_network_stack, 5),
+        (status.game_qos_dscp, 5),
+        // Medium-impact supporting optimizations (weight = 3)
+        (status.audio_mmcss_lowlat, 3),
+        (status.audio_apo_disable, 3),
+        (status.usb_power, 3),
+        (status.wifi_antispike, 3),
+        (status.bandwidth_spike_guard, 3),
+        (status.nvme_storage, 3),
+        (status.user_gaming, 3),
+        (status.game_config, 3),
+        (status.vrr_autohdr_opt, 3),
+        (status.app_hw_accel_guard, 3),
+        (status.memory_services, 3),
+        (status.defender_exclusions, 3),
+        // Low-impact polish / debloat (weight = 1)
+        (status.accessibility_hotkeys, 1),
+        (status.edge_webview_bloat, 1),
+        (status.win11_ai_widgets, 1),
+    ];
+
+    let earned: i32 = weighted_defaults
+        .iter()
+        .filter(|(ok, _)| *ok)
+        .map(|(_, w)| *w)
+        .sum();
+    let max_default: i32 = weighted_defaults.iter().map(|(_, w)| *w).sum();
+
+    // Weighted default tweaks scale to 0..90; VBS (high impact optional) adds +10;
+    // other optional tweaks add +2 bonus each, capped at 100.
+    let mut score = if max_default > 0 {
+        (earned * 90 + (max_default / 2)) / max_default
+    } else {
+        0
+    };
+    if status.baremetal_vbs {
+        score += 10;
+    }
+    for opt in [status.mpo_toggle, status.nvidia_pstate, status.extra_services] {
+        if opt {
+            score += 2;
+        }
+    }
+    score = score.min(100);
+    if nv_overlay_running {
+        score = (score - 8).max(0);
+    }
+    score
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn empty_status() -> AuditStatus {
+        AuditStatus {
+            mmcss_scheduler: false,
+            kernel_timer: false,
+            power_plan: false,
+            cpu_idle_states: false,
+            audio_mmcss_lowlat: false,
+            cpu_pcore_pin: false,
+            audio_apo_disable: false,
+            raw_mouse_input: false,
+            hid_queue_size: false,
+            csrss_priority: false,
+            accessibility_hotkeys: false,
+            usb_power: false,
+            ethernet_latency: false,
+            tcp_nodelay: false,
+            wifi_antispike: false,
+            net_routing_opt: false,
+            pc_network_stack: false,
+            game_qos_dscp: false,
+            bandwidth_spike_guard: false,
+            nvme_storage: false,
+            gpu_msi: false,
+            gpu_high_perf_pin: false,
+            hags_flip_model: false,
+            dxgkrnl_frame_latency: false,
+            user_gaming: false,
+            game_config: false,
+            nvidia_shadowplay: false,
+            nvidia_app_filters: false,
+            nvidia_shader_cache: false,
+            vrr_autohdr_opt: false,
+            mpo_toggle: false,
+            nvidia_pstate: false,
+            edge_webview_bloat: false,
+            win11_ai_widgets: false,
+            app_hw_accel_guard: false,
+            extra_services: false,
+            memory_services: false,
+            defender_exclusions: false,
+            baremetal_vbs: false,
+        }
+    }
+
+    #[test]
+    fn high_impact_tweaks_outscore_same_count_of_low_impact_tweaks() {
+        let mut high = empty_status();
+        high.mmcss_scheduler = true;
+        high.power_plan = true;
+        high.hags_flip_model = true;
+
+        let mut low = empty_status();
+        low.accessibility_hotkeys = true;
+        low.edge_webview_bloat = true;
+        low.win11_ai_widgets = true;
+
+        let high_score = compute_weighted_score(&high, false);
+        let low_score = compute_weighted_score(&low, false);
+        assert!(
+            high_score > low_score * 3,
+            "3 high-impact tweaks ({high_score}) should vastly outscore 3 low-impact tweaks ({low_score})"
+        );
+    }
 }

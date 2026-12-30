@@ -336,14 +336,40 @@ function renderAudit(d) {
   $('score-sub').textContent = `${doneCount} of ${totalCount} settings active`;
   $('nav-tweaks-badge').textContent = `${doneCount}/${totalCount}`;
 
-  // Hardware
+  // Sync VBS toggle & status pill with live Windows VBS state so it never looks "reset"
+  const vbsOff = d.details.vbsStatus === 0;
+  const vbsChk = $('chk-hero-vbs');
+  const vbsPill = $('hero-vbs-pill');
+  if (vbsChk) {
+    if (vbsOff) {
+      vbsChk.checked = true;
+    } else if (localStorage.getItem('bf_vbs_opt_in') === '1') {
+      vbsChk.checked = true;
+    }
+  }
+  if (vbsPill) {
+    vbsPill.textContent = vbsOff ? 'Already Off' : 'Optional';
+    vbsPill.className = vbsOff ? 'pill-ok' : 'pill-opt';
+  }
+
+  // Clean, human-friendly Hardware readouts
   const h = d.hardware;
-  $('hw-cpu').textContent = `${h.cpuName} (${h.cpuCores}C/${h.cpuThreads}T)`;
-  $('hw-gpu').textContent = `${h.gpuName}${h.gpuTempC != null ? `, ${h.gpuTempC}°C` : ''}`;
-  $('hw-ram').textContent = `${h.ramTotalGB} GB (${h.ramSticks}× ${h.ramSpeedMHz} MHz, ${h.ramFreeGB} GB available)`;
-  $('hw-board').textContent = `${h.boardVendor} ${h.boardModel} (UEFI ${h.biosVersion})`;
-  $('hw-disp').textContent = `${h.resolution} at ${h.refreshRate} Hz, ReBAR ${h.rebarMB >= 4096 ? `${Math.round(h.rebarMB / 1024)} GB enabled` : 'check UEFI'}`;
-  $('hw-sys').textContent = `${h.activePowerPlan}, ${h.nicName}, VBS ${d.details.vbsStatus === 0 ? 'Off' : 'On'}`;
+  const cleanCpu = String(h.cpuName || '')
+    .replace(/\(R\)|\(TM\)|®|™/gi, '')
+    .replace(/\b\d+(?:th|st|nd|rd)\s+Gen\b/gi, '')
+    .replace(/\b(?:CPU|Processor)\b/gi, '')
+    .replace(/@\s*[\d.]+\s*GHz/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const ramTotal = Math.round(Number(h.ramTotalGB) || 0);
+  const ramSpeed = Number(h.ramSpeedMHz) > 0 ? ` · ${h.ramSpeedMHz} MHz` : '';
+  const ramSticks = Number(h.ramSticks) > 0 ? ` · ${h.ramSticks} stick${h.ramSticks === 1 ? '' : 's'}` : '';
+  $('hw-cpu').textContent = `${cleanCpu || h.cpuName} · ${h.cpuCores} cores`;
+  $('hw-gpu').textContent = `${h.gpuName}${h.gpuTempC != null ? ` · ${Math.round(h.gpuTempC)}°C` : ''}`;
+  $('hw-ram').textContent = `${ramTotal} GB${ramSpeed}${ramSticks}`;
+  $('hw-board').textContent = `${h.boardVendor} ${h.boardModel}`.trim();
+  $('hw-disp').textContent = `${h.resolution} · ${h.refreshRate} Hz`;
+  $('hw-sys').textContent = `${h.activePowerPlan} · VBS ${vbsOff ? 'Off' : 'On'}`;
 
   // System Recommendations
   const list = $('bottlenecks-list');
@@ -2482,8 +2508,10 @@ $('app-auth-form').addEventListener('submit', async (e) => {
     } else {
       await window.BareFrameAuth.signIn({ email, password });
       $('auth-password').value = '';
-      showToast('Signed in.');
+      showToast('Signed in — scanning this PC’s hardware…');
       renderAuthUi();
+      loadAudit();
+      loadGpu3d(true);
     }
   } catch (err) {
     setAuthAlert(err.message || 'Authentication failed.');
@@ -3048,10 +3076,18 @@ function renderProProfiles() {
           gameId: cat.gameId,
           presetId: p.id,
           values: { ...gameSettingsState.draftValues },
+          crosshairCode: p.crosshairCode || null,
+          profileName: p.name || 'Pro',
           restoreBackup: false,
         });
+        const xhairMsg =
+          cat.gameId === 'valorant' && p.crosshairCode
+            ? ' · Crosshair loaded into RiotUserSettings.ini!'
+            : p.crosshairCode
+            ? ' · Crosshair code copied!'
+            : '';
         showToast(
-          `Applied ${p.name}'s ${cat.shortName} config (${res.filesUpdated ?? 1} file)${p.crosshairCode ? ' · Crosshair code copied!' : ''}`,
+          `Applied ${p.name}'s ${cat.shortName} profile (${res.filesUpdated ?? 1} file${(res.filesUpdated ?? 1) === 1 ? '' : 's'})${xhairMsg}`,
           4500
         );
         await loadGameSettings(cat.gameId);
@@ -3139,8 +3175,6 @@ if ($('btn-pro-publish-save')) {
       name,
       authorName: auth.user?.displayName || auth.user?.email?.split('@')[0] || 'Player',
       authorRole: auth.user?.role || 'member',
-      sensitivity: $('pro-pub-sens')?.value || 'Custom',
-      resolution: $('pro-pub-res')?.value || '1920x1080 (16:9)',
       crosshairCode: $('pro-pub-xhair')?.value || '',
       general: $('pro-pub-notes')?.value || 'Published from BareFrame',
       videoValues: { ...gameSettingsState.draftValues },
@@ -3351,10 +3385,9 @@ function applyGameUi() {
   $('sidebar-game-name').textContent = g.shortName;
   syncGameSettingsTabLabel();
   $('overview-title').textContent = g.id === 'all' ? 'Overview' : g.name;
-  $('overview-subtitle').textContent =
-    `${g.antiCheat} · 39 reversible Windows, network & GPU optimizations`;
+  $('overview-subtitle').textContent = '39 safe gaming optimizations';
   $('hero-cta-desc').textContent =
-    `Configured for ${g.name}. Saves an automatic Restore Point and backups first, then applies only the remaining optimizations in one fast pass.`;
+    `Tuned for ${g.name}. Automatic backup first, then applies only what you still need.`;
   $('hero-vbs-sub').textContent = g.vbsNote;
 
   const launchBtn = $('btn-launch-val');
@@ -3444,8 +3477,56 @@ function openGamePicker(isFirstBoot = false) {
   syncModalDim();
 }
 
+const TARGET_FPS_PRESETS = [
+  { val: 60, label: '60 FPS', hint: 'Quiet & cool — smooth 60 Hz frame pacing.' },
+  { val: 120, label: '120 FPS', hint: 'Smooth 120 Hz profile with low latency.' },
+  { val: 144, label: '144 FPS', hint: 'Competitive 144 Hz esports tuning.' },
+  { val: 165, label: '165 FPS', hint: 'Crisp 165 Hz frame pacing with low input lag.' },
+  { val: 240, label: '240 FPS', hint: 'Balanced esports profile tuned for 240 Hz play.' },
+  { val: 360, label: '360 FPS', hint: 'High-refresh competitive tuning — maximizes 1% lows.' },
+  { val: 480, label: '480 FPS', hint: 'Ultra-high refresh esports tuning for OLED 480 Hz.' },
+  { val: 540, label: '540 FPS', hint: 'Tournament-grade 540 Hz low-latency tuning.' },
+  { val: 720, label: '720 FPS', hint: 'Maximum competitive ceiling — every safe latency tweak active.' },
+];
+
+function applyTargetFpsUi(idx) {
+  const maxIdx = TARGET_FPS_PRESETS.length - 1;
+  const safeIdx = Math.max(0, Math.min(maxIdx, Number(idx) || 4));
+  const preset = TARGET_FPS_PRESETS[safeIdx];
+  const pct = Math.round((safeIdx / maxIdx) * 100);
+  try { localStorage.setItem('bf_target_fps_idx', String(safeIdx)); } catch {}
+  for (const id of ['overview-fps-slider', 'picker-fps-slider']) {
+    const el = $(id);
+    if (el) {
+      el.value = String(safeIdx);
+      el.style.setProperty('--pct', `${pct}%`);
+    }
+  }
+  if ($('overview-fps-value')) $('overview-fps-value').textContent = preset.label;
+  if ($('picker-fps-value')) $('picker-fps-value').textContent = preset.label;
+  if ($('overview-fps-hint')) $('overview-fps-hint').textContent = preset.hint;
+}
+
+if ($('overview-fps-slider')) {
+  $('overview-fps-slider').oninput = (e) => applyTargetFpsUi(e.target.value);
+}
+if ($('picker-fps-slider')) {
+  $('picker-fps-slider').oninput = (e) => applyTargetFpsUi(e.target.value);
+}
+applyTargetFpsUi(localStorage.getItem('bf_target_fps_idx') ?? 4);
+
+if ($('btn-open-safety-link')) {
+  $('btn-open-safety-link').onclick = () => {
+    document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+    $('tab-safety')?.classList.add('active');
+    $('main-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+}
+
 async function confirmGameSelection() {
   if (!state.pendingGameId) return;
+  const isFirstSetup = !state.gameId;
   const changed = state.gameId !== state.pendingGameId;
   state.gameId = state.pendingGameId;
   localStorage.setItem('bf_selected_game', state.gameId);
@@ -3455,11 +3536,16 @@ async function confirmGameSelection() {
   await initTweaks();
   await loadAudit();
   if ($('tab-boost').classList.contains('active')) loadHogs();
-  loadGpu3d(false);
+  loadGpu3d(true);
   if (GS_SUPPORTED_GAMES.includes(state.gameId)) {
     loadGameSettings(state.gameId);
   }
-  if (changed) showToast(`Profile switched to ${getActiveGame().name}.`);
+  if (isFirstSetup) {
+    showToast(`Setup saved for ${getActiveGame().shortName} — elevating to apply optimizations…`);
+    $('btn-hero-optimize')?.click();
+  } else if (changed) {
+    showToast(`Profile switched to ${getActiveGame().name}.`);
+  }
 }
 
 $('btn-switch-game').onclick = () => openGamePicker(false);
@@ -3503,5 +3589,54 @@ async function bootApp() {
     await resumePendingAdminAction();
   }
 }
+
+// Apple-style damped momentum wheel scrolling on main workspace (respects reduced-motion)
+(function initSmoothWorkspaceScroll() {
+  const el = $('main-content');
+  if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  let targetY = el.scrollTop;
+  let currentY = el.scrollTop;
+  let rafId = 0;
+
+  function tick() {
+    const diff = targetY - currentY;
+    if (Math.abs(diff) < 0.6) {
+      el.scrollTop = targetY;
+      currentY = targetY;
+      rafId = 0;
+      return;
+    }
+    currentY += diff * 0.16;
+    el.scrollTop = currentY;
+    rafId = requestAnimationFrame(tick);
+  }
+
+  el.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) < 0.5) return;
+      // Ignore inner scrollable elements (like textareas or consoles)
+      const inner = e.target.closest?.('textarea, pre, .console-box');
+      if (inner && inner.scrollHeight > inner.clientHeight) return;
+      e.preventDefault();
+      if (!rafId) {
+        currentY = el.scrollTop;
+        targetY = el.scrollTop;
+      }
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      const delta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      targetY = Math.max(0, Math.min(maxScroll, targetY + delta));
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    },
+    { passive: false }
+  );
+
+  el.addEventListener('scroll', () => {
+    if (!rafId) {
+      currentY = el.scrollTop;
+      targetY = el.scrollTop;
+    }
+  });
+})();
 
 bootApp();
