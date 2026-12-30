@@ -11,6 +11,13 @@
   <!-- Unified Translucent Window Chrome -->
   <header class="titlebar" data-tauri-drag-region>
     <div class="titlebar-brand">
+      <button id="btn-sidebar-toggle" class="sidebar-toggle-btn" type="button" aria-label="Toggle navigation menu" title="Menu">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+      </button>
       <div class="logo-mark">
         <img src="icon.png" alt="BareFrame" width="22" height="22" class="logo-img" />
       </div>
@@ -30,6 +37,7 @@
   </header>
 
   <div class="app-shell">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="sidebar-top">
@@ -51,7 +59,7 @@
               <rect x="3" y="11" width="6" height="6" rx="1.5" />
               <rect x="11" y="11" width="6" height="6" rx="1.5" />
             </svg>
-            <span>Overview</span>
+            <span>Home</span>
           </button>
 
           <button class="nav-item" data-tab="tweaks" type="button">
@@ -65,15 +73,6 @@
             <span id="nav-tweaks-badge" class="nav-badge">—</span>
           </button>
 
-          <button class="nav-item" data-tab="gpu3d" type="button">
-            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="10 3 17 7 10 11 3 7 10 3" />
-              <polyline points="3 11 10 15 17 11" />
-              <polyline points="3 14.5 10 18.5 17 14.5" />
-            </svg>
-            <span>3D graphics</span>
-          </button>
-
           <button class="nav-item" data-tab="gamesettings" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="2.5" y="6" width="15" height="9" rx="3" />
@@ -82,7 +81,14 @@
               <circle cx="13.2" cy="9.6" r="0.8" fill="currentColor" />
               <circle cx="15" cy="11.4" r="0.8" fill="currentColor" />
             </svg>
-            <span id="nav-gamesettings-label">Game settings</span>
+            <span id="nav-gamesettings-label">In-game settings</span>
+          </button>
+
+          <button class="nav-item" data-tab="boost" type="button">
+            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="6 4 16 10 6 16 6 4" />
+            </svg>
+            <span>Background apps</span>
           </button>
 
           <button class="nav-item" data-tab="network" type="button">
@@ -98,32 +104,24 @@
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="2.5 12 6 12 8.5 5 11.5 15 14 10 17.5 10" />
             </svg>
-            <span>Stress tests</span>
+            <span>Stress &amp; statistics</span>
           </button>
 
-          <button class="nav-item" data-tab="telemetry" type="button">
+          <button class="nav-item" data-tab="gpu3d" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="5" y1="15" x2="5" y2="10" />
-              <line x1="10" y1="15" x2="10" y2="5" />
-              <line x1="15" y1="15" x2="15" y2="8" />
+              <polygon points="10 3 17 7 10 11 3 7 10 3" />
+              <polyline points="3 11 10 15 17 11" />
+              <polyline points="3 14.5 10 18.5 17 14.5" />
             </svg>
-            <span>Statistics</span>
+            <span>3D graphics</span>
           </button>
 
-          <button class="nav-item" data-tab="boost" type="button">
+          <button id="nav-devlab" class="nav-item hidden" data-tab="devlab" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="6 4 16 10 6 16 6 4" />
+              <path d="M12.5 3.5l4 4-8.5 8.5H4v-4l8.5-8.5z" />
             </svg>
-            <span>Background apps</span>
-          </button>
-
-          <button class="nav-item" data-tab="account" type="button">
-            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="10" cy="7" r="3.2" />
-              <path d="M4.2 16.5c1.2-2.6 3.3-3.9 5.8-3.9s4.6 1.3 5.8 3.9" />
-            </svg>
-            <span id="nav-account-label">Account</span>
-            <span id="nav-account-badge" class="nav-badge">Optional</span>
+            <span>In Progress</span>
+            <span class="nav-badge is-owner">Owner</span>
           </button>
         </nav>
       </div>
@@ -143,33 +141,49 @@
     <!-- Main Scrollable Workspace -->
     <main class="content" id="main-content">
       <div class="content-scroll-blur" aria-hidden="true"></div>
-      <!-- OVERVIEW TAB -->
+      <!-- HOME TAB -->
       <section id="tab-overview" class="tab-panel active">
         <div class="panel-header">
           <div>
-            <h1 id="overview-title">Overview</h1>
-            <p id="overview-subtitle" class="subtitle">One-click reversible Windows, network &amp; GPU optimization</p>
+            <h1 id="overview-title">Home</h1>
+            <p id="overview-subtitle" class="subtitle">39 safe, reversible optimizations for Windows, network &amp; GPU</p>
           </div>
           <div class="header-actions">
-            <button id="btn-rescan" class="btn-secondary" type="button">Refresh</button>
-            <button id="btn-quick-opt" class="btn-ghost" type="button">Explore 39 tweaks</button>
+            <button id="btn-rescan" class="btn-icon-subtle" type="button" title="Re-scan PC (auto-scans on launch)" aria-label="Re-scan PC">
+              <svg class="rescan-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+            <button id="btn-quick-opt" class="btn-ghost" type="button">Explore tweaks</button>
           </div>
         </div>
 
         <!-- SYSTEM STATUS CARD -->
         <div class="card hero-opt-card">
           <div class="hero-opt-left">
-            <div>
-              <div class="score-kicker">PC Score</div>
-              <div class="score-readout-row">
-                <span id="score-num" class="score-num">--</span>
-                <span class="score-denom">%</span>
+            <div class="score-kicker">Optimization Score</div>
+            <div class="score-gauge-wrap">
+              <svg class="score-gauge-svg" viewBox="0 0 240 132" role="img" aria-label="Optimization Score gauge">
+                <defs>
+                  <linearGradient id="score-arc-grad" x1="0%" y1="50%" x2="100%" y2="50%">
+                    <stop offset="0%" stop-color="#ff6a2b" />
+                    <stop offset="36%" stop-color="#f59e0b" />
+                    <stop offset="72%" stop-color="#38bdf8" />
+                    <stop offset="100%" stop-color="#2563eb" />
+                  </linearGradient>
+                </defs>
+                <path class="score-gauge-track" d="M 20 116 A 100 100 0 0 1 220 116" />
+                <path id="score-arc-fill" class="score-gauge-fill" d="M 20 116 A 100 100 0 0 1 220 116" stroke="url(#score-arc-grad)" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+              </svg>
+              <div class="score-gauge-center">
+                <div class="score-readout-row">
+                  <span id="score-num" class="score-num">--</span>
+                  <span class="score-denom">%</span>
+                </div>
               </div>
             </div>
-            <div class="score-bar-track">
-              <div id="score-bar-fill" class="score-bar-fill"></div>
-            </div>
-            <div>
+            <div class="score-meta-block">
               <div id="score-verdict" class="score-verdict">Checking system…</div>
               <div id="score-sub" class="score-sub">Auditing 39 system, network &amp; GPU settings</div>
             </div>
@@ -190,9 +204,9 @@
                 <div class="target-fps-ticks mono tabular">
                   <span>60</span><span>144</span><span>240</span><span>360</span><span>540</span><span>720</span>
                 </div>
-                <div id="overview-fps-hint" class="target-fps-hint">Balanced esports profile tuned for 240 Hz play.</div>
+                <div id="overview-fps-hint" class="target-fps-hint">Detecting your monitor refresh rate…</div>
               </div>
-              <label class="hero-vbs-toggle" for="chk-hero-vbs">
+              <label id="hero-vbs-wrap" class="hero-vbs-toggle" for="chk-hero-vbs">
                 <div>
                   <div class="hero-vbs-title-row">
                     <strong>Also turn off Memory Integrity (VBS)</strong>
@@ -241,29 +255,67 @@
           <div id="hero-results-list" class="results-list"></div>
         </div>
 
-        <!-- System information -->
-        <div class="card">
-          <div class="card-title">System information</div>
-          <div class="hw-grid" id="hw-grid">
-            <div class="hw-item"><span class="hw-k">CPU</span><span class="hw-v" id="hw-cpu">Detecting…</span></div>
-            <div class="hw-item"><span class="hw-k">GPU</span><span class="hw-v" id="hw-gpu">Detecting…</span></div>
-            <div class="hw-item"><span class="hw-k">Memory</span><span class="hw-v" id="hw-ram">Detecting…</span></div>
-            <div class="hw-item"><span class="hw-k">Motherboard</span><span class="hw-v" id="hw-board">Detecting…</span></div>
-            <div class="hw-item"><span class="hw-k">Display &amp; ReBAR</span><span class="hw-v" id="hw-disp">Detecting…</span></div>
-            <div class="hw-item"><span class="hw-k">Power, network &amp; VBS</span><span class="hw-v" id="hw-sys">Detecting…</span></div>
+        <!-- TWO SIDE-BY-SIDE CUSTOMIZABLE SQUARE WIDGETS -->
+        <div class="home-widgets-grid" id="home-widgets-grid">
+          <div class="card home-widget-card" data-slot="0">
+            <div class="home-widget-head">
+              <select id="home-widget-select-0" class="home-widget-select" aria-label="Left Home widget">
+                <option value="boost">Background apps</option>
+                <option value="stats">Statistics</option>
+                <option value="network">Network</option>
+                <option value="sysinfo">System info</option>
+                <option value="opportunities">Improvements</option>
+              </select>
+              <button id="home-widget-open-0" class="home-widget-open-btn" type="button">Open →</button>
+            </div>
+            <div id="home-widget-body-0" class="home-widget-body">
+              <div class="empty-state">Loading widget…</div>
+            </div>
+          </div>
+
+          <div class="card home-widget-card" data-slot="1">
+            <div class="home-widget-head">
+              <select id="home-widget-select-1" class="home-widget-select" aria-label="Right Home widget">
+                <option value="stats">Statistics</option>
+                <option value="boost">Background apps</option>
+                <option value="network">Network</option>
+                <option value="sysinfo">System info</option>
+                <option value="opportunities">Improvements</option>
+              </select>
+              <button id="home-widget-open-1" class="home-widget-open-btn" type="button">Open →</button>
+            </div>
+            <div id="home-widget-body-1" class="home-widget-body">
+              <div class="empty-state">Loading widget…</div>
+            </div>
           </div>
         </div>
 
-        <!-- Recommendations -->
-        <div class="card">
-          <div class="card-header-row">
-            <div class="card-title">Detected opportunities</div>
-            <span id="bottleneck-count" class="pill-neutral">Checking…</span>
+        <!-- Collapsible System Specs & Full Diagnostics -->
+        <details class="card minimal-disclosure-card">
+          <summary class="minimal-disclosure-summary">
+            <div>
+              <span class="card-title">System specs &amp; diagnostics</span>
+              <div class="subtitle">Hardware summary and detected improvements</div>
+            </div>
+            <div class="header-actions">
+              <span id="bottleneck-count" class="pill-neutral">Checking…</span>
+              <span class="expand-symbol" aria-hidden="true"></span>
+            </div>
+          </summary>
+          <div class="minimal-disclosure-body" style="display:flex;flex-direction:column;gap:16px;">
+            <div class="hw-grid" id="hw-grid">
+              <div class="hw-item"><span class="hw-k">CPU</span><span class="hw-v" id="hw-cpu">Detecting…</span></div>
+              <div class="hw-item"><span class="hw-k">GPU</span><span class="hw-v" id="hw-gpu">Detecting…</span></div>
+              <div class="hw-item"><span class="hw-k">Memory</span><span class="hw-v" id="hw-ram">Detecting…</span></div>
+              <div class="hw-item"><span class="hw-k">Motherboard</span><span class="hw-v" id="hw-board">Detecting…</span></div>
+              <div class="hw-item"><span class="hw-k">Display &amp; ReBAR</span><span class="hw-v" id="hw-disp">Detecting…</span></div>
+              <div class="hw-item"><span class="hw-k">Power, network &amp; VBS</span><span class="hw-v" id="hw-sys">Detecting…</span></div>
+            </div>
+            <div id="bottlenecks-list" class="bottlenecks-list">
+              <div class="empty-state">Checking Windows and hardware settings…</div>
+            </div>
           </div>
-          <div id="bottlenecks-list" class="bottlenecks-list">
-            <div class="empty-state">Checking Windows and hardware settings…</div>
-          </div>
-        </div>
+        </details>
       </section>
 
       <!-- PERFORMANCE TAB -->
@@ -271,12 +323,12 @@
         <div class="panel-header">
           <div>
             <h1>Performance</h1>
-            <p class="subtitle">39 reversible tweaks grouped by category</p>
+            <p class="subtitle">39 safe, reversible tweaks grouped by category</p>
           </div>
           <div class="header-actions">
-            <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (29)</button>
+            <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (35)</button>
             <button id="btn-revert-all" class="btn-danger-outline" type="button">Restore defaults</button>
-            <button id="btn-apply-tweaks" class="btn-primary" type="button">Apply selected (29)</button>
+            <button id="btn-apply-tweaks" class="btn-primary" type="button">Apply selected (35)</button>
           </div>
         </div>
 
@@ -288,12 +340,12 @@
                 <circle cx="9" cy="9" r="5.5" />
                 <line x1="13.2" y1="13.2" x2="17" y2="17" />
               </svg>
-              <input id="tweak-search-input" class="search-input" type="search" placeholder="Search 33 tweaks by name, registry key, or undo behavior…" autocomplete="off" aria-label="Search performance tweaks" />
+              <input id="tweak-search-input" class="search-input" type="search" placeholder="Search tweaks…" autocomplete="off" aria-label="Search performance tweaks" />
             </div>
-            <span id="tweak-filter-summary" class="explorer-count mono tabular">33 shown</span>
+            <span id="tweak-filter-summary" class="explorer-count mono tabular">39 tweaks</span>
           </div>
           <div id="tweak-filter-chips" class="explorer-chips" role="tablist" aria-label="Filter tweaks by group">
-            <button type="button" class="filter-chip active" data-group="ALL">All (33)</button>
+            <button type="button" class="filter-chip active" data-group="ALL">All (39)</button>
             <button type="button" class="filter-chip" data-group="CPU &amp; power">CPU &amp; power</button>
             <button type="button" class="filter-chip" data-group="Input &amp; USB">Input &amp; USB</button>
             <button type="button" class="filter-chip" data-group="Hardware &amp; network">Hardware &amp; network</button>
@@ -388,7 +440,7 @@
         <div class="panel-header">
           <div>
             <h1 id="gpu3d-title">3D graphics</h1>
-            <p id="gpu3d-subtitle" class="subtitle">Tailored 3D driver presets for your GPU and game</p>
+            <p id="gpu3d-subtitle" class="subtitle">Recommended driver profiles for your GPU</p>
           </div>
           <div class="header-actions">
             <span id="gpu3d-vendor-pill" class="pill-ok">Detecting GPU…</span>
@@ -438,217 +490,208 @@
         </div>
       </section>
 
-      <!-- IN-GAME SETTINGS TAB (PRESETS + LIVE CONFIG EDITOR FOR ALL 5 GAMES) -->
+      <!-- IN-GAME SETTINGS TAB (PRESETS + 2-COLUMN SPLIT: GRAPHICS EDITOR & PLAYER PROFILES) -->
       <section id="tab-gamesettings" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h1 id="gs-title">In-game settings</h1>
-            <p id="gs-subtitle" class="subtitle">Esports presets and local config editor with backup</p>
+            <h1 id="gs-title">VALORANT settings</h1>
           </div>
           <div class="header-actions">
-            <div class="gpu3d-vendor-tabs" id="gs-game-tabs" role="tablist" aria-label="Game config profiles">
-              <button type="button" class="vendor-tab" data-gs-game="valorant">VALORANT</button>
-              <button type="button" class="vendor-tab" data-gs-game="cs2">CS2</button>
-              <button type="button" class="vendor-tab" data-gs-game="fortnite">Fortnite</button>
-              <button type="button" class="vendor-tab" data-gs-game="apex">Apex</button>
-              <button type="button" class="vendor-tab" data-gs-game="r6">R6 Siege</button>
-            </div>
-            <button id="btn-gs-refresh" class="btn-secondary btn-sm" type="button">Refresh</button>
+            <span id="gs-found-badge" class="pill-neutral">Checking…</span>
+            <button id="btn-gs-refresh" class="btn-icon-subtle" type="button" title="Refresh game settings" aria-label="Refresh game settings">
+              <svg class="rescan-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
           </div>
         </div>
 
-        <div class="card gpu3d-status-card">
-          <div class="gpu3d-status-left">
-            <div class="gpu3d-status-title-row">
-              <span class="card-title" id="gs-config-title">Detecting config file…</span>
-              <span id="gs-found-badge" class="pill-neutral">Checking…</span>
-              <span id="gs-active-pill" class="pill-neutral">Current config</span>
-            </div>
-            <div id="gs-config-path" class="subtitle mono">Scanning local game configuration folders…</div>
-          </div>
-          <span class="pill-neutral" id="gs-format-badge">Config</span>
-        </div>
-
+        <!-- 1. Graphics Presets directly under header (expand on select) -->
         <div class="gpu3d-presets-grid" id="gs-presets-grid"></div>
 
-        <!-- PRO PLAYERS & COMMUNITY PROFILES -->
-        <div class="card pro-profiles-card">
-          <div class="card-header-row">
-            <div>
-              <div class="card-title">Pro &amp; community profiles</div>
-              <div class="subtitle">1-to-1 video &amp; general settings — never touches your sens or resolution</div>
-            </div>
-            <div class="header-actions">
-              <div class="gpu3d-vendor-tabs" id="gs-pro-tier-tabs" role="tablist" aria-label="Profile source filter">
-                <button type="button" class="vendor-tab active" data-pro-tier="all">All</button>
-                <button type="button" class="vendor-tab" data-pro-tier="pro">Pros</button>
-                <button type="button" class="vendor-tab" data-pro-tier="community">Community</button>
+        <!-- 2. Two-column split: Left = Graphics Settings, Right = Featured Players / Community -->
+        <div class="gs-split-grid">
+          <div class="card gs-split-col">
+            <div class="card-header-row">
+              <div class="gpu3d-status-title-row">
+                <span class="card-title" id="gs-editor-title">Graphics settings</span>
+                <span id="gs-active-pill" class="pill-neutral">Current</span>
               </div>
-              <button id="btn-pro-import" class="btn-ghost btn-sm" type="button">Import code</button>
-              <button id="btn-pro-publish-toggle" class="btn-secondary btn-sm" type="button">Publish my setup</button>
+              <div class="header-actions">
+                <button id="btn-gs-restore" class="btn-ghost btn-sm" type="button">Restore</button>
+                <button id="btn-gs-apply" class="btn-primary btn-sm" type="button">Apply</button>
+              </div>
             </div>
+            <div id="gs-fields-grid" class="gs-fields-grid gs-fields-single"></div>
+            <div id="gs-status-msg" class="gpu3d-status-msg hidden"></div>
+            <details class="minimal-disclosure">
+              <summary><span id="gs-config-title">Config file</span> · <span id="gs-format-badge" class="mono">INI</span></summary>
+              <div id="gs-config-path" class="subtitle mono" style="margin-top:8px;">Scanning local game configuration folders…</div>
+            </details>
           </div>
 
-          <div id="pro-publish-form" class="pro-publish-form hidden">
-            <div class="pro-publish-grid">
-              <input id="pro-pub-name" class="input-field" type="text" placeholder="Setup name (e.g. My Radiant Config)" maxlength="32" />
-              <input id="pro-pub-sens" class="input-field" type="text" placeholder="Sensitivity (e.g. 800 DPI · 0.32)" maxlength="64" />
-              <input id="pro-pub-xhair" class="input-field" type="text" placeholder="Crosshair import code (optional)" maxlength="120" />
-              <input id="pro-pub-notes" class="input-field" type="text" placeholder="General settings / keybind notes (optional)" maxlength="140" />
+          <div class="card pro-profiles-card gs-split-col">
+            <div class="gs-pro-top-bar">
+              <div class="gs-pro-segment" id="gs-pro-segment" role="tablist" aria-label="Player profiles">
+                <button type="button" class="gs-seg-btn active" data-pro-tier="pro">Featured players</button>
+                <button type="button" class="gs-seg-btn" data-pro-tier="community">Community</button>
+              </div>
+              <div class="header-actions">
+                <button id="btn-pro-import" class="btn-ghost btn-sm" type="button">Import</button>
+                <button id="btn-pro-publish-toggle" class="btn-secondary btn-sm" type="button">Publish</button>
+              </div>
             </div>
-            <div class="pro-publish-actions">
-              <button id="btn-pro-publish-save" class="btn-primary btn-sm" type="button">Save &amp; copy share code</button>
-            </div>
-          </div>
 
-          <div id="gs-pro-profiles-grid" class="pro-profiles-grid"></div>
-        </div>
+            <div id="pro-publish-form" class="pro-publish-form hidden">
+              <div class="pro-publish-grid">
+                <input id="pro-pub-name" class="input-field" type="text" placeholder="Setup name" maxlength="32" />
+                <input id="pro-pub-sens" class="input-field" type="text" placeholder="Sensitivity (optional)" maxlength="64" />
+                <input id="pro-pub-xhair" class="input-field" type="text" placeholder="Crosshair code (optional)" maxlength="120" />
+                <input id="pro-pub-notes" class="input-field" type="text" placeholder="Notes (optional)" maxlength="140" />
+              </div>
+              <div class="pro-publish-actions">
+                <button id="btn-pro-publish-save" class="btn-primary btn-sm" type="button">Save &amp; copy code</button>
+              </div>
+            </div>
 
-        <div class="card">
-          <div class="card-header-row">
-            <div>
-              <div class="card-title" id="gs-editor-title">In-game configuration</div>
-              <div class="subtitle" id="gs-editor-sub">Select a preset above or fine-tune any setting below before applying</div>
-            </div>
-            <div class="header-actions">
-              <button id="btn-gs-restore" class="btn-ghost btn-sm" type="button">Restore backup / Stock</button>
-              <button id="btn-gs-apply" class="btn-primary" type="button">Apply settings</button>
-            </div>
+            <div id="gs-pro-profiles-grid" class="pro-profiles-grid gs-pro-single"></div>
           </div>
-          <div id="gs-fields-grid" class="gs-fields-grid"></div>
-          <div id="gs-status-msg" class="gpu3d-status-msg hidden"></div>
         </div>
       </section>
 
-      <!-- NETWORK & ROUTING TAB -->
+      <!-- NETWORK TAB -->
       <section id="tab-network" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h1>Network &amp; routing</h1>
-            <p class="subtitle">Ping matrix, TCP/UDP stack, Auto-MTU &amp; WARP relay</p>
+            <h1>Network</h1>
+            <p class="subtitle">Check your ping and optimize your connection in one click</p>
           </div>
           <div class="header-actions">
-            <button id="btn-net-refresh-all" type="button" class="btn-secondary">Test all</button>
-            <button id="btn-net-route-opt" type="button" class="btn-primary">Optimize routing &amp; stack</button>
+            <button id="btn-net-refresh-all" type="button" class="btn-secondary">Run check</button>
+            <button id="btn-net-route-opt" type="button" class="btn-primary">Optimize connection</button>
           </div>
         </div>
 
-        <!-- 1. PC Network Stack & Backbone Routing -->
+        <!-- 1. Connection Health -->
         <div class="card toolkit-card">
           <div class="card-header-row">
             <div>
-              <div class="card-title">PC network stack &amp; backbone routing</div>
-              <div class="subtitle">Gateway metric, MTU, TCP RSS/ECN &amp; UDP fast-path</div>
+              <div class="card-title">Connection health</div>
+              <div class="subtitle">Your network adapter, latency, and Windows connection settings</div>
             </div>
             <div class="header-actions">
               <span id="net-route-pill" class="pill-neutral">Checking…</span>
-              <button id="btn-net-route-test" type="button" class="btn-secondary btn-sm">Test routes</button>
-              <button id="btn-net-route-flush" type="button" class="btn-ghost btn-sm">Flush cache</button>
+              <button id="btn-net-route-test" type="button" class="btn-secondary btn-sm">Test connection</button>
+              <button id="btn-net-route-flush" type="button" class="btn-ghost btn-sm">Reset cache</button>
             </div>
           </div>
           <div class="net-route-body">
             <div id="net-route-list" class="dns-list">
-              <div class="empty-state" style="padding:14px;">Select Test routes to probe Cloudflare, Google, and Quad9 edge routing latency.</div>
+              <div class="empty-state" style="padding:14px;">Click Test connection to check your ping to major internet gateways.</div>
             </div>
             <div class="net-stack-panel">
               <div class="net-stack-meta" id="net-stack-meta">
                 <div class="toolkit-stat">
-                  <span class="hw-k">Active adapter &amp; gateway</span>
+                  <span class="hw-k">Active connection</span>
                   <span class="hw-v mono tabular" id="net-stack-adapter">Checking…</span>
                 </div>
                 <div class="toolkit-stat">
-                  <span class="hw-k">Route metric &amp; MTU</span>
+                  <span class="hw-k">Packet size &amp; priority</span>
                   <span class="hw-v mono tabular" id="net-stack-mtu">Checking…</span>
                 </div>
               </div>
               <div class="net-stack-chips" id="net-stack-chips">
-                <span class="pill-neutral">Path MTU: —</span>
-                <span class="pill-neutral">TCP RSS: —</span>
-                <span class="pill-neutral">ECN: —</span>
-                <span class="pill-neutral">UDP FastSend: —</span>
-                <span class="pill-neutral">LLMNR: —</span>
+                <span class="pill-neutral">Auto packet size: —</span>
+                <span class="pill-neutral">Multi-core network: —</span>
+                <span class="pill-neutral">Low-latency TCP: —</span>
+                <span class="pill-neutral">Fast UDP: —</span>
+                <span class="pill-neutral">Clean local lookup: —</span>
               </div>
             </div>
           </div>
           <div id="net-route-status-msg" class="gpu3d-status-msg hidden"></div>
         </div>
 
-        <!-- 2. Regional Game Server Ping Matrix + Auto-MTU Optimizer -->
+        <!-- 2. Game Server Ping + Packet Size Optimizer -->
         <div class="toolkit-grid">
           <div class="card toolkit-card">
             <div class="card-header-row">
               <div>
-                <div class="card-title">Regional server ping &amp; jitter</div>
-                <div class="subtitle">Live latency, jitter, and loss by region</div>
+                <div class="card-title">Game server ping</div>
+                <div class="subtitle">Find your lowest-ping server region</div>
               </div>
               <div class="header-actions">
                 <span id="region-best-pill" class="pill-neutral">Not tested</span>
-                <button id="btn-region-ping" type="button" class="btn-secondary btn-sm">Test regions</button>
+                <button id="btn-region-ping" type="button" class="btn-secondary btn-sm">Test ping</button>
               </div>
             </div>
             <div id="region-ping-list" class="dns-list">
-              <div class="empty-state" style="padding:14px;">Select Test regions to probe US, EU, and Asia game server hubs.</div>
+              <div class="empty-state" style="padding:14px;">Click Test ping to check US, EU, and Asia game servers.</div>
             </div>
           </div>
 
           <div class="card toolkit-card">
             <div class="card-header-row">
               <div>
-                <div class="card-title">Auto-MTU path optimizer</div>
-                <div class="subtitle">Find largest non-fragmenting packet size</div>
+                <div class="card-title">Packet size (MTU)</div>
+                <div class="subtitle">Prevents game packets from splitting on your internet line</div>
               </div>
               <span id="mtu-status-pill" class="pill-neutral">Ready</span>
             </div>
             <div class="toolkit-stats">
               <div class="toolkit-stat">
-                <span class="hw-k">Current adapter MTU</span>
+                <span class="hw-k">Current size</span>
                 <span class="hw-v mono tabular" id="mtu-current-val">—</span>
               </div>
               <div class="toolkit-stat">
-                <span class="hw-k">Optimal ISP MTU</span>
+                <span class="hw-k">Best for your line</span>
                 <span class="hw-v mono tabular" id="mtu-optimal-val">—</span>
               </div>
             </div>
-            <div id="mtu-note" class="subtitle">Run Find optimal MTU to detect PPPoE/router fragmentation overhead.</div>
+            <div id="mtu-note" class="subtitle">Click Check packet size to test if your connection can be tuned.</div>
             <div class="toolkit-actions">
-              <button id="btn-mtu-find" type="button" class="btn-secondary btn-sm">Find optimal MTU</button>
-              <button id="btn-mtu-apply" type="button" class="btn-primary btn-sm" disabled>Apply optimal MTU</button>
+              <button id="btn-mtu-find" type="button" class="btn-secondary btn-sm">Check packet size</button>
+              <button id="btn-mtu-apply" type="button" class="btn-primary btn-sm" disabled>Apply best size</button>
             </div>
           </div>
         </div>
 
-        <!-- 3. Cloudflare WARP Free Backbone Relay + Hop-by-Hop Route Inspector -->
+        <!-- 3. Cloudflare WARP Backup Route -->
         <div class="card toolkit-card">
           <div class="card-header-row">
             <div>
-              <div class="card-title">Cloudflare WARP (free backbone relay)</div>
-              <div class="subtitle">Optional Cloudflare backbone relay for cleaner routing</div>
+              <div class="card-title">Cloudflare WARP</div>
+              <div class="subtitle">Free backup route if your ISP is causing lag spikes</div>
             </div>
             <div class="header-actions">
               <span id="warp-status-pill" class="pill-neutral">Checking…</span>
-              <button id="btn-warp-refresh" type="button" class="btn-ghost btn-sm">Check status</button>
+              <button id="btn-warp-refresh" type="button" class="btn-ghost btn-sm">Check</button>
               <button id="btn-warp-action" type="button" class="btn-primary btn-sm">Connect WARP</button>
             </div>
           </div>
           <div class="toolkit-stats">
             <div class="toolkit-stat">
-              <span class="hw-k">Relay state</span>
+              <span class="hw-k">Status</span>
               <span class="hw-v" id="warp-state-val">Checking…</span>
             </div>
             <div class="toolkit-stat">
-              <span class="hw-k">Cloudflare edge RTT</span>
+              <span class="hw-k">Ping to Cloudflare</span>
               <span class="hw-v mono tabular" id="warp-edge-ms">—</span>
             </div>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header-row">
+        <details class="card minimal-disclosure-card">
+          <summary class="minimal-disclosure-summary">
             <div>
-              <div class="card-title">Hop-by-hop route inspector</div>
-              <div id="trace-diagnosis" class="subtitle">Pinpoint whether lag is your router, ISP, or server</div>
+              <span class="card-title">Advanced: Trace where lag happens</span>
+              <div id="trace-diagnosis" class="subtitle">Check whether lag starts at your router, ISP, or game server</div>
             </div>
-            <div class="header-actions">
+            <span class="expand-symbol" aria-hidden="true"></span>
+          </summary>
+          <div class="minimal-disclosure-body">
+            <div class="header-actions" style="margin-bottom:12px;">
               <select id="trace-target-select" class="gs-select" aria-label="Trace target">
                 <option value="1.1.1.1">Cloudflare Edge (1.1.1.1)</option>
                 <option value="dynamodb.us-east-1.amazonaws.com">US East — Virginia</option>
@@ -659,26 +702,31 @@
               </select>
               <button id="btn-trace-run" type="button" class="btn-secondary btn-sm">Trace route</button>
             </div>
+            <div id="trace-hops-wrap" class="table-wrap">
+              <div class="empty-state" style="padding:14px;">Pick a server and click Trace route to see each hop.</div>
+            </div>
           </div>
-          <div id="trace-hops-wrap" class="table-wrap">
-            <div class="empty-state" style="padding:14px;">Select a destination and click Trace route (or click Trace on any region above).</div>
-          </div>
-        </div>
+        </details>
       </section>
 
-      <!-- STRESS TESTS TAB -->
+      <!-- STRESS TESTS & STATISTICS TAB -->
       <section id="tab-throttle" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h1>Stress tests</h1>
-            <p class="subtitle">Benchmark CPU, GPU, RAM, and system latency</p>
+            <h1>Stress tests &amp; statistics</h1>
+            <p id="telemetry-subtitle" class="subtitle">Test CPU, GPU, RAM, latency, and view your session FPS history</p>
           </div>
           <div class="header-actions">
+            <div class="gpu3d-vendor-tabs" id="stress-stats-tabs" role="tablist" aria-label="Stress tests or statistics">
+              <button type="button" class="vendor-tab active" data-ss-view="stress">Stress tests</button>
+              <button type="button" class="vendor-tab" data-ss-view="stats">Statistics</button>
+            </div>
             <button id="btn-run-all-stress" class="btn-primary" type="button">Run all tests</button>
+            <button id="btn-refresh-telemetry" class="btn-secondary hidden" type="button">Refresh</button>
           </div>
         </div>
 
-        <div class="stress-grid">
+        <div id="ss-view-stress" class="stress-grid">
           <div class="card stress-card">
             <div class="card-header-row">
               <div>
@@ -754,58 +802,48 @@
             <div id="latency-stress-summary" class="throttle-summary"></div>
           </div>
         </div>
-      </section>
 
-      <!-- STATISTICS TAB -->
-      <section id="tab-telemetry" class="tab-panel">
-        <div class="panel-header">
-          <div>
-            <h1>Statistics</h1>
-            <p id="telemetry-subtitle" class="subtitle">Reads local VALORANT ShooterGame*.log files directly on this PC</p>
-          </div>
-          <div class="header-actions">
-            <button id="btn-refresh-telemetry" class="btn-secondary" type="button">Refresh</button>
-          </div>
-        </div>
-        <div id="telemetry-game-notice" class="card telemetry-notice hidden"></div>
+        <div id="ss-view-stats" class="ss-stats-stack hidden">
+          <div id="telemetry-game-notice" class="card telemetry-notice hidden"></div>
 
-        <div id="telemetry-kpis" class="kpi-row"></div>
-        <div id="telemetry-tip-banner" class="tip-banner hidden">
-          <div>
-            <strong id="telemetry-tip-headline">Higher average frame rate recorded across local sessions.</strong>
-            <span class="tip-banner-sub">BareFrame is MIT open-source with no paywalls. Optional Ko-fi tips help cover code signing and maintenance.</span>
+          <div id="telemetry-kpis" class="kpi-row"></div>
+          <div id="telemetry-tip-banner" class="tip-banner hidden">
+            <div>
+              <strong id="telemetry-tip-headline">Higher average frame rate recorded across local sessions.</strong>
+              <span class="tip-banner-sub">BareFrame is MIT open-source with no paywalls. Optional Ko-fi tips help cover code signing and maintenance.</span>
+            </div>
+            <button id="btn-tip-banner" class="btn-tip btn-sm" type="button">Support on Ko-fi</button>
           </div>
-          <button id="btn-tip-banner" class="btn-tip btn-sm" type="button">Support on Ko-fi</button>
-        </div>
 
-        <div class="card">
-          <div class="card-header-row">
-            <div class="card-title">Session frame rate &amp; 240 Hz compliance</div>
-            <span id="telemetry-bottleneck-pill" class="pill-neutral">—</span>
+          <div class="card">
+            <div class="card-header-row">
+              <div class="card-title">Session frame rate &amp; 240 Hz compliance</div>
+              <span id="telemetry-bottleneck-pill" class="pill-neutral">—</span>
+            </div>
+            <div id="telemetry-chart-wrap" class="chart-wrap"></div>
           </div>
-          <div id="telemetry-chart-wrap" class="chart-wrap"></div>
-        </div>
 
-        <div class="card">
-          <div class="card-title card-title-spaced">Recorded sessions</div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Session</th>
-                  <th>Mode</th>
-                  <th>Avg FPS</th>
-                  <th>Frame time</th>
-                  <th>&lt;240 FPS</th>
-                  <th>&gt;240 FPS</th>
-                  <th>&gt;480 frames</th>
-                  <th>Render lat.</th>
-                  <th>GPU time</th>
-                  <th>Limiter</th>
-                </tr>
-              </thead>
-              <tbody id="telemetry-tbody"></tbody>
-            </table>
+          <div class="card">
+            <div class="card-title card-title-spaced">Recorded sessions</div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Session</th>
+                    <th>Mode</th>
+                    <th>Avg FPS</th>
+                    <th>Frame time</th>
+                    <th>&lt;240 FPS</th>
+                    <th>&gt;240 FPS</th>
+                    <th>&gt;480 frames</th>
+                    <th>Render lat.</th>
+                    <th>GPU time</th>
+                    <th>Limiter</th>
+                  </tr>
+                </thead>
+                <tbody id="telemetry-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -815,7 +853,7 @@
         <div class="panel-header">
           <div>
             <h1>Background apps</h1>
-            <p class="subtitle">Close background apps to free RAM and CPU</p>
+            <p class="subtitle">Pause background apps to free up RAM and CPU</p>
           </div>
           <div class="header-actions">
             <button id="btn-scan-hogs" class="btn-secondary" type="button">Refresh</button>
@@ -889,7 +927,13 @@
         </div>
 
         <div class="card">
-          <div class="card-title card-title-spaced">Running background apps</div>
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">Running background apps</div>
+              <div class="subtitle">Recommended apps are safe to close — your game &amp; Windows stay protected</div>
+            </div>
+            <button id="btn-select-all-hogs" class="btn-secondary btn-sm" type="button">Select all safe</button>
+          </div>
           <div id="boost-list" class="boost-list">
             <div class="empty-state">Checking running apps…</div>
           </div>
@@ -928,7 +972,7 @@
               <span class="pill-opt">3 recovery paths</span>
             </div>
             <ol class="safety-steps">
-              <li>Select <strong>Restore defaults</strong> in BareFrame (Overview, Performance, or right above) and restart Windows once.</li>
+              <li>Select <strong>Restore defaults</strong> in BareFrame (Home, Performance, or right above) and restart Windows once.</li>
               <li>Or run <code>rstrui.exe</code> in Windows to roll back to the automatic <strong>BareFrame Pre-Optimization</strong> System Restore Point, or double-click any exported <code>.reg</code> file inside <code>Documents\BareFrame\backups\</code>.</li>
               <li>If anything behaves unexpectedly on your hardware, report it on GitHub Issues with your Activity log so we can reproduce and fix it.</li>
             </ol>
@@ -976,8 +1020,8 @@
       <section id="tab-account" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h1>Account &amp; preset sync</h1>
-            <p class="subtitle">Sync presets or export an encrypted backup code</p>
+            <h1>Account</h1>
+            <p class="subtitle">Save and sync your settings across PCs</p>
           </div>
           <div class="header-actions">
             <span id="auth-engine-badge" class="pill-ok">AES-256-GCM Vault</span>
@@ -1094,6 +1138,33 @@
             </div>
             <div id="sync-status-msg" class="gpu3d-status-msg hidden"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- OWNER-ONLY IN PROGRESS TAB -->
+      <section id="tab-devlab" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h1>In Progress</h1>
+            <p class="subtitle">Owner workspace for active features and testing</p>
+          </div>
+          <div class="header-actions">
+            <span class="pill-owner">Owner only</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <div class="gpu3d-status-title-row">
+                <span class="card-title">#1 Priority: Featured Players &amp; Community Profiles</span>
+                <span class="pill-improve-glow">Active</span>
+              </div>
+              <div class="subtitle">Start small with the full Sentinels VALORANT roster, verify 1-to-1 in-game application, then expand</div>
+            </div>
+            <button id="btn-devlab-open-gs" class="btn-primary btn-sm" type="button">Open In-game settings →</button>
+          </div>
+          <div id="devlab-checklist" class="devlab-checklist"></div>
         </div>
       </section>
 

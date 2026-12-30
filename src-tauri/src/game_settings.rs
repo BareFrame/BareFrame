@@ -451,7 +451,7 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
     let presets = vec![
         GameSettingsPreset {
             id: "pro".into(),
-            name: "Competitive Pro".into(),
+            name: "Performance".into(),
             tag: "Max FPS".into(),
             badge_class: "pill-red".into(),
             summary: "Fullscreen, V-Sync Off, Reflex On + Boost, and all RiotUserSettings.ini graphics set to Low.".into(),
@@ -468,7 +468,7 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
         },
         GameSettingsPreset {
             id: "balanced".into(),
-            name: "Balanced Esports".into(),
+            name: "Balanced".into(),
             tag: "Recommended".into(),
             badge_class: "pill-ok".into(),
             summary: "Low clutter with MSAA 4x and 4x Anisotropic Filtering for crisp distant angles.".into(),
@@ -485,7 +485,7 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
         },
         GameSettingsPreset {
             id: "visibility".into(),
-            name: "High Clarity".into(),
+            name: "Visual".into(),
             tag: "Sharp visuals".into(),
             badge_class: "pill-opt".into(),
             summary: "Medium materials, High textures, MSAA 4x & 8x AF while keeping bloom and shadows off.".into(),
@@ -502,7 +502,7 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
         },
         GameSettingsPreset {
             id: "stock".into(),
-            name: "Stock / Backup".into(),
+            name: "Default".into(),
             tag: "Restore".into(),
             badge_class: "pill-neutral".into(),
             summary: "Restores your original pre-BareFrame RiotUserSettings.ini & GameUserSettings.ini backup.".into(),
@@ -610,7 +610,7 @@ fn cs2_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField
     let presets = vec![
         GameSettingsPreset {
             id: "pro".into(),
-            name: "Competitive Pro".into(),
+            name: "Performance".into(),
             tag: "LAN meta".into(),
             badge_class: "pill-red".into(),
             summary: "Reflex Enabled + Boost, High shadows for corner peeks, 4x MSAA clarity, and Low shaders/particles.".into(),
@@ -622,7 +622,7 @@ fn cs2_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField
         },
         GameSettingsPreset {
             id: "balanced".into(),
-            name: "Max Raw FPS".into(),
+            name: "Balanced".into(),
             tag: "Lowest GPU load".into(),
             badge_class: "pill-ok".into(),
             summary: "2x MSAA, Performance HDR, Bilinear filtering, and all heavy effects disabled for older/mid-range GPUs.".into(),
@@ -634,7 +634,7 @@ fn cs2_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField
         },
         GameSettingsPreset {
             id: "visibility".into(),
-            name: "High Clarity".into(),
+            name: "Visual".into(),
             tag: "Crisp edges".into(),
             badge_class: "pill-opt".into(),
             summary: "4x MSAA, 4x Anisotropic filtering, Medium Ambient Occlusion, and High shadows.".into(),
@@ -646,7 +646,7 @@ fn cs2_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField
         },
         GameSettingsPreset {
             id: "stock".into(),
-            name: "Stock / Backup".into(),
+            name: "Default".into(),
             tag: "Restore".into(),
             badge_class: "pill-neutral".into(),
             summary: "Restores your original cs2_video.txt backup or standard Valve defaults.".into(),
@@ -772,7 +772,7 @@ fn fortnite_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
     let presets = vec![
         GameSettingsPreset {
             id: "pro".into(),
-            name: "FNCS Performance".into(),
+            name: "Performance".into(),
             tag: "Max FPS".into(),
             badge_class: "pill-red".into(),
             summary: "Performance Mode (es31), Reflex On+Boost, Grass & Motion Blur Off, Low shadows/effects.".into(),
@@ -785,7 +785,7 @@ fn fortnite_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
         },
         GameSettingsPreset {
             id: "balanced".into(),
-            name: "DX12 Competitive".into(),
+            name: "Balanced".into(),
             tag: "Recommended".into(),
             badge_class: "pill-ok".into(),
             summary: "DirectX 12 with Reflex On+Boost, Far View Distance, and Low shadows/effects for smooth frame pacing.".into(),
@@ -798,7 +798,7 @@ fn fortnite_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
         },
         GameSettingsPreset {
             id: "visibility".into(),
-            name: "DX12 High Clarity".into(),
+            name: "Visual".into(),
             tag: "Sharp visuals".into(),
             badge_class: "pill-opt".into(),
             summary: "DX12 with High textures & Far view distance while keeping motion blur, grass, and heavy shadows off.".into(),
@@ -811,7 +811,7 @@ fn fortnite_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
         },
         GameSettingsPreset {
             id: "stock".into(),
-            name: "Stock / Backup".into(),
+            name: "Default".into(),
             tag: "Restore".into(),
             badge_class: "pill-neutral".into(),
             summary: "Restores your original Fortnite GameUserSettings.ini backup or default DX12 High settings.".into(),
@@ -921,7 +921,7 @@ fn apex_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingFiel
     let presets = vec![
         GameSettingsPreset {
             id: "pro".into(),
-            name: "ALGS Competitive".into(),
+            name: "Performance".into(),
             tag: "Max FPS".into(),
             badge_class: "pill-red".into(),
             summary: "V-Sync/TSAA/Shadows/Volumetrics Off with Low streaming budget for locked high-refresh tracking.".into(),
@@ -933,7 +933,7 @@ fn apex_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingFiel
         },
         GameSettingsPreset {
             id: "balanced".into(),
-            name: "Balanced Esports".into(),
+            name: "Balanced".into(),
             tag: "Recommended".into(),
             badge_class: "pill-ok".into(),
             summary: "Sharp 4 GB textures, 4x Anisotropic filtering, and Medium LOD with heavy shadows & haze disabled.".into(),
@@ -945,7 +945,7 @@ fn apex_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingFiel
         },
         GameSettingsPreset {
             id: "visibility".into(),
-            name: "High Clarity".into(),
+            name: "Visual".into(),
             tag: "Smooth edges".into(),
             badge_class: "pill-opt".into(),
             summary: "TSAA + High LOD + 6 GB textures while keeping V-Sync and volumetric haze disabled.".into(),
@@ -957,7 +957,7 @@ fn apex_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingFiel
         },
         GameSettingsPreset {
             id: "stock".into(),
-            name: "Stock / Backup".into(),
+            name: "Default".into(),
             tag: "Restore".into(),
             badge_class: "pill-neutral".into(),
             summary: "Restores your original videoconfig.txt backup or standard Respawn defaults.".into(),
@@ -1078,7 +1078,7 @@ fn r6_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField>
     let presets = vec![
         GameSettingsPreset {
             id: "pro".into(),
-            name: "Pro League Meta".into(),
+            name: "Performance".into(),
             tag: "Max intel + FPS".into(),
             badge_class: "pill-red".into(),
             summary: "Medium shadows (dynamic player shadows), Ultra LOD, Reflex On+Boost, and Lens/DoF/AO Off.".into(),
@@ -1091,7 +1091,7 @@ fn r6_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField>
         },
         GameSettingsPreset {
             id: "balanced".into(),
-            name: "Max Raw FPS".into(),
+            name: "Balanced".into(),
             tag: "Lowest GPU load".into(),
             badge_class: "pill-ok".into(),
             summary: "Low textures, Low shadows, Medium LOD, and all post-processing off for older GPUs.".into(),
@@ -1104,7 +1104,7 @@ fn r6_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField>
         },
         GameSettingsPreset {
             id: "visibility".into(),
-            name: "High Clarity".into(),
+            name: "Visual".into(),
             tag: "Sharp visuals".into(),
             badge_class: "pill-opt".into(),
             summary: "High textures, Ultra LOD, High shadows, while keeping Lens Effects & Zoom DoF disabled.".into(),
@@ -1117,7 +1117,7 @@ fn r6_spec() -> (&'static str, &'static str, &'static str, Vec<GameSettingField>
         },
         GameSettingsPreset {
             id: "stock".into(),
-            name: "Stock / Backup".into(),
+            name: "Default".into(),
             tag: "Restore".into(),
             badge_class: "pill-neutral".into(),
             summary: "Restores your original GameSettings.ini backup or Ubisoft defaults.".into(),

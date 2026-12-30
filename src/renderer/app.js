@@ -166,6 +166,143 @@ $('btn-max').onclick = () => window.frameforge.maximize();
 $('btn-close').onclick = () => window.frameforge.close();
 $('btn-open-backups').onclick = () => window.frameforge.openBackups();
 
+// Chrome-style UI Scale (Ctrl + / Ctrl - / Ctrl 0 / Ctrl + Wheel)
+const UI_ZOOM_KEY = 'bf_ui_zoom';
+let uiZoomPct = Math.max(75, Math.min(135, Number(localStorage.getItem(UI_ZOOM_KEY)) || 100));
+
+function applyUiZoom(pct, announce = false) {
+  uiZoomPct = Math.max(75, Math.min(135, Math.round(pct / 5) * 5));
+  document.documentElement.style.zoom = `${uiZoomPct}%`;
+  try { localStorage.setItem(UI_ZOOM_KEY, String(uiZoomPct)); } catch {}
+  requestAnimationFrame(() => moveNavPill(document.querySelector('.nav-item.active'), true));
+  if (announce) {
+    showToast(`UI scale: ${uiZoomPct}%${uiZoomPct !== 100 ? ' (Ctrl+0 to reset)' : ''}`, 1800);
+  }
+}
+
+applyUiZoom(uiZoomPct, false);
+
+window.addEventListener('keydown', (e) => {
+  if (!e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
+    e.preventDefault();
+    applyUiZoom(uiZoomPct + 5, true);
+  } else if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
+    e.preventDefault();
+    applyUiZoom(uiZoomPct - 5, true);
+  } else if (e.key === '0' || e.code === 'Numpad0') {
+    e.preventDefault();
+    applyUiZoom(100, true);
+  }
+});
+
+window.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  applyUiZoom(uiZoomPct + (e.deltaY < 0 ? 5 : -5), true);
+}, { passive: false });
+
+// Universal Custom Frosted-Glass Dropdowns (replaces native OS select popups)
+function closeAllDropdowns(exceptWrap = null) {
+  document.querySelectorAll('.bf-dropdown.is-open').forEach((w) => {
+    if (w !== exceptWrap) {
+      w.classList.remove('is-open');
+      w.querySelector('.bf-dropdown-trigger')?.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.bf-dropdown')) closeAllDropdowns();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAllDropdowns();
+});
+
+function syncEnhancedSelect(sel) {
+  if (!sel || !sel._bfDropdown) return;
+  const { labelEl, menuEl } = sel._bfDropdown;
+  const selectedOpt = sel.options[sel.selectedIndex];
+  if (labelEl) labelEl.textContent = selectedOpt ? selectedOpt.textContent : '';
+  if (menuEl) {
+    menuEl.querySelectorAll('.bf-dropdown-option').forEach((btn) => {
+      btn.classList.toggle('is-selected', btn.dataset.value === sel.value);
+    });
+  }
+}
+
+function enhanceSelects(root = document) {
+  root.querySelectorAll('select:not(.bf-native-select)').forEach((sel) => {
+    const isWidget = sel.classList.contains('home-widget-select');
+    const isGs = sel.classList.contains('gs-select');
+    const wrap = document.createElement('div');
+    wrap.className = `bf-dropdown ${isWidget ? 'is-widget' : ''} ${isGs ? 'is-gs align-right' : ''}`.trim();
+
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.classList.add('bf-native-select');
+    sel.tabIndex = -1;
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'bf-dropdown-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'bf-dropdown-label';
+    trigger.appendChild(labelEl);
+    trigger.insertAdjacentHTML(
+      'beforeend',
+      '<svg class="bf-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
+    );
+
+    const menuEl = document.createElement('div');
+    menuEl.className = 'bf-dropdown-menu';
+    menuEl.setAttribute('role', 'listbox');
+
+    const buildOptions = () => {
+      menuEl.innerHTML = '';
+      [...sel.options].forEach((opt) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = `bf-dropdown-option ${opt.value === sel.value ? 'is-selected' : ''}`;
+        item.dataset.value = opt.value;
+        item.setAttribute('role', 'option');
+        item.innerHTML = `<span>${escapeHtml(opt.textContent)}</span><svg class="bf-dropdown-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+        item.onclick = (ev) => {
+          ev.stopPropagation();
+          const changed = sel.value !== opt.value;
+          sel.value = opt.value;
+          syncEnhancedSelect(sel);
+          closeAllDropdowns();
+          if (changed) {
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        };
+        menuEl.appendChild(item);
+      });
+    };
+
+    buildOptions();
+    wrap.appendChild(trigger);
+    wrap.appendChild(menuEl);
+    sel._bfDropdown = { wrap, trigger, labelEl, menuEl, buildOptions };
+    syncEnhancedSelect(sel);
+
+    trigger.onclick = (ev) => {
+      ev.stopPropagation();
+      const willOpen = !wrap.classList.contains('is-open');
+      closeAllDropdowns(wrap);
+      wrap.classList.toggle('is-open', willOpen);
+      trigger.setAttribute('aria-expanded', String(willOpen));
+    };
+  });
+}
+
+enhanceSelects(document);
+
 // Scroll Edge Awareness
 const mainContent = $('main-content');
 mainContent.addEventListener('scroll', () => {
@@ -190,10 +327,31 @@ function moveNavPill(btn, immediate = false) {
   else navPillY.animateTo(targetY);
 }
 
-const TAB_ORDER = ['overview', 'tweaks', 'gpu3d', 'gamesettings', 'network', 'throttle', 'telemetry', 'boost', 'safety', 'account'];
+const TAB_ORDER = ['overview', 'tweaks', 'gamesettings', 'boost', 'network', 'throttle', 'gpu3d', 'devlab', 'safety', 'account'];
 let currentTabId = 'overview';
 
+function switchStressStatsView(view) {
+  const isStats = view === 'stats';
+  document.querySelectorAll('#stress-stats-tabs .vendor-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.ssView === view);
+  });
+  $('ss-view-stress')?.classList.toggle('hidden', isStats);
+  $('ss-view-stats')?.classList.toggle('hidden', !isStats);
+  $('btn-run-all-stress')?.classList.toggle('hidden', isStats);
+  $('btn-refresh-telemetry')?.classList.toggle('hidden', !isStats);
+  if (isStats && !state.telemetry) loadTelemetry();
+}
+
+document.querySelectorAll('#stress-stats-tabs .vendor-tab').forEach((b) => {
+  b.addEventListener('click', () => switchStressStatsView(b.dataset.ssView));
+});
+
 function switchTab(tabId) {
+  if (tabId === 'telemetry') {
+    switchTab('throttle');
+    switchStressStatsView('stats');
+    return;
+  }
   if (!TAB_ORDER.includes(tabId) || tabId === currentTabId) return;
   const prevIdx = TAB_ORDER.indexOf(currentTabId);
   const nextIdx = TAB_ORDER.indexOf(tabId);
@@ -206,6 +364,7 @@ function switchTab(tabId) {
     b.classList.toggle('active', active);
     if (active) activeBtn = b;
   });
+  document.body.classList.remove('sidebar-drawer-open');
   moveNavPill(activeBtn);
   document.querySelectorAll('.tab-panel').forEach((p) => {
     const isTarget = p.id === `tab-${tabId}`;
@@ -240,9 +399,23 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 });
 $('btn-quick-opt').onclick = () => switchTab('tweaks');
 $('btn-sidebar-account').onclick = () => switchTab('account');
+if ($('btn-sidebar-toggle')) {
+  $('btn-sidebar-toggle').onclick = () => {
+    document.body.classList.toggle('sidebar-drawer-open');
+    requestAnimationFrame(() => moveNavPill(document.querySelector('.nav-item.active'), true));
+  };
+}
+if ($('sidebar-backdrop')) {
+  $('sidebar-backdrop').onclick = () => document.body.classList.remove('sidebar-drawer-open');
+}
+window.addEventListener('resize', () => {
+  if (window.innerWidth > 860) document.body.classList.remove('sidebar-drawer-open');
+  moveNavPill(document.querySelector('.nav-item.active'), true);
+});
 requestAnimationFrame(() => moveNavPill(document.querySelector('.nav-item.active'), true));
 
-// Spring-driven Readiness & Progress Bars
+// Spring-driven Semicircle Optimization Score & Progress Bars
+const SCORE_ARC_LEN = Math.PI * 100; // radius 100 semicircle = 314.159
 const scoreSpring = new Spring1D(0, {
   damping: 1.0,
   response: 0.42,
@@ -250,11 +423,15 @@ const scoreSpring = new Spring1D(0, {
     const clamped = Math.max(0, Math.min(100, v));
     const rounded = Math.round(clamped);
     const scoreEl = $('score-num');
-    const barFill = $('score-bar-fill');
-    scoreEl.textContent = String(rounded);
-    scoreEl.className = `score-num ${rounded >= 80 ? 'is-good' : rounded < 55 ? 'is-low' : ''}`.trim();
-    barFill.style.width = `${clamped.toFixed(1)}%`;
-    barFill.style.background = rounded >= 80 ? '#6A9E08' : rounded >= 55 ? '#B37A00' : '#111611';
+    const arcFill = $('score-arc-fill');
+    if (scoreEl) {
+      scoreEl.textContent = String(rounded);
+      scoreEl.className = `score-num ${rounded >= 80 ? 'is-good' : rounded < 55 ? 'is-low' : ''}`.trim();
+    }
+    if (arcFill) {
+      const offset = SCORE_ARC_LEN * (1 - clamped / 100);
+      arcFill.style.strokeDashoffset = offset.toFixed(2);
+    }
   },
 });
 
@@ -296,10 +473,13 @@ function syncSelectedTweaksCountUi() {
   if (safeBtn) safeBtn.textContent = `Recommended (${safeCount})`;
 }
 
-// ---------------- AUDIT / OVERVIEW ----------------
+// ---------------- AUDIT / HOME ----------------
 async function loadAudit() {
-  $('btn-rescan').disabled = true;
-  $('btn-rescan').textContent = 'Scanning…';
+  const rescanBtn = $('btn-rescan');
+  if (rescanBtn) {
+    rescanBtn.disabled = true;
+    rescanBtn.classList.add('is-spinning');
+  }
   try {
     const data = await window.frameforge.runAudit(state.gameId || 'all');
     state.audit = data;
@@ -309,8 +489,10 @@ async function loadAudit() {
   } catch (err) {
     showToast(`Audit error: ${err.message}`);
   } finally {
-    $('btn-rescan').disabled = false;
-    $('btn-rescan').textContent = 'Refresh';
+    if (rescanBtn) {
+      rescanBtn.disabled = false;
+      rescanBtn.classList.remove('is-spinning');
+    }
   }
 }
 
@@ -330,14 +512,28 @@ function renderAudit(d) {
   scoreSpring.animateTo(d.score);
 
   $('score-verdict').textContent =
-    d.score >= 90 ? 'Configured' : d.score >= 70 ? 'Partially configured' : d.score >= 45 ? 'Opportunities available' : 'Windows defaults';
+    d.score >= 90 ? 'Optimized' : d.score >= 70 ? 'Almost there' : d.score >= 45 ? 'Room to improve' : 'Windows defaults';
   const doneCount = Object.values(d.status).filter(Boolean).length;
   const totalCount = Object.keys(d.status).length;
+  const remainingCount = Math.max(0, totalCount - doneCount);
   $('score-sub').textContent = `${doneCount} of ${totalCount} settings active`;
   $('nav-tweaks-badge').textContent = `${doneCount}/${totalCount}`;
 
-  // Sync VBS toggle & status pill with live Windows VBS state so it never looks "reset"
+  const quickOptBtn = $('btn-quick-opt');
+  if (quickOptBtn) {
+    if (remainingCount === 0) {
+      quickOptBtn.textContent = 'All tweaks active';
+      quickOptBtn.className = 'btn-ghost btn-done-glow';
+    } else {
+      quickOptBtn.textContent = `Explore ${remainingCount} tweak${remainingCount === 1 ? '' : 's'}`;
+      quickOptBtn.className = 'btn-ghost btn-improve-glow';
+    }
+  }
+
+  // Sync VBS toggle & status pill; hide the VBS row on Home if VBS is already off to keep Home clean
   const vbsOff = d.details.vbsStatus === 0;
+  const vbsWrap = $('hero-vbs-wrap');
+  if (vbsWrap) vbsWrap.classList.toggle('hidden', vbsOff);
   const vbsChk = $('chk-hero-vbs');
   const vbsPill = $('hero-vbs-pill');
   if (vbsChk) {
@@ -349,11 +545,14 @@ function renderAudit(d) {
   }
   if (vbsPill) {
     vbsPill.textContent = vbsOff ? 'Already Off' : 'Optional';
-    vbsPill.className = vbsOff ? 'pill-ok' : 'pill-opt';
+    vbsPill.className = vbsOff ? 'pill-done-glow' : 'pill-opt';
   }
 
   // Clean, human-friendly Hardware readouts
   const h = d.hardware;
+  state.monitorRefreshHz = Number(h.refreshRate) || 0;
+  state.monitorRes = h.resolution || '';
+  applyTargetFpsUi(localStorage.getItem('bf_target_fps_idx') ?? 4);
   const cleanCpu = String(h.cpuName || '')
     .replace(/\(R\)|\(TM\)|®|™/gi, '')
     .replace(/\b\d+(?:th|st|nd|rd)\s+Gen\b/gi, '')
@@ -376,12 +575,12 @@ function renderAudit(d) {
   const countPill = $('bottleneck-count');
   if (d.bottlenecks.length === 0) {
     const g = getActiveGame();
-    countPill.textContent = 'All set';
-    countPill.className = 'pill-ok';
-    list.innerHTML = `<div class="empty-state empty-state-ok">Recommended settings are active for ${escapeHtml(g.shortName)}.</div>`;
+    countPill.textContent = 'All good';
+    countPill.className = 'pill-done-glow';
+    list.innerHTML = `<div class="empty-state empty-state-ok">Everything looks great for ${escapeHtml(g.shortName)}.</div>`;
   } else {
-    countPill.textContent = `${d.bottlenecks.length} detected`;
-    countPill.className = 'pill-red';
+    countPill.textContent = `${d.bottlenecks.length} to improve`;
+    countPill.className = 'pill-improve-glow';
     const sevLabel = { HIGH: 'High', MED: 'Medium', LOW: 'Low' };
     list.innerHTML = d.bottlenecks
       .map(
@@ -396,6 +595,7 @@ function renderAudit(d) {
       )
       .join('');
   }
+  renderHomeWidgets();
 }
 
 $('btn-rescan').onclick = loadAudit;
@@ -494,7 +694,7 @@ function renderTweaks() {
                 <span class="${impactCls}">${escapeHtml(impactLabel[t.impact] || t.impact)}</span>
                 ${t.optIn ? '<span class="pill-opt">Optional</span>' : ''}
                 ${t.requiresReboot ? '<span class="pill-neutral">Restart</span>' : ''}
-                <span class="${done ? 'pill-ok' : 'pill-neutral'}">${done ? 'Applied' : 'Default'}</span>
+                <span class="${done ? 'pill-done-glow' : t.optIn ? 'pill-neutral' : 'pill-improve-glow'}">${done ? 'Applied' : t.optIn ? 'Default' : 'Can improve'}</span>
                 <button type="button" class="expand-btn" aria-expanded="false" aria-label="Toggle tweak details" title="Show details &amp; undo behavior">+</button>
               </div>
             </div>
@@ -511,13 +711,20 @@ function renderTweaks() {
         .join('');
 
       const selectedCount = items.filter((t) => state.selectedTweaks.has(t.id)).length;
+      const safeItems = items.filter((t) => !t.optIn);
+      const safeAppliedCount = safeItems.filter((t) => Boolean(statusMap[t.id])).length;
+      const allSafeDone = safeItems.length > 0 ? safeAppliedCount === safeItems.length : appliedCount === items.length;
+      const safeRemaining = Math.max(0, safeItems.length - safeAppliedCount);
+      const statusBadgeHtml = allSafeDone
+        ? `<span class="pill-done-glow mono tabular">${appliedCount}/${items.length} applied</span>`
+        : `<span class="pill-improve-glow mono tabular">${appliedCount}/${items.length} applied · ${safeRemaining} to improve</span>`;
       const shouldOpen =
         Boolean(q) ||
         (groupFilter !== 'ALL' && groupFilter !== 'OPTIONAL') ||
         (state.openTweakGroups && state.openTweakGroups.has(groupName));
 
       return `
-      <details class="tweak-group" data-group="${escapeHtml(groupName)}" ${shouldOpen ? 'open' : ''}>
+      <details class="tweak-group ${allSafeDone ? 'is-all-done' : ''}" data-group="${escapeHtml(groupName)}" ${shouldOpen ? 'open' : ''}>
         <summary class="tweak-group-head">
           <div class="tweak-group-head-left">
             <svg class="tweak-group-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
@@ -525,7 +732,7 @@ function renderTweaks() {
           </div>
           <div class="tweak-group-head-right">
             <span class="tweak-group-meta mono tabular">${selectedCount} selected</span>
-            <span class="tweak-group-meta mono tabular">${appliedCount}/${items.length} applied</span>
+            ${statusBadgeHtml}
           </div>
         </summary>
         <div class="tweak-group-items">${cardsHtml}</div>
@@ -881,7 +1088,7 @@ $('btn-revert-all').onclick = async () => {
   if (!(await ensureAdmin('Restore defaults', { type: 'revert_all' }))) return;
   const ok = await confirmModal(
     'Restore defaults?',
-    'Restores stock Windows defaults across all 28 BareFrame scheduler, timer, power, input, interrupt, network, debloat, and security settings.'
+    `Restores stock Windows defaults across all ${state.tweaks.length || 39} BareFrame settings.`
   );
   if (!ok) return;
   resetConsole('Restoring all BareFrame settings back to Windows defaults…');
@@ -1061,29 +1268,28 @@ function renderNetRouting() {
   const s = d.stack;
   const pill = $('net-route-pill');
   if (s.routingOptimized && s.stackOptimized) {
-    pill.textContent = 'Routing & stack tuned';
-    pill.className = 'pill-ok';
+    pill.textContent = 'Optimized';
+    pill.className = 'pill-done-glow';
   } else if (s.routingOptimized || s.stackOptimized) {
-    pill.textContent = 'Partially tuned';
-    pill.className = 'pill-opt';
+    pill.textContent = 'Can improve';
+    pill.className = 'pill-improve-glow';
   } else {
-    pill.textContent = 'Windows defaults';
-    pill.className = 'pill-neutral';
+    pill.textContent = 'Can improve';
+    pill.className = 'pill-improve-glow';
   }
 
-  $('net-stack-adapter').textContent = `${s.adapterName} (${s.linkType}) · GW ${s.gateway}`;
-  $('net-stack-mtu').textContent = `Metric ${s.interfaceMetric || 'Auto'} · MTU ${s.mtu}B`;
+  $('net-stack-adapter').textContent = `${s.adapterName} (${s.linkType})`;
+  $('net-stack-mtu').textContent = `Packet size ${s.mtu} B · Priority ${s.interfaceMetric || 'Auto'}`;
 
-  const chip = (label, ok, okTxt, defTxt) =>
-    `<span class="${ok ? 'pill-ok' : 'pill-neutral'}">${label}: ${ok ? okTxt : defTxt}</span>`;
+  const chip = (label, ok) =>
+    `<span class="${ok ? 'pill-done-glow' : 'pill-improve-glow'}">${label}: ${ok ? 'Good' : 'Can improve'}</span>`;
 
   $('net-stack-chips').innerHTML = [
-    chip('Path MTU', s.pmtuDiscovery, 'On', 'Default'),
-    chip('TCP RSS', s.tcpRssEnabled, 'On', 'Off'),
-    chip('ECN', s.tcpEcnDisabled, 'Off', 'Default'),
-    chip('Timestamps', s.tcpTimestampsDisabled, 'Off', 'Default'),
-    chip('UDP 1500B FastPath', s.afdFastUdp, 'On', 'Default'),
-    chip('LLMNR', s.llmnrDisabled, 'Off', 'On'),
+    chip('Auto packet size', s.pmtuDiscovery),
+    chip('Multi-core network', s.tcpRssEnabled),
+    chip('Low-latency TCP', s.tcpEcnDisabled && s.tcpTimestampsDisabled),
+    chip('Fast UDP', s.afdFastUdp),
+    chip('Clean local lookup', s.llmnrDisabled),
   ].join('');
 
   const bestMs = d.routes
@@ -1109,6 +1315,7 @@ function renderNetRouting() {
       </div>`;
     })
     .join('');
+  renderHomeWidgets();
 }
 
 async function runNetRouteInspect(silent = false) {
@@ -1124,7 +1331,7 @@ async function runNetRouteInspect(silent = false) {
     if (!silent) showToast(`Network check error: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Test routes';
+    btn.textContent = 'Test connection';
   }
 }
 
@@ -1146,7 +1353,7 @@ $('btn-net-route-flush').onclick = async () => {
     showToast(`Flush error: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Flush cache';
+    btn.textContent = 'Reset cache';
   }
 };
 
@@ -1166,7 +1373,7 @@ $('btn-net-route-opt').onclick = async () => {
     showToast(`Network optimize error: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Optimize routing & stack';
+    btn.textContent = 'Optimize connection';
   }
 };
 
@@ -1186,7 +1393,7 @@ async function runRegionPing(silent = false) {
     const pill = $('region-best-pill');
     if (d.bestMs != null) {
       pill.textContent = `Best: ${d.bestRegion} (${d.bestMs} ms)`;
-      pill.className = 'pill-ok';
+      pill.className = 'pill-done-glow';
     } else {
       pill.textContent = 'Unavailable';
       pill.className = 'pill-neutral';
@@ -1221,7 +1428,7 @@ async function runRegionPing(silent = false) {
     if (!silent) showToast(`Region ping error: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Test regions';
+    btn.textContent = 'Test ping';
   }
 }
 
@@ -1241,17 +1448,17 @@ $('btn-mtu-find').onclick = async () => {
     $('mtu-current-val').textContent = `${res.currentMtu} B (${res.adapterName})`;
     $('mtu-optimal-val').textContent = `${res.optimalMtu} B`;
     $('mtu-note').textContent = res.note;
-    pill.textContent = res.alreadyOptimal ? 'Optimal' : `Recommended: ${res.optimalMtu}B`;
-    pill.className = res.alreadyOptimal ? 'pill-ok' : 'pill-opt';
+    pill.textContent = res.alreadyOptimal ? 'Already good' : `Can improve (${res.optimalMtu} B)`;
+    pill.className = res.alreadyOptimal ? 'pill-done-glow' : 'pill-improve-glow';
     applyBtn.disabled = res.alreadyOptimal;
-    showToast(res.alreadyOptimal ? `MTU ${res.currentMtu}B is already optimal.` : `Optimal ISP MTU found: ${res.optimalMtu}B.`);
+    showToast(res.alreadyOptimal ? `Packet size ${res.currentMtu} B is already optimal.` : `Best packet size found: ${res.optimalMtu} B.`);
   } catch (err) {
     pill.textContent = 'Error';
     pill.className = 'pill-red';
     showToast(`MTU probe error: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Find optimal MTU';
+    btn.textContent = 'Check packet size';
   }
 };
 
@@ -1264,15 +1471,15 @@ $('btn-mtu-apply').onclick = async () => {
   try {
     const res = await window.frameforge.applyMtu(netSuiteState.optimalMtu);
     $('mtu-current-val').textContent = `${netSuiteState.optimalMtu} B`;
-    $('mtu-status-pill').textContent = 'Optimal';
-    $('mtu-status-pill').className = 'pill-ok';
+    $('mtu-status-pill').textContent = 'Already good';
+    $('mtu-status-pill').className = 'pill-done-glow';
     showToast(res.detail);
     runNetRouteInspect(true);
   } catch (err) {
     btn.disabled = false;
     showToast(`MTU apply error: ${err.message}`);
   } finally {
-    btn.textContent = 'Apply optimal MTU';
+    btn.textContent = 'Apply best size';
   }
 };
 
@@ -1290,12 +1497,12 @@ async function loadWarpStatus(silent = false) {
       pill.className = 'pill-neutral';
       actionBtn.textContent = 'Get WARP (Free)';
     } else if (w.connected) {
-      pill.textContent = 'Relay Active';
-      pill.className = 'pill-ok';
+      pill.textContent = 'Connected';
+      pill.className = 'pill-done-glow';
       actionBtn.textContent = 'Disconnect WARP';
     } else {
-      pill.textContent = 'Direct ISP';
-      pill.className = 'pill-opt';
+      pill.textContent = 'Off (Direct ISP)';
+      pill.className = 'pill-neutral';
       actionBtn.textContent = 'Connect WARP';
     }
     if (!silent) showToast('Cloudflare WARP status refreshed.');
@@ -1328,6 +1535,8 @@ $('btn-warp-action').onclick = async () => {
 
 async function runRouteTrace(hostOverride = null) {
   const target = hostOverride || $('trace-target-select').value;
+  const traceDet = $('trace-hops-wrap')?.closest('details');
+  if (traceDet) traceDet.open = true;
   const btn = $('btn-trace-run');
   btn.disabled = true;
   btn.textContent = 'Tracing…';
@@ -2122,6 +2331,7 @@ async function loadTelemetry() {
     const data = await window.frameforge.getTelemetry();
     state.telemetry = data;
     renderTelemetry(data);
+    renderHomeWidgets();
   } catch (err) {
     showToast(`Telemetry error: ${err.message}`);
   }
@@ -2267,16 +2477,18 @@ async function loadHogs() {
       .map((g) => {
         const subMB = Math.round(g.items.reduce((s, h) => s + h.mb, 0));
         const rows = g.items
-          .map(
-            (h) => `
+          .map((h) => {
+            const isSafe = !h.keepForGame && !h.isOverlay;
+            const recBadge = isSafe && h.defaultCheck ? '<span class="pill-improve-glow">Recommended</span>' : '';
+            return `
           <label class="boost-row">
             <div class="boost-left">
               <span class="apple-switch">
-                <input type="checkbox" class="hog-check" data-name="${escapeHtml(h.name)}" ${h.defaultCheck ? 'checked' : ''} />
+                <input type="checkbox" class="hog-check" data-name="${escapeHtml(h.name)}" data-safe="${isSafe ? '1' : '0'}" ${h.defaultCheck && isSafe ? 'checked' : ''} />
                 <span class="switch-track"><span class="switch-thumb"></span></span>
               </span>
               <div>
-                <div class="hog-title">${escapeHtml(h.label || h.name)} ${h.isOverlay ? '<span class="pill-red">Overlay (turn off in app)</span>' : ''}${h.keepForGame ? `<span class="pill-ok">Needed for ${escapeHtml(activeGame.shortName)}</span>` : ''}${h.needsAdmin ? '<span class="pill-opt">Needs admin</span>' : ''}</div>
+                <div class="hog-title">${escapeHtml(h.label || h.name)} ${recBadge}${h.isOverlay ? '<span class="pill-red">Overlay (turn off in app)</span>' : ''}${h.keepForGame ? `<span class="pill-done-glow">Needed for ${escapeHtml(activeGame.shortName)}</span>` : ''}${h.needsAdmin ? '<span class="pill-opt">Needs admin</span>' : ''}</div>
                 <div class="hog-sub">${escapeHtml(h.name)}.exe (${Number(h.count)} process${h.count === 1 ? '' : 'es'})</div>
               </div>
             </div>
@@ -2284,8 +2496,8 @@ async function loadHogs() {
               <span>${escapeHtml(h.mb)} MB</span>
               <span>${escapeHtml(h.cpuSec)}s CPU</span>
             </div>
-          </label>`
-          )
+          </label>`;
+          })
           .join('');
         return `
         <div class="boost-group">
@@ -2297,9 +2509,48 @@ async function loadHogs() {
         </div>`;
       })
       .join('');
+    syncSelectAllHogsBtn();
+    list.querySelectorAll('.hog-check').forEach((chk) => {
+      chk.addEventListener('change', syncSelectAllHogsBtn);
+    });
+    renderHomeWidgets();
   } catch (err) {
     showToast(`Scan failed: ${err.message}`);
   }
+}
+
+function syncSelectAllHogsBtn() {
+  const btn = $('btn-select-all-hogs');
+  if (!btn) return;
+  const safeChecks = [...document.querySelectorAll('.hog-check[data-safe="1"]')];
+  if (!safeChecks.length) {
+    btn.disabled = true;
+    btn.textContent = 'Select all safe';
+    return;
+  }
+  btn.disabled = false;
+  const allSafeChecked = safeChecks.every((c) => c.checked);
+  btn.textContent = allSafeChecked ? 'Deselect all' : `Select all safe (${safeChecks.length})`;
+}
+
+if ($('btn-select-all-hogs')) {
+  $('btn-select-all-hogs').onclick = () => {
+    const safeChecks = [...document.querySelectorAll('.hog-check[data-safe="1"]')];
+    const allChecks = [...document.querySelectorAll('.hog-check')];
+    if (!safeChecks.length) return showToast('No safe background apps to select.');
+    const allSafeChecked = safeChecks.every((c) => c.checked);
+    if (allSafeChecked) {
+      allChecks.forEach((c) => { c.checked = false; });
+      showToast('Deselected all background apps.');
+    } else {
+      allChecks.forEach((c) => { c.checked = c.dataset.safe === '1'; });
+      const skipped = allChecks.length - safeChecks.length;
+      showToast(
+        `Selected ${safeChecks.length} safe background app${safeChecks.length === 1 ? '' : 's'}${skipped > 0 ? ` (skipped ${skipped} protected)` : ''}.`
+      );
+    }
+    syncSelectAllHogsBtn();
+  };
 }
 
 $('btn-scan-hogs').onclick = () => {
@@ -2431,6 +2682,7 @@ function renderAuthUi() {
   const sideDot = $('sidebar-account-dot');
   const sideTxt = $('sidebar-account-text');
 
+  const navDevLab = $('nav-devlab');
   if (summary.signedIn && summary.user) {
     const name = summary.user.displayName || summary.user.email || 'Account';
     const isOwner = Boolean(summary.user.isOwner);
@@ -2439,11 +2691,14 @@ function renderAuthUi() {
     $('account-display-name').textContent = name;
     $('account-email-readout').textContent = summary.user.email;
     $('account-owner-pill').classList.toggle('hidden', !isOwner);
+    if (navDevLab) navDevLab.classList.toggle('hidden', !isOwner);
     $('account-mode-pill').textContent = summary.mode === 'supabase' ? 'Cloud synced' : 'Encrypted vault';
 
-    navBadge.textContent = isOwner ? 'Owner' : 'Synced';
-    navBadge.classList.add('is-signed-in');
-    navBadge.classList.toggle('is-owner', isOwner);
+    if (navBadge) {
+      navBadge.textContent = isOwner ? 'Owner' : 'Synced';
+      navBadge.classList.add('is-signed-in');
+      navBadge.classList.toggle('is-owner', isOwner);
+    }
     sideDot.classList.add('is-signed-in');
     sideTxt.textContent = isOwner ? `${name} · Owner` : `${name} · Preset sync`;
 
@@ -2463,8 +2718,11 @@ function renderAuthUi() {
     }
   } else {
     $('account-owner-pill').classList.add('hidden');
-    navBadge.textContent = 'Optional';
-    navBadge.classList.remove('is-signed-in', 'is-owner');
+    if (navDevLab) navDevLab.classList.add('hidden');
+    if (navBadge) {
+      navBadge.textContent = 'Optional';
+      navBadge.classList.remove('is-signed-in', 'is-owner');
+    }
     sideDot.classList.remove('is-signed-in');
     sideTxt.textContent = 'Sign in · Sync presets';
   }
@@ -2856,7 +3114,7 @@ function detectMatchingPresetId(cat, draft) {
   return 'custom';
 }
 
-let proProfileTierFilter = 'all';
+let proProfileTierFilter = 'pro';
 let proSelectedTeam = null;
 
 function renderProProfiles() {
@@ -2865,7 +3123,7 @@ function renderProProfiles() {
   const cat = gameSettingsState.catalog;
   if (!grid || !api || !cat) return;
 
-  document.querySelectorAll('#gs-pro-tier-tabs .vendor-tab').forEach((btn) => {
+  document.querySelectorAll('#gs-pro-segment .gs-seg-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.proTier === proProfileTierFilter);
   });
 
@@ -3136,13 +3394,53 @@ function renderProProfiles() {
   });
 }
 
-document.querySelectorAll('#gs-pro-tier-tabs .vendor-tab').forEach((btn) => {
+document.querySelectorAll('#gs-pro-segment .gs-seg-btn').forEach((btn) => {
   btn.onclick = () => {
-    proProfileTierFilter = btn.dataset.proTier || 'all';
+    proProfileTierFilter = btn.dataset.proTier || 'pro';
     proSelectedTeam = null;
     renderProProfiles();
   };
 });
+
+// Owner-only In Progress checklist
+const DEVLAB_ITEMS = [
+  { id: 'sen_roster', label: 'Verify full Sentinels VALORANT roster (2026-27 active 5)' },
+  { id: 'sen_video', label: 'Verify 1-to-1 video & general settings apply cleanly to GameUserSettings.ini' },
+  { id: 'sen_xhair', label: 'Verify crosshairs load cleanly in VALORANT without manual paste' },
+  { id: 'comm_flow', label: 'Test Community publish, import code, and restore original flow' },
+  { id: 'expand_t1', label: 'Expand verified 1-to-1 setup workflow to remaining Tier 1 teams' },
+];
+
+function renderDevLab() {
+  const wrap = $('devlab-checklist');
+  if (!wrap) return;
+  let checkedMap = {};
+  try { checkedMap = JSON.parse(localStorage.getItem('bf_devlab_checks') || '{}'); } catch {}
+  wrap.innerHTML = DEVLAB_ITEMS.map((item) => {
+    const done = Boolean(checkedMap[item.id]);
+    return `
+      <label class="devlab-row ${done ? 'is-done' : ''}">
+        <span class="apple-switch">
+          <input type="checkbox" class="devlab-chk" data-dev-id="${escapeHtml(item.id)}" ${done ? 'checked' : ''} />
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+        </span>
+        <span class="devlab-label">${escapeHtml(item.label)}</span>
+        <span class="${done ? 'pill-done-glow' : 'pill-improve-glow'}">${done ? 'Done' : 'In progress'}</span>
+      </label>`;
+  }).join('');
+  wrap.querySelectorAll('.devlab-chk').forEach((chk) => {
+    chk.onchange = () => {
+      checkedMap[chk.dataset.devId] = chk.checked;
+      try { localStorage.setItem('bf_devlab_checks', JSON.stringify(checkedMap)); } catch {}
+      renderDevLab();
+    };
+  });
+}
+
+if ($('btn-devlab-open-gs')) {
+  $('btn-devlab-open-gs').onclick = () => switchTab('gamesettings');
+}
+renderDevLab();
 
 if ($('btn-pro-publish-toggle')) {
   $('btn-pro-publish-toggle').onclick = () => {
@@ -3221,21 +3519,16 @@ function renderGameSettings() {
   renderProProfiles();
 
   $('gs-title').textContent = `${cat.gameName} settings`;
-  $('gs-subtitle').textContent = `Edit ${cat.shortName} local config presets (${cat.configFormat}) with automatic backup & restore`;
 
-  document.querySelectorAll('#gs-game-tabs .vendor-tab').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.gsGame === cat.gameId);
-  });
-
-  $('gs-config-title').textContent = `${cat.gameName} local config`;
+  $('gs-config-title').textContent = `${cat.gameName} config file`;
   const foundBadge = $('gs-found-badge');
   if (cat.configFound) {
-    foundBadge.textContent = `${cat.configPaths.length} file${cat.configPaths.length === 1 ? '' : 's'} detected`;
-    foundBadge.className = 'pill-ok';
+    foundBadge.textContent = 'Config linked';
+    foundBadge.className = 'pill-done-glow';
     $('gs-config-path').textContent = cat.configPaths[0];
   } else {
-    foundBadge.textContent = 'Not found yet';
-    foundBadge.className = 'pill-opt';
+    foundBadge.textContent = 'Launch game once';
+    foundBadge.className = 'pill-improve-glow';
     $('gs-config-path').textContent = `Launch ${cat.gameName} once so it creates its local config file, then click Refresh.`;
   }
 
@@ -3244,10 +3537,10 @@ function renderGameSettings() {
   const activePill = $('gs-active-pill');
   if (cat.activePresetId) {
     const pObj = cat.presets.find((p) => p.id === cat.activePresetId);
-    activePill.textContent = pObj ? `Last applied: ${pObj.name}` : 'Last applied: Custom';
-    activePill.className = 'pill-ok';
+    activePill.textContent = pObj ? pObj.name : 'Custom';
+    activePill.className = 'pill-done-glow';
   } else {
-    activePill.textContent = 'Stock / unedited';
+    activePill.textContent = 'Default';
     activePill.className = 'pill-neutral';
   }
 
@@ -3259,25 +3552,33 @@ function renderGameSettings() {
     .map((p) => {
       const selected = p.id === gameSettingsState.selectedPresetId && matchedPreset === p.id;
       const badgeCls = allowedBadgeClasses.has(p.badgeClass) ? p.badgeClass : 'pill-neutral';
+      const changesHtml = cat.fields
+        .map((f) => {
+          const val = p.values[f.key];
+          const opt = f.options.find((o) => o.value === val);
+          return `<div class="preset-change-row"><span>${escapeHtml(f.label)}</span><span class="mono">${escapeHtml(opt ? opt.label : String(val ?? ''))}</span></div>`;
+        })
+        .join('');
       return `
-      <button type="button" class="preset-card ${selected ? 'selected' : ''}" data-gs-preset="${escapeHtml(p.id)}">
-        <div>
-          <div class="preset-card-top">
-            <span class="preset-card-name">${escapeHtml(p.name)}</span>
-            <span class="${badgeCls}">${escapeHtml(p.tag)}</span>
+      <div class="preset-card preset-card-clean ${selected ? 'selected' : ''}" data-gs-preset="${escapeHtml(p.id)}" role="button" tabindex="0">
+        <div class="preset-card-top">
+          <span class="preset-card-name">${escapeHtml(p.name)}</span>
+          <span class="${selected ? 'pill-done-glow' : badgeCls}">${selected ? 'Selected' : escapeHtml(p.tag)}</span>
+        </div>
+        ${selected ? `<div class="preset-selected-actions"><button type="button" class="preset-details-toggle" aria-expanded="false">View changes ▾</button></div>` : ''}
+        <div class="preset-expand-body">
+          <div class="preset-expand-inner">
+            <div class="preset-card-desc">${escapeHtml(p.summary)}</div>
+            <div class="preset-changes-list">${changesHtml}</div>
           </div>
-          <div class="preset-card-desc">${escapeHtml(p.summary)}</div>
         </div>
-        <div class="preset-card-foot">
-          <span>${cat.fields.length} settings</span>
-          <span>${selected ? 'Selected' : 'Load preset'}</span>
-        </div>
-      </button>`;
+      </div>`;
     })
     .join('');
 
   presetsGrid.querySelectorAll('.preset-card').forEach((card) => {
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.preset-details-toggle')) return;
       const pid = card.dataset.gsPreset;
       const chosen = cat.presets.find((p) => p.id === pid);
       if (!chosen) return;
@@ -3285,15 +3586,21 @@ function renderGameSettings() {
       gameSettingsState.draftValues = Object.assign({}, chosen.values);
       renderGameSettings();
     });
+    const toggleBtn = card.querySelector('.preset-details-toggle');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = card.classList.toggle('is-expanded');
+        toggleBtn.setAttribute('aria-expanded', String(open));
+        toggleBtn.textContent = open ? 'Hide changes ▴' : 'View changes ▾';
+      });
+    }
   });
 
   const activePresetObj = cat.presets.find((p) => p.id === matchedPreset);
   $('gs-editor-title').textContent = activePresetObj
-    ? `${activePresetObj.name} — ${cat.shortName} settings`
-    : `Custom — ${cat.shortName} settings`;
-  $('gs-editor-sub').textContent = cat.hasBackup
-    ? 'Original pre-BareFrame backup saved. Modify any setting below and click Apply.'
-    : 'A backup of your original config will be saved to Documents\\BareFrame\\backups\\ before writing.';
+    ? `${activePresetObj.name} (${cat.shortName})`
+    : `Custom (${cat.shortName})`;
 
   const fieldsGrid = $('gs-fields-grid');
   fieldsGrid.innerHTML = cat.fields
@@ -3307,18 +3614,25 @@ function renderGameSettings() {
         .join('');
       const diffFromLive = f.currentValue != null && f.currentValue !== curVal;
       return `
-      <div class="gs-field-row ${diffFromLive ? 'is-modified' : ''}">
+      <div class="gs-field-row gs-field-clean ${diffFromLive ? 'is-modified' : ''}">
         <div class="gs-field-info">
           <div class="gs-field-top">
-            <label class="gs-field-label" for="gs-sel-${escapeHtml(f.key)}">${escapeHtml(f.label)}</label>
-            ${f.category ? `<span class="pill-neutral">${escapeHtml(f.category)}</span>` : ''}
+            <span class="gs-field-label">${escapeHtml(f.label)}</span>
           </div>
-          <div class="gs-field-desc">${escapeHtml(f.description)}</div>
+          <div class="gs-field-desc-collapse">
+            <div class="gs-field-desc">${escapeHtml(f.description)}</div>
+          </div>
         </div>
         <select id="gs-sel-${escapeHtml(f.key)}" class="gs-select" data-gs-key="${escapeHtml(f.key)}">${optsHtml}</select>
       </div>`;
     })
     .join('');
+
+  fieldsGrid.querySelectorAll('.gs-field-info').forEach((info) => {
+    info.addEventListener('click', () => {
+      info.closest('.gs-field-row')?.classList.toggle('is-desc-open');
+    });
+  });
 
   fieldsGrid.querySelectorAll('.gs-select').forEach((sel) => {
     sel.addEventListener('change', () => {
@@ -3327,12 +3641,13 @@ function renderGameSettings() {
       renderGameSettings();
     });
   });
+  enhanceSelects(fieldsGrid);
 
   const applyBtn = $('btn-gs-apply');
   const restoreBtn = $('btn-gs-restore');
   applyBtn.disabled = false;
   restoreBtn.disabled = false;
-  applyBtn.textContent = activePresetObj ? `Apply ${activePresetObj.name}` : `Apply custom ${cat.shortName} settings`;
+  applyBtn.textContent = activePresetObj ? `Apply ${activePresetObj.name}` : 'Apply changes';
 }
 
 async function applyGameSettingsChoice(restoreBackup = false) {
@@ -3384,8 +3699,8 @@ function applyGameUi() {
   const g = getActiveGame();
   $('sidebar-game-name').textContent = g.shortName;
   syncGameSettingsTabLabel();
-  $('overview-title').textContent = g.id === 'all' ? 'Overview' : g.name;
-  $('overview-subtitle').textContent = '39 safe gaming optimizations';
+  $('overview-title').textContent = g.id === 'all' ? 'Home' : g.name;
+  $('overview-subtitle').textContent = '39 safe, reversible optimizations';
   $('hero-cta-desc').textContent =
     `Tuned for ${g.name}. Automatic backup first, then applies only what you still need.`;
   $('hero-vbs-sub').textContent = g.vbsNote;
@@ -3405,6 +3720,244 @@ function applyGameUi() {
     telNotice.textContent = `Active profile: ${g.name}. Automated local log parsing currently reads VALORANT (ShooterGame.log); any local VALORANT session logs on this PC still display below.`;
     telNotice.classList.remove('hidden');
   }
+  initHomeWidgets();
+}
+
+// ---------------- HOME CUSTOMIZABLE SQUARE WIDGETS ----------------
+const HOME_WIDGET_TABS = {
+  boost: 'boost',
+  stats: 'telemetry',
+  network: 'network',
+  sysinfo: 'tweaks',
+  opportunities: 'tweaks',
+};
+
+function getDefaultHomeWidgets(gameId) {
+  if (gameId === 'valorant') return ['boost', 'stats'];
+  return ['boost', 'network'];
+}
+
+function getSavedHomeWidgets() {
+  const gId = state.gameId || 'all';
+  try {
+    const raw = localStorage.getItem(`bf_home_widgets_${gId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === 2) return parsed;
+    }
+  } catch {}
+  return getDefaultHomeWidgets(gId);
+}
+
+function saveHomeWidgets(pair) {
+  const gId = state.gameId || 'all';
+  try { localStorage.setItem(`bf_home_widgets_${gId}`, JSON.stringify(pair)); } catch {}
+}
+
+function ensureHomeWidgetData(kind) {
+  if (kind === 'boost' && (!state.hogs || !state.hogs.length)) {
+    loadHogs();
+  } else if (kind === 'stats' && !state.telemetry) {
+    loadTelemetry();
+  } else if (kind === 'network' && !netRouteState.loaded) {
+    runNetRouteInspect(true);
+  }
+}
+
+function renderSingleHomeWidget(slotIdx, kind) {
+  const body = $(`home-widget-body-${slotIdx}`);
+  const openBtn = $(`home-widget-open-${slotIdx}`);
+  if (!body) return;
+  if (openBtn) {
+    openBtn.onclick = () => switchTab(HOME_WIDGET_TABS[kind] || 'tweaks');
+  }
+
+  if (kind === 'boost') {
+    const hogs = state.hogs || [];
+    const safeHogs = hogs.filter((h) => !h.keepForGame && !h.isOverlay);
+    const totalMb = Math.round(safeHogs.reduce((s, h) => s + (Number(h.mb) || 0), 0));
+    const top3 = safeHogs.slice(0, 3);
+    const pill = safeHogs.length === 0
+      ? '<span class="pill-done-glow">All clean</span>'
+      : `<span class="pill-improve-glow">${safeHogs.length} safe to close</span>`;
+    body.innerHTML = `
+      <div>
+        <div class="hw-widget-metric-row">
+          <div>
+            <div class="hw-widget-big">${totalMb} MB</div>
+            <div class="hw-widget-sub">${hogs.length} background app${hogs.length === 1 ? '' : 's'} running</div>
+          </div>
+          ${pill}
+        </div>
+      </div>
+      <div class="hw-widget-list">
+        ${top3.length
+          ? top3.map((h) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(h.label || h.name)}</span><span class="hw-widget-row-val">${Math.round(h.mb)} MB</span></div>`).join('')
+          : '<div class="hw-widget-row"><span class="hw-widget-row-name">No heavy background apps detected</span><span class="pill-done-glow">Good</span></div>'}
+      </div>
+      <div class="hw-widget-footer">
+        <button type="button" class="btn-primary btn-sm hw-w-close-safe" ${safeHogs.length ? '' : 'disabled'}>Close safe apps (${safeHogs.length})</button>
+        <button type="button" class="btn-ghost btn-sm hw-w-refresh-hogs">Refresh</button>
+      </div>`;
+    body.querySelector('.hw-w-refresh-hogs')?.addEventListener('click', () => loadHogs());
+    body.querySelector('.hw-w-close-safe')?.addEventListener('click', async () => {
+      const names = safeHogs.map((h) => h.name);
+      if (!names.length) return;
+      try {
+        const res = await window.frameforge.purgeHogs(names);
+        showToast(res.closedCount > 0 ? `Closed ${res.closedCount} process(es), freed ~${res.freedMB} MB.` : 'Safe apps already closed.');
+        await loadHogs();
+      } catch (err) {
+        showToast(`Close failed: ${err.message}`);
+      }
+    });
+    return;
+  }
+
+  if (kind === 'stats') {
+    const tel = state.telemetry;
+    if (!tel) {
+      body.innerHTML = '<div class="empty-state">Reading local game FPS logs…</div>';
+      return;
+    }
+    const matches = tel.matches || [];
+    const s = tel.summary || {};
+    if (!matches.length) {
+      body.innerHTML = `
+        <div>
+          <div class="hw-widget-big">-- FPS</div>
+          <div class="hw-widget-sub">Play a match to record FPS stats</div>
+        </div>
+        <div class="hw-widget-list">
+          <div class="hw-widget-row"><span class="hw-widget-row-name">Local log scanner</span><span class="pill-neutral">Ready</span></div>
+        </div>
+        <div class="hw-widget-footer">
+          <button type="button" class="btn-secondary btn-sm hw-w-refresh-tel">Refresh logs</button>
+        </div>`;
+      body.querySelector('.hw-w-refresh-tel')?.addEventListener('click', () => loadTelemetry());
+      return;
+    }
+    const recent = matches.slice(0, 3);
+    const pill = s.fpsGainPct > 0
+      ? `<span class="pill-done-glow">+${s.fpsGainPct}% FPS</span>`
+      : `<span class="pill-done-glow">${matches.length} session${matches.length === 1 ? '' : 's'}</span>`;
+    body.innerHTML = `
+      <div>
+        <div class="hw-widget-metric-row">
+          <div>
+            <div class="hw-widget-big">${Math.round(s.latestFps || recent[0].avgFps || 0)} FPS</div>
+            <div class="hw-widget-sub">Latest session average</div>
+          </div>
+          ${pill}
+        </div>
+      </div>
+      <div class="hw-widget-list">
+        ${recent.map((m) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(m.date || m.mode || 'Match')}</span><span class="hw-widget-row-val">${Math.round(m.avgFps)} FPS</span></div>`).join('')}
+      </div>
+      <div class="hw-widget-footer">
+        <button type="button" class="btn-secondary btn-sm hw-w-refresh-tel">Refresh logs</button>
+      </div>`;
+    body.querySelector('.hw-w-refresh-tel')?.addEventListener('click', () => loadTelemetry());
+    return;
+  }
+
+  if (kind === 'network') {
+    const d = netRouteState.data;
+    if (!d) {
+      body.innerHTML = '<div class="empty-state">Checking connection health…</div>';
+      return;
+    }
+    const s = d.stack || {};
+    const tuned = Boolean(s.routingOptimized && s.stackOptimized);
+    const best = (d.routes || []).filter((r) => r.reachable && r.medianMs != null).sort((a, b) => a.medianMs - b.medianMs)[0];
+    body.innerHTML = `
+      <div>
+        <div class="hw-widget-metric-row">
+          <div>
+            <div class="hw-widget-big">${best ? `${best.medianMs} ms` : '—'}</div>
+            <div class="hw-widget-sub">${escapeHtml(s.adapterName || 'Network adapter')} (${escapeHtml(s.linkType || 'LAN')})</div>
+          </div>
+          <span class="${tuned ? 'pill-done-glow' : 'pill-improve-glow'}">${tuned ? 'Optimized' : 'Can improve'}</span>
+        </div>
+      </div>
+      <div class="hw-widget-list">
+        ${(d.routes || []).slice(0, 3).map((r) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(r.label)}</span><span class="hw-widget-row-val">${r.reachable && r.medianMs != null ? `${r.medianMs} ms` : '—'}</span></div>`).join('')}
+      </div>
+      <div class="hw-widget-footer">
+        <button type="button" class="btn-primary btn-sm hw-w-net-opt">Optimize connection</button>
+        <button type="button" class="btn-ghost btn-sm hw-w-net-test">Test</button>
+      </div>`;
+    body.querySelector('.hw-w-net-test')?.addEventListener('click', () => runNetRouteInspect(false));
+    body.querySelector('.hw-w-net-opt')?.addEventListener('click', () => $('btn-net-route-opt')?.click());
+    return;
+  }
+
+  if (kind === 'sysinfo') {
+    const h = state.audit?.hardware;
+    if (!h) {
+      body.innerHTML = '<div class="empty-state">Scanning hardware…</div>';
+      return;
+    }
+    body.innerHTML = `
+      <div class="hw-widget-list">
+        <div class="hw-widget-row"><span class="hw-widget-row-name">CPU</span><span class="hw-widget-row-val">${escapeHtml($('hw-cpu')?.textContent || h.cpuName)}</span></div>
+        <div class="hw-widget-row"><span class="hw-widget-row-name">GPU</span><span class="hw-widget-row-val">${escapeHtml($('hw-gpu')?.textContent || h.gpuName)}</span></div>
+        <div class="hw-widget-row"><span class="hw-widget-row-name">RAM</span><span class="hw-widget-row-val">${escapeHtml($('hw-ram')?.textContent || '')}</span></div>
+        <div class="hw-widget-row"><span class="hw-widget-row-name">Monitor</span><span class="hw-widget-row-val">${escapeHtml(h.resolution)} · ${h.refreshRate} Hz</span></div>
+      </div>`;
+    return;
+  }
+
+  if (kind === 'opportunities') {
+    const bList = state.audit?.bottlenecks || [];
+    body.innerHTML = `
+      <div>
+        <div class="hw-widget-metric-row">
+          <div>
+            <div class="hw-widget-big">${bList.length}</div>
+            <div class="hw-widget-sub">${bList.length === 0 ? 'All recommended tweaks active' : 'Recommended improvements'}</div>
+          </div>
+          <span class="${bList.length === 0 ? 'pill-done-glow' : 'pill-improve-glow'}">${bList.length === 0 ? 'All good' : 'Can improve'}</span>
+        </div>
+      </div>
+      <div class="hw-widget-list">
+        ${bList.length
+          ? bList.slice(0, 3).map((b) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(b.title)}</span><span class="pill-improve-glow">Fix</span></div>`).join('')
+          : '<div class="hw-widget-row"><span class="hw-widget-row-name">Your PC is fully tuned</span><span class="pill-done-glow">Good</span></div>'}
+      </div>`;
+  }
+}
+
+function renderHomeWidgets() {
+  const pair = getSavedHomeWidgets();
+  [0, 1].forEach((idx) => {
+    const sel = $(`home-widget-select-${idx}`);
+    if (sel) {
+      sel.value = pair[idx];
+      syncEnhancedSelect(sel);
+    }
+    renderSingleHomeWidget(idx, pair[idx]);
+  });
+}
+
+function initHomeWidgets() {
+  const pair = getSavedHomeWidgets();
+  [0, 1].forEach((idx) => {
+    const sel = $(`home-widget-select-${idx}`);
+    if (sel) {
+      sel.value = pair[idx];
+      syncEnhancedSelect(sel);
+      sel.onchange = () => {
+        const next = getSavedHomeWidgets();
+        next[idx] = sel.value;
+        saveHomeWidgets(next);
+        ensureHomeWidgetData(sel.value);
+        renderHomeWidgets();
+      };
+    }
+    ensureHomeWidgetData(pair[idx]);
+  });
+  renderHomeWidgets();
 }
 
 function renderGamePickerCards(animateStagger = false) {
@@ -3450,7 +4003,7 @@ function updateGamePickerSelection(animateStagger = false) {
   if (chosen) {
     confirmBtn.disabled = false;
     confirmBtn.textContent = `Continue with ${chosen.shortName}`;
-    note.textContent = `${chosen.name} selected (28 Windows, input, network & GPU settings ready)`;
+    note.textContent = `${chosen.name} selected (39 Windows, input, network & GPU settings ready)`;
   } else {
     confirmBtn.disabled = true;
     confirmBtn.textContent = 'Continue';
@@ -3478,15 +4031,15 @@ function openGamePicker(isFirstBoot = false) {
 }
 
 const TARGET_FPS_PRESETS = [
-  { val: 60, label: '60 FPS', hint: 'Quiet & cool — smooth 60 Hz frame pacing.' },
-  { val: 120, label: '120 FPS', hint: 'Smooth 120 Hz profile with low latency.' },
-  { val: 144, label: '144 FPS', hint: 'Competitive 144 Hz esports tuning.' },
-  { val: 165, label: '165 FPS', hint: 'Crisp 165 Hz frame pacing with low input lag.' },
-  { val: 240, label: '240 FPS', hint: 'Balanced esports profile tuned for 240 Hz play.' },
-  { val: 360, label: '360 FPS', hint: 'High-refresh competitive tuning — maximizes 1% lows.' },
-  { val: 480, label: '480 FPS', hint: 'Ultra-high refresh esports tuning for OLED 480 Hz.' },
-  { val: 540, label: '540 FPS', hint: 'Tournament-grade 540 Hz low-latency tuning.' },
-  { val: 720, label: '720 FPS', hint: 'Maximum competitive ceiling — every safe latency tweak active.' },
+  { val: 60, label: '60 FPS' },
+  { val: 120, label: '120 FPS' },
+  { val: 144, label: '144 FPS' },
+  { val: 165, label: '165 FPS' },
+  { val: 240, label: '240 FPS' },
+  { val: 360, label: '360 FPS' },
+  { val: 480, label: '480 FPS' },
+  { val: 540, label: '540 FPS' },
+  { val: 720, label: '720 FPS' },
 ];
 
 function applyTargetFpsUi(idx) {
@@ -3504,7 +4057,15 @@ function applyTargetFpsUi(idx) {
   }
   if ($('overview-fps-value')) $('overview-fps-value').textContent = preset.label;
   if ($('picker-fps-value')) $('picker-fps-value').textContent = preset.label;
-  if ($('overview-fps-hint')) $('overview-fps-hint').textContent = preset.hint;
+  if ($('overview-fps-hint')) {
+    const hz = Number(state.monitorRefreshHz) || 0;
+    const res = state.monitorRes ? ` (${state.monitorRes})` : '';
+    if (hz > 0) {
+      $('overview-fps-hint').textContent = `Your monitor: ${hz} Hz${res}`;
+    } else {
+      $('overview-fps-hint').textContent = 'Detecting your monitor refresh rate…';
+    }
+  }
 }
 
 if ($('overview-fps-slider')) {
@@ -3590,23 +4151,29 @@ async function bootApp() {
   }
 }
 
-// Apple-style damped momentum wheel scrolling on main workspace (respects reduced-motion)
+// Crisp, buttery-smooth wheel scrolling with zero floaty glide (stops immediately when you stop)
 (function initSmoothWorkspaceScroll() {
   const el = $('main-content');
   if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
   let targetY = el.scrollTop;
   let currentY = el.scrollTop;
+  let lastTs = 0;
   let rafId = 0;
 
-  function tick() {
+  function tick(ts) {
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 1 / 60;
+    lastTs = ts;
     const diff = targetY - currentY;
-    if (Math.abs(diff) < 0.6) {
+    if (Math.abs(diff) < 0.75) {
       el.scrollTop = targetY;
       currentY = targetY;
       rafId = 0;
+      lastTs = 0;
       return;
     }
-    currentY += diff * 0.16;
+    // Tight exponential smoothing: smooth across frames, stops dead as soon as wheel stops
+    const alpha = 1 - Math.exp(-28 * dt);
+    currentY += diff * alpha;
     el.scrollTop = currentY;
     rafId = requestAnimationFrame(tick);
   }
@@ -3615,17 +4182,19 @@ async function bootApp() {
     'wheel',
     (e) => {
       if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) < 0.5) return;
-      // Ignore inner scrollable elements (like textareas or consoles)
-      const inner = e.target.closest?.('textarea, pre, .console-box');
+      const inner = e.target.closest?.('textarea, pre, .console-box, .bf-dropdown-menu');
       if (inner && inner.scrollHeight > inner.clientHeight) return;
       e.preventDefault();
       if (!rafId) {
         currentY = el.scrollTop;
         targetY = el.scrollTop;
+        lastTs = 0;
       }
       const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
       const delta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
-      targetY = Math.max(0, Math.min(maxScroll, targetY + delta));
+      // Keep target close to current so it never queues up coasting momentum
+      const clampedTarget = currentY + Math.max(-220, Math.min(220, (targetY - currentY) * 0.35 + delta));
+      targetY = Math.max(0, Math.min(maxScroll, clampedTarget));
       if (!rafId) rafId = requestAnimationFrame(tick);
     },
     { passive: false }

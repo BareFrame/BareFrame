@@ -455,7 +455,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             meta: TweakMeta {
                 id: "audio_mmcss_lowlat".into(),
                 name: "Low-latency Pro Audio & WASAPI scheduler".into(),
-                group: "CPU & power".into(),
+                group: "Hardware & network".into(),
                 category: "System & Processor".into(),
                 impact: "MED".into(),
                 safety: "Standard OS Setting".into(),
@@ -1627,7 +1627,7 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             meta: TweakMeta {
                 id: "audio_apo_disable".into(),
                 name: "Disable Windows audio enhancements (APO)".into(),
-                group: "CPU & power".into(),
+                group: "Hardware & network".into(),
                 category: "Audio Latency".into(),
                 impact: "MED".into(),
                 safety: "Standard Audio Endpoint".into(),
