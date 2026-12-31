@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bareframe.github.io/BareFrame/sitemap.xml
+Sitemap: https://bareframe.app/sitemap.xml
