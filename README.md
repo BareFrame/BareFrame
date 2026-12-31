@@ -2,7 +2,7 @@
 
 **BareFrame** is a 100% free, open-source (MIT) Windows 10/11 performance, 3D graphics, and latency suite written in **Native Rust (Tauri v2)** for competitive PC gamers (VALORANT, Counter-Strike 2, Fortnite, Apex Legends, Rainbow Six Siege).
 
-- **Website & Downloads:** https://bareframe.github.io/BareFrame/
+- **Website & Downloads:** https://bareframe.app/
 - **Releases:** https://github.com/BareFrame/BareFrame/releases
 - **Support / Optional Tips (0% fee):** https://ko-fi.com/bareframe
 
