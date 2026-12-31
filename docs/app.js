@@ -178,8 +178,8 @@ document.querySelectorAll('[data-sim-tab]').forEach((btn) => {
   });
 });
 
-/* 2. Smooth Continuous Target FPS Slider with Magnetic Detents + Live Visitor Display Detection */
-const SIM_FPS_STOPS = [60, 120, 144, 165, 240, 360, 480, 540, 720];
+/* 2. Smooth Continuous Target FPS Slider — always tweens on release to nearest of top 20 retail Hz */
+const SIM_FPS_STOPS = [60, 75, 90, 100, 120, 144, 165, 175, 180, 200, 240, 280, 300, 360, 400, 480, 500, 540, 600, 720];
 let detectedVisitorHz = 0;
 
 let simFpsTweenRaf = 0;
@@ -187,13 +187,13 @@ function nearestVisitorFps(rawVal) {
   let v = Math.round(Number(rawVal));
   if (!Number.isFinite(v)) v = 240;
   v = Math.max(60, Math.min(720, v));
-  let nearest = v;
+  let nearest = SIM_FPS_STOPS[0];
   let bestDist = Infinity;
   for (const stop of SIM_FPS_STOPS) {
     const d = Math.abs(v - stop);
     if (d < bestDist) { bestDist = d; nearest = stop; }
   }
-  return bestDist <= 28 ? nearest : v;
+  return nearest;
 }
 
 const simSlider = document.getElementById('sim-fps-slider');

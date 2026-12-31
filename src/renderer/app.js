@@ -4403,14 +4403,15 @@ function openGamePicker(isFirstBoot = false) {
   syncModalDim();
 }
 
-const TARGET_FPS_STOPS = [60, 120, 144, 165, 240, 360, 480, 540, 720];
+// Top 20 most common retail monitor refresh rates (Hz) listed online
+const TARGET_FPS_STOPS = [60, 75, 90, 100, 120, 144, 165, 175, 180, 200, 240, 280, 300, 360, 400, 480, 500, 540, 600, 720];
 let fpsTweenRaf = 0;
 
 function nearestMagneticFps(rawVal) {
   let v = Math.round(Number(rawVal));
   if (!Number.isFinite(v)) v = 240;
   v = Math.max(60, Math.min(720, v));
-  let nearest = v;
+  let nearest = TARGET_FPS_STOPS[0];
   let bestDist = Infinity;
   for (const stop of TARGET_FPS_STOPS) {
     const d = Math.abs(v - stop);
@@ -4419,7 +4420,7 @@ function nearestMagneticFps(rawVal) {
       nearest = stop;
     }
   }
-  return bestDist <= 28 ? nearest : v;
+  return nearest;
 }
 
 function applyTargetFpsUi(rawVal) {
