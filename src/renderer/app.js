@@ -405,6 +405,19 @@ if ($('btn-sidebar-toggle')) {
     requestAnimationFrame(() => moveNavPill(document.querySelector('.nav-item.active'), true));
   };
 }
+if ($('btn-sidebar-collapse')) {
+  const applyCollapsed = (collapsed) => {
+    document.body.classList.toggle('sidebar-collapsed', Boolean(collapsed));
+    try { localStorage.setItem('bf_sidebar_collapsed', collapsed ? '1' : '0'); } catch {}
+    setTimeout(() => moveNavPill(document.querySelector('.nav-item.active'), true), 210);
+  };
+  if (localStorage.getItem('bf_sidebar_collapsed') === '1') {
+    document.body.classList.add('sidebar-collapsed');
+  }
+  $('btn-sidebar-collapse').onclick = () => {
+    applyCollapsed(!document.body.classList.contains('sidebar-collapsed'));
+  };
+}
 if ($('sidebar-backdrop')) {
   $('sidebar-backdrop').onclick = () => document.body.classList.remove('sidebar-drawer-open');
 }
@@ -515,14 +528,28 @@ function renderAudit(d) {
     d.score >= 90 ? 'Optimized' : d.score >= 70 ? 'Almost there' : d.score >= 45 ? 'Room to improve' : 'Windows defaults';
   const doneCount = Object.values(d.status).filter(Boolean).length;
   const totalCount = Object.keys(d.status).length;
-  const remainingCount = Math.max(0, totalCount - doneCount);
-  $('score-sub').textContent = `${doneCount} of ${totalCount} settings active`;
-  $('nav-tweaks-badge').textContent = `${doneCount}/${totalCount}`;
+  const recTweaks = (state.tweaks || []).filter((t) => !t.optIn);
+  const optTweaks = (state.tweaks || []).filter((t) => t.optIn);
+  const recTotal = recTweaks.length || totalCount;
+  const recDone = recTweaks.length
+    ? recTweaks.filter((t) => Boolean(d.status[t.id])).length
+    : doneCount;
+  const optDone = optTweaks.filter((t) => Boolean(d.status[t.id])).length;
+  const remainingCount = Math.max(0, recTotal - recDone);
+
+  if (remainingCount === 0) {
+    $('score-sub').textContent = optDone > 0
+      ? `All ${recTotal} recommended active · +${optDone} optional`
+      : `All ${recTotal} recommended active`;
+  } else {
+    $('score-sub').textContent = `${recDone} of ${recTotal} recommended active`;
+  }
+  $('nav-tweaks-badge').textContent = `${recDone}/${recTotal}`;
 
   const quickOptBtn = $('btn-quick-opt');
   if (quickOptBtn) {
     if (remainingCount === 0) {
-      quickOptBtn.textContent = 'All tweaks active';
+      quickOptBtn.textContent = 'All recommended active';
       quickOptBtn.className = 'btn-ghost btn-done-glow';
     } else {
       quickOptBtn.textContent = `Explore ${remainingCount} tweak${remainingCount === 1 ? '' : 's'}`;
@@ -552,7 +579,7 @@ function renderAudit(d) {
   const h = d.hardware;
   state.monitorRefreshHz = Number(h.refreshRate) || 0;
   state.monitorRes = h.resolution || '';
-  applyTargetFpsUi(localStorage.getItem('bf_target_fps_idx') ?? 4);
+  applyTargetFpsUi(localStorage.getItem('bf_target_fps_val') ?? 240);
   const cleanCpu = String(h.cpuName || '')
     .replace(/\(R\)|\(TM\)|®|™/gi, '')
     .replace(/\b\d+(?:th|st|nd|rd)\s+Gen\b/gi, '')
@@ -1088,7 +1115,7 @@ $('btn-revert-all').onclick = async () => {
   if (!(await ensureAdmin('Restore defaults', { type: 'revert_all' }))) return;
   const ok = await confirmModal(
     'Restore defaults?',
-    `Restores stock Windows defaults across all ${state.tweaks.length || 39} BareFrame settings.`
+    `Restores stock Windows defaults across all ${state.tweaks.length || 45} BareFrame settings.`
   );
   if (!ok) return;
   resetConsole('Restoring all BareFrame settings back to Windows defaults…');
@@ -1135,12 +1162,14 @@ async function executeCleaner(purgeStandby, cleanCaches) {
   const btnStandby = $('btn-purge-standby');
   const btnAll = $('btn-clean-all');
   const btnBoost = $('btn-boost-standby');
+  const btnShaders = $('btn-boost-shaders');
   const msgEl = $('cleaner-status-msg');
   const pill = $('cleaner-ram-pill');
 
   btnStandby.disabled = true;
   btnAll.disabled = true;
   if (btnBoost) btnBoost.disabled = true;
+  if (btnShaders) btnShaders.disabled = true;
   pill.textContent = 'Cleaning…';
 
   try {
@@ -1171,12 +1200,16 @@ async function executeCleaner(purgeStandby, cleanCaches) {
     btnStandby.disabled = false;
     btnAll.disabled = false;
     if (btnBoost) btnBoost.disabled = false;
+    if (btnShaders) btnShaders.disabled = false;
   }
 }
 
 $('btn-purge-standby').onclick = () => executeCleaner(true, false);
 $('btn-clean-all').onclick = () => executeCleaner(true, true);
 $('btn-boost-standby').onclick = () => executeCleaner(true, false);
+if ($('btn-boost-shaders')) {
+  $('btn-boost-shaders').onclick = () => executeCleaner(false, true);
+}
 
 function renderDnsBenchmark() {
   const d = dnsState.data;
@@ -1594,11 +1627,34 @@ async function loadGameMode() {
     const st = await window.frameforge.getGameModeStatus();
     $('chk-gm-timer').checked = Boolean(st.active);
     $('chk-gm-watcher').checked = Boolean(st.watcherActive);
+    if ($('chk-gm-standby-guard')) $('chk-gm-standby-guard').checked = Boolean(st.autoStandbyGuard);
+    if ($('chk-gm-auto-close')) $('chk-gm-auto-close').checked = Boolean(st.autoCloseHogs);
     const pill = $('gm-timer-pill');
     pill.textContent = `${st.currentMs.toFixed(2)} ms`;
     pill.className = st.active ? 'pill-ok' : 'pill-neutral';
     $('gm-timer-sub').textContent = st.detail;
   } catch {}
+}
+
+if ($('chk-gm-standby-guard')) {
+  $('chk-gm-standby-guard').onchange = async (e) => {
+    try {
+      const st = await window.frameforge.setGameModeOptions({ autoStandbyGuard: e.target.checked });
+      showToast(st.autoStandbyGuard ? 'Standby RAM Guard active during gaming.' : 'Standby RAM Guard paused.');
+    } catch (err) {
+      showToast(`Could not update Standby Guard: ${err.message}`);
+    }
+  };
+}
+if ($('chk-gm-auto-close')) {
+  $('chk-gm-auto-close').onchange = async (e) => {
+    try {
+      const st = await window.frameforge.setGameModeOptions({ autoCloseHogs: e.target.checked });
+      showToast(st.autoCloseHogs ? 'Will auto-close safe background apps on game launch.' : 'Auto-close safe apps disabled.');
+    } catch (err) {
+      showToast(`Could not update Auto-close: ${err.message}`);
+    }
+  };
 }
 
 $('chk-gm-timer').onchange = async (e) => {
@@ -2332,6 +2388,7 @@ async function loadTelemetry() {
     state.telemetry = data;
     renderTelemetry(data);
     renderHomeWidgets();
+    applyTargetFpsUi(localStorage.getItem('bf_target_fps_val') ?? 240);
   } catch (err) {
     showToast(`Telemetry error: ${err.message}`);
   }
@@ -3116,6 +3173,7 @@ function detectMatchingPresetId(cat, draft) {
 
 let proProfileTierFilter = 'pro';
 let proSelectedTeam = null;
+let proSelectedRegion = 'Americas';
 
 function renderProProfiles() {
   const grid = $('gs-pro-profiles-grid');
@@ -3155,16 +3213,41 @@ function renderProProfiles() {
   let visibleProfiles = allProfiles;
 
   if (showTeamGrid) {
-    const teamMap = new Map();
+    const regionOrder = ['Americas', 'EMEA', 'Pacific', 'China'];
+    const regionCounts = new Map();
     const communityItems = [];
     for (const p of allProfiles) {
       if (p.tier === 'community') {
         communityItems.push(p);
-      } else {
-        const tName = p.team || 'Pro Players';
-        if (!teamMap.has(tName)) teamMap.set(tName, []);
-        teamMap.get(tName).push(p);
+      } else if (p.region) {
+        if (!regionCounts.has(p.region)) regionCounts.set(p.region, new Set());
+        regionCounts.get(p.region).add(p.team || 'Pro Players');
       }
+    }
+    const availableRegions = regionOrder.filter((r) => regionCounts.has(r));
+    const hasRegions = availableRegions.length > 0;
+    if (hasRegions && !availableRegions.includes(proSelectedRegion)) {
+      proSelectedRegion = availableRegions[0];
+    }
+
+    const regionBarHtml = hasRegions
+      ? `<div class="pro-region-bar" role="tablist" aria-label="VCT Regions">
+          ${availableRegions
+            .map(
+              (r) =>
+                `<button type="button" class="pro-region-btn ${r === proSelectedRegion ? 'active' : ''}" data-pro-region="${escapeHtml(r)}">${escapeHtml(r)} <span class="pro-region-count">${regionCounts.get(r).size}</span></button>`
+            )
+            .join('')}
+        </div>`
+      : '';
+
+    const teamMap = new Map();
+    for (const p of allProfiles) {
+      if (p.tier === 'community') continue;
+      if (hasRegions && p.region !== proSelectedRegion) continue;
+      const tName = p.team || 'Pro Players';
+      if (!teamMap.has(tName)) teamMap.set(tName, []);
+      teamMap.get(tName).push(p);
     }
 
     const teamCards = [...teamMap.entries()]
@@ -3218,7 +3301,7 @@ function renderProProfiles() {
       })
       .join('');
 
-    bodyHtml = teamCards + commCards;
+    bodyHtml = regionBarHtml + teamCards + commCards;
     visibleProfiles = communityItems;
   } else {
     if (proSelectedTeam) {
@@ -3270,6 +3353,14 @@ function renderProProfiles() {
   }
 
   grid.innerHTML = originalCardHtml + bodyHtml;
+
+  grid.querySelectorAll('.pro-region-btn').forEach((btn) => {
+    btn.onclick = () => {
+      proSelectedRegion = btn.dataset.proRegion || 'Americas';
+      proSelectedTeam = null;
+      renderProProfiles();
+    };
+  });
 
   grid.querySelectorAll('.pro-team-card').forEach((card) => {
     card.onclick = () => {
@@ -3329,7 +3420,22 @@ function renderProProfiles() {
 
       btn.disabled = true;
       btn.textContent = 'Applying…';
+      const progBox = $('pro-apply-progress');
+      const progLbl = $('pro-apply-progress-label');
+      const progPct = $('pro-apply-progress-pct');
+      const progFill = $('pro-apply-fill');
+      const setProg = (pct, label) => {
+        if (!progBox) return;
+        progBox.classList.remove('hidden');
+        if (progLbl) progLbl.textContent = label;
+        if (progPct) progPct.textContent = `${pct}%`;
+        if (progFill) progFill.style.width = `${pct}%`;
+      };
+      const waitMs = (ms) => new Promise((r) => setTimeout(r, ms));
       try {
+        setProg(22, `Backing up your original ${cat.shortName} config…`);
+        await waitMs(480);
+        setProg(58, `Applying ${p.name}'s local display, graphics & stats…`);
         const res = await window.frameforge.applyGameSettings({
           gameId: cat.gameId,
           presetId: p.id,
@@ -3338,18 +3444,27 @@ function renderProProfiles() {
           profileName: p.name || 'Pro',
           restoreBackup: false,
         });
+        await waitMs(520);
+        setProg(88, cat.gameId === 'valorant' ? 'Scanning RiotUserSettings.ini for cloud checklist…' : 'Verifying written config files…');
+        if (cat.gameId === 'valorant') {
+          await renderValorantSmartDiff(p);
+        }
+        await waitMs(420);
+        setProg(100, `Applied ${p.name}'s profile!`);
         const xhairMsg =
           cat.gameId === 'valorant' && p.crosshairCode
-            ? ' · Crosshair loaded into RiotUserSettings.ini!'
+            ? ' · Crosshair copied (Ctrl+V in Settings → Crosshair → Import)'
             : p.crosshairCode
             ? ' · Crosshair code copied!'
             : '';
         showToast(
           `Applied ${p.name}'s ${cat.shortName} profile (${res.filesUpdated ?? 1} file${(res.filesUpdated ?? 1) === 1 ? '' : 's'})${xhairMsg}`,
-          4500
+          4800
         );
         await loadGameSettings(cat.gameId);
+        setTimeout(() => progBox?.classList.add('hidden'), 1400);
       } catch (err) {
+        progBox?.classList.add('hidden');
         showToast(`Could not apply ${p.name}'s profile: ${err.message}`);
       } finally {
         btn.disabled = false;
@@ -3357,6 +3472,77 @@ function renderProProfiles() {
       }
     };
   });
+
+async function renderValorantSmartDiff(profile) {
+  const box = $('val-smart-diff-box');
+  if (!box || !window.frameforge?.getValorantCloudSnapshot) return;
+  try {
+    const snap = await window.frameforge.getValorantCloudSnapshot();
+    if (!snap?.found) {
+      box.classList.add('hidden');
+      return;
+    }
+    const items = [
+      {
+        label: 'Crosshair code',
+        current: snap.crosshairProfileName || 'Current crosshair',
+        target: 'Copied to clipboard — Ctrl+V in VALORANT → Crosshair → Import',
+        matched: false,
+        isCopy: true,
+      },
+      {
+        label: 'Enemy Highlight Color',
+        current: snap.enemyHighlight,
+        target: 'Purple or Yellow (high contrast)',
+        matched: snap.colorBlindMode === 1 || snap.colorBlindMode === 2 || snap.colorBlindMode === 3,
+      },
+      {
+        label: 'Minimap Rotation',
+        current: snap.minimapRotates ? 'Rotate' : 'Fixed',
+        target: 'Rotate (recommended) or Fixed',
+        matched: true,
+      },
+      {
+        label: 'Bullet Tracers',
+        current: snap.showBulletTracers ? 'On' : 'Off',
+        target: 'Off (cleaner spray visibility)',
+        matched: !snap.showBulletTracers,
+      },
+      {
+        label: 'Show Blood',
+        current: snap.showBlood ? 'On' : 'Off',
+        target: 'Off (sparks are clearer for headshots)',
+        matched: !snap.showBlood,
+      },
+    ];
+    const remaining = items.filter((i) => !i.matched).length;
+    box.innerHTML = `
+      <div class="val-smart-diff-head">
+        <div>
+          <div class="val-smart-diff-title">${escapeHtml(profile.name)} · In-game cloud checklist</div>
+          <div class="val-smart-diff-meta">Video, graphics &amp; stats are already applied. ${remaining === 0 ? 'All cloud checks matched!' : `${remaining} item${remaining === 1 ? '' : 's'} to confirm in VALORANT:`}</div>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" id="btn-val-diff-recheck">Re-check</button>
+      </div>
+      ${items
+        .map(
+          (i) => `
+        <div class="val-smart-diff-row">
+          <div>
+            <div><strong>${escapeHtml(i.label)}</strong></div>
+            <div class="val-smart-diff-meta">Now: ${escapeHtml(i.current)} · Pro: ${escapeHtml(i.target)}</div>
+          </div>
+          <span class="${i.matched ? 'pill-done-glow' : 'pill-improve-glow'}">${i.matched ? 'Matched' : i.isCopy ? 'Paste Ctrl+V' : 'Set in-game'}</span>
+        </div>`
+        )
+        .join('')}`;
+    box.classList.remove('hidden');
+    const recheckBtn = $('btn-val-diff-recheck');
+    if (recheckBtn) recheckBtn.onclick = () => renderValorantSmartDiff(profile);
+  } catch {
+    box.classList.add('hidden');
+  }
+}
 
   grid.querySelectorAll('.btn-pro-copy-xhair').forEach((btn) => {
     btn.onclick = async () => {
@@ -3446,9 +3632,8 @@ if ($('btn-pro-publish-toggle')) {
   $('btn-pro-publish-toggle').onclick = () => {
     const auth = window.BareFrameAuth?.getSessionSummary?.();
     if (!auth?.signedIn) {
-      showToast('Sign in to your BareFrame account first to publish a community setup.');
-      const accNav = document.querySelector('.nav-item[data-tab="account"]');
-      if (accNav) accNav.click();
+      showToast('Create or sign in to a BareFrame account first to publish community profiles.');
+      switchTab('account');
       return;
     }
     $('pro-publish-form')?.classList.toggle('hidden');
@@ -3700,7 +3885,7 @@ function applyGameUi() {
   $('sidebar-game-name').textContent = g.shortName;
   syncGameSettingsTabLabel();
   $('overview-title').textContent = g.id === 'all' ? 'Home' : g.name;
-  $('overview-subtitle').textContent = '39 safe, reversible optimizations';
+  $('overview-subtitle').textContent = '45 safe, reversible optimizations';
   $('hero-cta-desc').textContent =
     `Tuned for ${g.name}. Automatic backup first, then applies only what you still need.`;
   $('hero-vbs-sub').textContent = g.vbsNote;
@@ -3820,9 +4005,9 @@ function renderSingleHomeWidget(slotIdx, kind) {
       body.innerHTML = '<div class="empty-state">Reading local game FPS logs…</div>';
       return;
     }
-    const matches = tel.matches || [];
+    const sessions = tel.sessions || [];
     const s = tel.summary || {};
-    if (!matches.length) {
+    if (!sessions.length) {
       body.innerHTML = `
         <div>
           <div class="hw-widget-big">-- FPS</div>
@@ -3837,22 +4022,22 @@ function renderSingleHomeWidget(slotIdx, kind) {
       body.querySelector('.hw-w-refresh-tel')?.addEventListener('click', () => loadTelemetry());
       return;
     }
-    const recent = matches.slice(0, 3);
+    const recent = [...sessions].reverse().slice(0, 3);
     const pill = s.fpsGainPct > 0
       ? `<span class="pill-done-glow">+${s.fpsGainPct}% FPS</span>`
-      : `<span class="pill-done-glow">${matches.length} session${matches.length === 1 ? '' : 's'}</span>`;
+      : `<span class="pill-done-glow">${sessions.length} session${sessions.length === 1 ? '' : 's'}</span>`;
     body.innerHTML = `
       <div>
         <div class="hw-widget-metric-row">
           <div>
-            <div class="hw-widget-big">${Math.round(s.latestFps || recent[0].avgFps || 0)} FPS</div>
-            <div class="hw-widget-sub">Latest session average</div>
+            <div class="hw-widget-big">${Math.round(Number(s.latestFps || recent[0].avgFps) || 0)} FPS</div>
+            <div class="hw-widget-sub">${s.latestFrametimeMs ? `${escapeHtml(s.latestFrametimeMs)} ms frametime` : 'Latest session average'}</div>
           </div>
           ${pill}
         </div>
       </div>
       <div class="hw-widget-list">
-        ${recent.map((m) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(m.date || m.mode || 'Match')}</span><span class="hw-widget-row-val">${Math.round(m.avgFps)} FPS</span></div>`).join('')}
+        ${recent.map((m) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(m.dateLabel || m.mode || 'Match')}</span><span class="hw-widget-row-val">${Math.round(Number(m.avgFps) || 0)} FPS</span></div>`).join('')}
       </div>
       <div class="hw-widget-footer">
         <button type="button" class="btn-secondary btn-sm hw-w-refresh-tel">Refresh logs</button>
@@ -4003,7 +4188,7 @@ function updateGamePickerSelection(animateStagger = false) {
   if (chosen) {
     confirmBtn.disabled = false;
     confirmBtn.textContent = `Continue with ${chosen.shortName}`;
-    note.textContent = `${chosen.name} selected (39 Windows, input, network & GPU settings ready)`;
+    note.textContent = `${chosen.name} selected (45 Windows, input, network & GPU settings ready)`;
   } else {
     confirmBtn.disabled = true;
     confirmBtn.textContent = 'Continue';
@@ -4030,51 +4215,85 @@ function openGamePicker(isFirstBoot = false) {
   syncModalDim();
 }
 
-const TARGET_FPS_PRESETS = [
-  { val: 60, label: '60 FPS' },
-  { val: 120, label: '120 FPS' },
-  { val: 144, label: '144 FPS' },
-  { val: 165, label: '165 FPS' },
-  { val: 240, label: '240 FPS' },
-  { val: 360, label: '360 FPS' },
-  { val: 480, label: '480 FPS' },
-  { val: 540, label: '540 FPS' },
-  { val: 720, label: '720 FPS' },
-];
+const TARGET_FPS_STOPS = [60, 120, 144, 165, 240, 360, 480, 540, 720];
 
-function applyTargetFpsUi(idx) {
-  const maxIdx = TARGET_FPS_PRESETS.length - 1;
-  const safeIdx = Math.max(0, Math.min(maxIdx, Number(idx) || 4));
-  const preset = TARGET_FPS_PRESETS[safeIdx];
-  const pct = Math.round((safeIdx / maxIdx) * 100);
-  try { localStorage.setItem('bf_target_fps_idx', String(safeIdx)); } catch {}
+function snapTargetFps(rawVal, strong = false) {
+  let v = Math.round(Number(rawVal));
+  if (!Number.isFinite(v)) v = 240;
+  v = Math.max(60, Math.min(720, v));
+  const threshold = strong ? 22 : 14;
+  let nearest = v;
+  let bestDist = Infinity;
+  for (const stop of TARGET_FPS_STOPS) {
+    const d = Math.abs(v - stop);
+    if (d < bestDist) {
+      bestDist = d;
+      nearest = stop;
+    }
+  }
+  return bestDist <= threshold ? nearest : v;
+}
+
+function applyTargetFpsUi(rawVal, magnetic = false) {
+  const fps = magnetic ? snapTargetFps(rawVal, false) : Math.max(60, Math.min(720, Math.round(Number(rawVal) || 240)));
+  const pct = Math.round(((fps - 60) / (720 - 60)) * 100);
+  try { localStorage.setItem('bf_target_fps_val', String(fps)); } catch {}
   for (const id of ['overview-fps-slider', 'picker-fps-slider']) {
     const el = $(id);
     if (el) {
-      el.value = String(safeIdx);
+      el.value = String(fps);
       el.style.setProperty('--pct', `${pct}%`);
     }
   }
-  if ($('overview-fps-value')) $('overview-fps-value').textContent = preset.label;
-  if ($('picker-fps-value')) $('picker-fps-value').textContent = preset.label;
+  if ($('overview-fps-value')) $('overview-fps-value').textContent = `${fps} FPS`;
+  if ($('picker-fps-value')) $('picker-fps-value').textContent = `${fps} FPS`;
+  const capBtn = $('btn-apply-fps-cap');
+  if (capBtn) {
+    capBtn.textContent = `Set ${fps} FPS cap`;
+    capBtn.dataset.targetFps = String(fps);
+  }
   if ($('overview-fps-hint')) {
     const hz = Number(state.monitorRefreshHz) || 0;
-    const res = state.monitorRes ? ` (${state.monitorRes})` : '';
-    if (hz > 0) {
-      $('overview-fps-hint').textContent = `Your monitor: ${hz} Hz${res}`;
-    } else {
-      $('overview-fps-hint').textContent = 'Detecting your monitor refresh rate…';
+    const latestFps = Math.round(Number(state.telemetry?.summary?.latestFps) || 0);
+    const parts = [];
+    if (hz > 0) parts.push(`Monitor: ${hz} Hz`);
+    if (latestFps > 0) {
+      const diff = latestFps - fps;
+      parts.push(diff >= 0 ? `Latest avg: ${latestFps} FPS (+${diff} headroom)` : `Latest avg: ${latestFps} FPS (${Math.abs(diff)} below target)`);
+    } else if (hz > 0) {
+      const recPreset = fps >= 240 ? 'Performance' : fps >= 144 ? 'Balanced' : 'Visual';
+      parts.push(`Recommended graphics: ${recPreset}`);
     }
+    $('overview-fps-hint').textContent = parts.length ? parts.join(' · ') : 'Detecting your monitor refresh rate…';
   }
 }
 
-if ($('overview-fps-slider')) {
-  $('overview-fps-slider').oninput = (e) => applyTargetFpsUi(e.target.value);
+if ($('btn-apply-fps-cap')) {
+  $('btn-apply-fps-cap').onclick = async () => {
+    const btn = $('btn-apply-fps-cap');
+    const fps = Number(btn.dataset.targetFps) || 240;
+    const gid = state.gameId && state.gameId !== 'all' ? state.gameId : 'valorant';
+    btn.disabled = true;
+    btn.textContent = 'Applying…';
+    try {
+      const res = await window.frameforge.applyGameFpsCap(gid, fps);
+      showToast(res.message, 4500);
+    } catch (err) {
+      showToast(`FPS cap error: ${err.message}`, 4500);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = `Set ${fps} FPS cap`;
+    }
+  };
 }
-if ($('picker-fps-slider')) {
-  $('picker-fps-slider').oninput = (e) => applyTargetFpsUi(e.target.value);
+
+for (const id of ['overview-fps-slider', 'picker-fps-slider']) {
+  const el = $(id);
+  if (!el) continue;
+  el.oninput = (e) => applyTargetFpsUi(e.target.value, true);
+  el.onchange = (e) => applyTargetFpsUi(snapTargetFps(e.target.value, true), false);
 }
-applyTargetFpsUi(localStorage.getItem('bf_target_fps_idx') ?? 4);
+applyTargetFpsUi(localStorage.getItem('bf_target_fps_val') ?? 240);
 
 if ($('btn-open-safety-link')) {
   $('btn-open-safety-link').onclick = () => {

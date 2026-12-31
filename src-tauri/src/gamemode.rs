@@ -12,6 +12,8 @@ use crate::util::{is_elevated, round1, round2};
 static TIMER_ACTIVE: AtomicBool = AtomicBool::new(false);
 static WATCHER_ACTIVE: AtomicBool = AtomicBool::new(false);
 static WATCHER_THREAD_RUNNING: AtomicBool = AtomicBool::new(false);
+static AUTO_CLOSE_HOGS: AtomicBool = AtomicBool::new(false);
+static AUTO_STANDBY_GUARD: AtomicBool = AtomicBool::new(true);
 static WATCHED_GAME_ID: Mutex<Option<String>> = Mutex::new(None);
 
 #[derive(Serialize, Clone, Debug)]
@@ -22,6 +24,8 @@ pub struct TimerStatusResponse {
     pub min_ms: f64,
     pub max_ms: f64,
     pub watcher_active: bool,
+    pub auto_close_hogs: bool,
+    pub auto_standby_guard: bool,
     pub watched_game_id: String,
     pub detail: String,
 }
@@ -116,9 +120,38 @@ pub fn get_gamemode_status() -> TimerStatusResponse {
         min_ms,
         max_ms,
         watcher_active,
+        auto_close_hogs: AUTO_CLOSE_HOGS.load(Ordering::SeqCst),
+        auto_standby_guard: AUTO_STANDBY_GUARD.load(Ordering::SeqCst),
         watched_game_id,
         detail,
     }
+}
+
+/// Safely boosts a running game process to HIGH_PRIORITY_CLASS (never REALTIME, so USB/audio stay responsive).
+fn boost_process_priority_high(pid: u32) -> bool {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, SetPriorityClass, HIGH_PRIORITY_CLASS, PROCESS_SET_INFORMATION,
+    };
+    unsafe {
+        let h = OpenProcess(PROCESS_SET_INFORMATION, 0, pid);
+        if h.is_null() {
+            return false;
+        }
+        let ok = SetPriorityClass(h, HIGH_PRIORITY_CLASS) != 0;
+        CloseHandle(h);
+        ok
+    }
+}
+
+pub fn set_session_options(auto_close_hogs: Option<bool>, auto_standby_guard: Option<bool>) -> TimerStatusResponse {
+    if let Some(v) = auto_close_hogs {
+        AUTO_CLOSE_HOGS.store(v, Ordering::SeqCst);
+    }
+    if let Some(v) = auto_standby_guard {
+        AUTO_STANDBY_GUARD.store(v, Ordering::SeqCst);
+    }
+    get_gamemode_status()
 }
 
 pub fn set_auto_watcher(app: AppHandle, enable: bool, game_id: &str) -> TimerStatusResponse {
@@ -131,6 +164,7 @@ pub fn set_auto_watcher(app: AppHandle, enable: bool, game_id: &str) -> TimerSta
         std::thread::spawn(move || {
             let mut game_was_running = false;
             let mut timer_auto_enabled = false;
+            let mut last_standby_purge = std::time::Instant::now() - Duration::from_secs(120);
             let mut sys = System::new();
 
             while WATCHER_ACTIVE.load(Ordering::SeqCst) {
@@ -147,24 +181,48 @@ pub fn set_auto_watcher(app: AppHandle, enable: bool, game_id: &str) -> TimerSta
                     .collect();
 
                 sys.refresh_processes(ProcessesToUpdate::All, false);
-                let running_now = sys.processes().values().any(|p| {
+                let mut matched_pids: Vec<u32> = Vec::new();
+                for (pid, p) in sys.processes() {
                     let n = p.name().to_string_lossy().to_ascii_lowercase();
-                    targets.iter().any(|t| n == *t)
-                });
+                    if targets.iter().any(|t| n == *t) {
+                        matched_pids.push(pid.as_u32());
+                    }
+                }
+                let running_now = !matched_pids.is_empty();
 
                 if running_now && !game_was_running {
                     game_was_running = true;
                     let mut notes = Vec::new();
                     if !TIMER_ACTIVE.load(Ordering::SeqCst) && set_precision_timer(true).is_ok() {
                         timer_auto_enabled = true;
-                        notes.push("0.5 ms timer enabled");
+                        notes.push("0.5 ms timer".to_string());
                     }
-                    if is_elevated() {
+                    let boosted_any = matched_pids.iter().any(|&pid| boost_process_priority_high(pid));
+                    if boosted_any {
+                        notes.push("High CPU priority".to_string());
+                    }
+                    if AUTO_CLOSE_HOGS.load(Ordering::SeqCst) {
+                        let scan = crate::boost::scan_background_hogs(&gid);
+                        let safe_names: Vec<String> = scan
+                            .hogs
+                            .into_iter()
+                            .filter(|h| h.default_check && !h.keep_for_game && !h.is_overlay)
+                            .map(|h| h.name)
+                            .collect();
+                        if !safe_names.is_empty() {
+                            let res = crate::boost::purge_background_hogs(&safe_names);
+                            if res.closed_count > 0 {
+                                notes.push(format!("closed {} safe app(s)", res.closed_count));
+                            }
+                        }
+                    }
+                    if is_elevated() && AUTO_STANDBY_GUARD.load(Ordering::SeqCst) {
                         let _ = crate::toolkit::run_cleaner(crate::toolkit::CleanRunInput {
                             purge_standby: Some(true),
                             clean_caches: Some(false),
                         });
-                        notes.push("Standby RAM purged");
+                        last_standby_purge = std::time::Instant::now();
+                        notes.push("Standby RAM purged".to_string());
                     }
                     let msg = if notes.is_empty() {
                         format!("{} detected — Game Mode active.", profile.short_name)
@@ -179,6 +237,38 @@ pub fn set_auto_watcher(app: AppHandle, enable: bool, game_id: &str) -> TimerSta
                             message: msg,
                         },
                     );
+                } else if running_now && game_was_running {
+                    // Continuous ISLC-style Standby RAM Guard while gaming (60s cooldown)
+                    if is_elevated()
+                        && AUTO_STANDBY_GUARD.load(Ordering::SeqCst)
+                        && last_standby_purge.elapsed() >= Duration::from_secs(60)
+                    {
+                        sys.refresh_memory();
+                        let total = sys.total_memory();
+                        let avail = sys.available_memory();
+                        let threshold = (total / 5).min(4 * 1_073_741_824); // < 4 GB or < 20% free
+                        if total > 0 && avail < threshold {
+                            if let Ok(res) = crate::toolkit::run_cleaner(crate::toolkit::CleanRunInput {
+                                purge_standby: Some(true),
+                                clean_caches: Some(false),
+                            }) {
+                                last_standby_purge = std::time::Instant::now();
+                                if res.standby_freed_mb >= 128.0 {
+                                    let _ = app.emit(
+                                        "gamemode:event",
+                                        GameModeEvent {
+                                            kind: "standby_trimmed".into(),
+                                            game_name: profile.short_name.clone(),
+                                            message: format!(
+                                                "Standby RAM Guard freed {:.0} MB mid-session.",
+                                                res.standby_freed_mb
+                                            ),
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                    }
                 } else if !running_now && game_was_running {
                     game_was_running = false;
                     if timer_auto_enabled {

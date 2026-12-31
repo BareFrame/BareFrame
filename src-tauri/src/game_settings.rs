@@ -114,12 +114,51 @@ fn write_saved_preset(game_id: &str, preset_id: &str) {
     }
 }
 
+/// Reads LastKnownUser=<PUUID> from VALORANT's RiotLocalMachine.ini so we always target the active account first.
+fn read_valorant_last_known_user(config_root: &Path) -> Option<String> {
+    let ini = config_root.join("WindowsClient").join("RiotLocalMachine.ini");
+    let text = fs::read_to_string(ini).ok()?;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some((k, v)) = trimmed.split_once('=') {
+            if k.trim().eq_ignore_ascii_case("LastKnownUser") {
+                let id = v.trim();
+                if !id.is_empty() {
+                    return Some(id.to_lowercase());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn is_valorant_running() -> bool {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::All,
+        true,
+        sysinfo::ProcessRefreshKind::new(),
+    );
+    sys.processes().values().any(|p| {
+        let n = p.name().to_string_lossy().to_lowercase();
+        n == "valorant-win64-shipping.exe" || n == "valorant.exe"
+    })
+}
+
 /// Discovers real local config files for the requested competitive title.
 pub fn discover_config_files(game_id: &str) -> Vec<PathBuf> {
     let mut found = Vec::new();
     match game_id {
         "valorant" => {
             let root = local_appdata().join("VALORANT").join("Saved").join("Config");
+            let active_user = read_valorant_last_known_user(&root);
+
+            // Include machine-wide fallback Config\WindowsClient\GameUserSettings.ini
+            let machine_gus = root.join("WindowsClient").join("GameUserSettings.ini");
+            if machine_gus.is_file() {
+                found.push(machine_gus);
+            }
+
             if let Ok(entries) = fs::read_dir(&root) {
                 for entry in entries.flatten() {
                     let p = entry.path();
@@ -135,11 +174,21 @@ pub fn discover_config_files(game_id: &str) -> Vec<PathBuf> {
                     }
                 }
             }
-            // Sort newest modified first so catalog reads the user's active account
+            // Prioritize active LastKnownUser account first, then newest modified
             found.sort_by(|a, b| {
-                let ma = fs::metadata(a).and_then(|m| m.modified()).ok();
-                let mb = fs::metadata(b).and_then(|m| m.modified()).ok();
-                mb.cmp(&ma)
+                let a_active = active_user
+                    .as_deref()
+                    .map(|u| a.to_string_lossy().to_lowercase().contains(u))
+                    .unwrap_or(false);
+                let b_active = active_user
+                    .as_deref()
+                    .map(|u| b.to_string_lossy().to_lowercase().contains(u))
+                    .unwrap_or(false);
+                b_active.cmp(&a_active).then_with(|| {
+                    let ma = fs::metadata(a).and_then(|m| m.modified()).ok();
+                    let mb = fs::metadata(b).and_then(|m| m.modified()).ok();
+                    mb.cmp(&ma)
+                })
             });
         }
         "cs2" => {
@@ -446,6 +495,69 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
             options: vec![opt("False", "Off"), opt("True", "On")],
             current_value: None,
         },
+        GameSettingField {
+            key: "EAresIntSettingName::PlayerPerfShowFrameRate".into(),
+            section: "Settings".into(),
+            label: "Client FPS Stat".into(),
+            category: "Stats".into(),
+            description: "Displays live Client FPS in-game (Text Only is standard across VCT pros).".into(),
+            options: vec![opt("0", "Hide"), opt("1", "Text Only"), opt("2", "Graph Only"), opt("3", "Show Both")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::PlayerPerfShowPacketLossPercentage".into(),
+            section: "Settings".into(),
+            label: "Packet Loss Stat".into(),
+            category: "Stats".into(),
+            description: "Displays live packet loss percentage so you immediately spot network spikes.".into(),
+            options: vec![opt("0", "Hide"), opt("1", "Text Only"), opt("2", "Graph Only"), opt("3", "Show Both")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::PlayerPerfShowFiringErrors".into(),
+            section: "Settings".into(),
+            label: "Shooting Error Graph".into(),
+            category: "Stats".into(),
+            description: "Shows movement vs recoil error bars when firing to verify clean counter-strafing.".into(),
+            options: vec![opt("0", "Hide"), opt("1", "Text Only"), opt("2", "Graph Only"), opt("3", "Show Both")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresIntSettingName::PlayerPerfShowNetworkRTT".into(),
+            section: "Settings".into(),
+            label: "Network RTT Stat".into(),
+            category: "Stats".into(),
+            description: "Displays real-time round-trip server ping (ms) in the HUD.".into(),
+            options: vec![opt("0", "Hide"), opt("1", "Text Only"), opt("2", "Graph Only"), opt("3", "Show Both")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresBoolSettingName::EnableInstabilityIndicators".into(),
+            section: "Settings".into(),
+            label: "Instability Indicators".into(),
+            category: "Stats".into(),
+            description: "Shows network/FPS warning icons in the corner during instability.".into(),
+            options: vec![opt("False", "Off"), opt("True", "On")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresBoolSettingName::LimitFramerateInMenu".into(),
+            section: "Settings".into(),
+            label: "Limit FPS in Menus".into(),
+            category: "Display".into(),
+            description: "Off keeps menus snappy; On reduces idle GPU fan noise while queuing.".into(),
+            options: vec![opt("False", "Off"), opt("True", "On")],
+            current_value: None,
+        },
+        GameSettingField {
+            key: "EAresBoolSettingName::LimitFramerateOnBattery".into(),
+            section: "Settings".into(),
+            label: "Limit FPS on Battery".into(),
+            category: "Display".into(),
+            description: "Keep Off to avoid accidental FPS throttling on gaming laptops.".into(),
+            options: vec![opt("False", "Off"), opt("True", "On")],
+            current_value: None,
+        },
     ];
 
     let presets = vec![
@@ -454,7 +566,7 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
             name: "Performance".into(),
             tag: "Max FPS".into(),
             badge_class: "pill-red".into(),
-            summary: "Fullscreen, V-Sync Off, Reflex On + Boost, and all RiotUserSettings.ini graphics set to Low.".into(),
+            summary: "Fullscreen, V-Sync Off, Reflex On + Boost, all graphics Low, and clean pro HUD stats.".into(),
             values: map_of(&[
                 ("PreferredFullscreenMode", "0"), ("bUseVSync", "False"),
                 ("EAresIntSettingName::NvidiaReflexLowLatencySetting", "2"),
@@ -464,6 +576,13 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
                 ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
                 ("EAresIntSettingName::BloomQuality", "0"), ("EAresBoolSettingName::DisableDistortion", "True"),
                 ("EAresBoolSettingName::ShadowsEnabled", "False"),
+                ("EAresIntSettingName::PlayerPerfShowFrameRate", "1"),
+                ("EAresIntSettingName::PlayerPerfShowPacketLossPercentage", "1"),
+                ("EAresIntSettingName::PlayerPerfShowFiringErrors", "1"),
+                ("EAresIntSettingName::PlayerPerfShowNetworkRTT", "1"),
+                ("EAresBoolSettingName::EnableInstabilityIndicators", "False"),
+                ("EAresBoolSettingName::LimitFramerateInMenu", "False"),
+                ("EAresBoolSettingName::LimitFramerateOnBattery", "False"),
             ]),
         },
         GameSettingsPreset {
@@ -481,6 +600,13 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
                 ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
                 ("EAresIntSettingName::BloomQuality", "0"), ("EAresBoolSettingName::DisableDistortion", "True"),
                 ("EAresBoolSettingName::ShadowsEnabled", "False"),
+                ("EAresIntSettingName::PlayerPerfShowFrameRate", "1"),
+                ("EAresIntSettingName::PlayerPerfShowPacketLossPercentage", "1"),
+                ("EAresIntSettingName::PlayerPerfShowFiringErrors", "1"),
+                ("EAresIntSettingName::PlayerPerfShowNetworkRTT", "1"),
+                ("EAresBoolSettingName::EnableInstabilityIndicators", "False"),
+                ("EAresBoolSettingName::LimitFramerateInMenu", "False"),
+                ("EAresBoolSettingName::LimitFramerateOnBattery", "False"),
             ]),
         },
         GameSettingsPreset {
@@ -498,6 +624,13 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
                 ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
                 ("EAresIntSettingName::BloomQuality", "0"), ("EAresBoolSettingName::DisableDistortion", "True"),
                 ("EAresBoolSettingName::ShadowsEnabled", "False"),
+                ("EAresIntSettingName::PlayerPerfShowFrameRate", "1"),
+                ("EAresIntSettingName::PlayerPerfShowPacketLossPercentage", "0"),
+                ("EAresIntSettingName::PlayerPerfShowFiringErrors", "0"),
+                ("EAresIntSettingName::PlayerPerfShowNetworkRTT", "1"),
+                ("EAresBoolSettingName::EnableInstabilityIndicators", "False"),
+                ("EAresBoolSettingName::LimitFramerateInMenu", "False"),
+                ("EAresBoolSettingName::LimitFramerateOnBattery", "False"),
             ]),
         },
         GameSettingsPreset {
@@ -515,6 +648,13 @@ fn valorant_spec() -> (&'static str, &'static str, &'static str, Vec<GameSetting
                 ("EAresBoolSettingName::VignetteEnabled", "False"), ("EAresBoolSettingName::ImproveClarity", "False"),
                 ("EAresIntSettingName::BloomQuality", "1"), ("EAresBoolSettingName::DisableDistortion", "False"),
                 ("EAresBoolSettingName::ShadowsEnabled", "True"),
+                ("EAresIntSettingName::PlayerPerfShowFrameRate", "0"),
+                ("EAresIntSettingName::PlayerPerfShowPacketLossPercentage", "0"),
+                ("EAresIntSettingName::PlayerPerfShowFiringErrors", "0"),
+                ("EAresIntSettingName::PlayerPerfShowNetworkRTT", "0"),
+                ("EAresBoolSettingName::EnableInstabilityIndicators", "True"),
+                ("EAresBoolSettingName::LimitFramerateInMenu", "False"),
+                ("EAresBoolSettingName::LimitFramerateOnBattery", "True"),
             ]),
         },
     ];
@@ -1551,6 +1691,10 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
         }
     }
 
+    if game_id == "valorant" && is_valorant_running() {
+        return Err("VALORANT is currently running. Close VALORANT first so Riot doesn't overwrite your new settings on exit.".into());
+    }
+
     // Validate submitted keys against the game's allowed field catalog
     let mut allowed: HashMap<&str, &GameSettingField> = HashMap::new();
     for f in &catalog.fields {
@@ -1603,15 +1747,13 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
                 .map(|s| s.eq_ignore_ascii_case("RiotUserSettings.ini"))
                 .unwrap_or(false);
             if is_riot_ini {
-                let mut riot_updates: Vec<(String, String, String)> = clean_updates
+                // Only write local graphics/perf Settings keys; roaming keys like SavedCrosshairProfileData
+                // are overwritten by Riot's cloud sync on login, so crosshairs are copied to clipboard instead.
+                let riot_updates: Vec<(String, String, String)> = clean_updates
                     .iter()
                     .filter(|(sec, _, _)| sec.eq_ignore_ascii_case("Settings"))
                     .cloned()
                     .collect();
-                if let Some(ref xhair_code) = input.crosshair_code {
-                    let pname = input.profile_name.as_deref().unwrap_or("Pro");
-                    riot_updates.extend(build_valorant_crosshair_ini_updates(&original, xhair_code, pname));
-                }
                 if riot_updates.is_empty() {
                     continue;
                 }
@@ -1622,7 +1764,7 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
                     .filter(|(sec, _, _)| !sec.eq_ignore_ascii_case("Settings"))
                     .cloned()
                     .collect();
-                // Keep LastConfirmedFullscreenMode in sync with PreferredFullscreenMode
+                // Keep LastConfirmedFullscreenMode & FullscreenMode in sync with PreferredFullscreenMode
                 if let Some((_, _, mode_val)) = gus_updates
                     .iter()
                     .find(|(_, k, _)| k == "PreferredFullscreenMode")
@@ -1631,6 +1773,11 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
                     gus_updates.push((
                         "/Script/ShooterGame.ShooterGameUserSettings".into(),
                         "LastConfirmedFullscreenMode".into(),
+                        mode_val.clone(),
+                    ));
+                    gus_updates.push((
+                        "/Script/ShooterGame.ShooterGameUserSettings".into(),
+                        "FullscreenMode".into(),
                         mode_val,
                     ));
                 }
@@ -1663,6 +1810,152 @@ pub fn apply_game_settings(input: ApplyGameSettingsInput) -> Result<ApplyGameSet
             if files_updated == 1 { "" } else { "s" }
         ),
     })
+}
+
+/// Applies the user's Target FPS directly as a clean in-game framerate cap without touching other settings.
+pub fn apply_game_fps_cap(game_id: &str, target_fps: u32) -> Result<ApplyGameSettingsResponse, String> {
+    let clamped = target_fps.clamp(60, 720);
+    let target_game = if game_id == "all" { "valorant" } else { game_id };
+    let files = discover_config_files(target_game);
+    if files.is_empty() {
+        return Err(format!("No local config files found for {}. Launch the game once first.", target_game));
+    }
+    if target_game == "valorant" && is_valorant_running() {
+        return Err("VALORANT is currently running. Close VALORANT first so Riot doesn't overwrite your FPS cap on exit.".into());
+    }
+
+    let stamp = Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let snap_dir = backup_root().join(format!("game-fpscap-{}-{}", target_game, stamp));
+    for (idx, f) in files.iter().enumerate() {
+        backup_file(f, &snap_dir, idx);
+    }
+
+    let mut files_updated = 0usize;
+    for target in &files {
+        let original = fs::read_to_string(target).unwrap_or_default();
+        let fname = target.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let patched = match target_game {
+            "valorant" => {
+                if fname.eq_ignore_ascii_case("RiotUserSettings.ini") {
+                    let updates = vec![
+                        ("Settings".into(), "EAresBoolSettingName::LimitFramerateAlways".into(), "True".into()),
+                        ("Settings".into(), "EAresFloatSettingName::MaxFramerateAlways".into(), clamped.to_string()),
+                    ];
+                    patch_ini_content(&original, &updates)
+                } else {
+                    let updates = vec![(
+                        "/Script/ShooterGame.ShooterGameUserSettings".into(),
+                        "FrameRateLimit".into(),
+                        format!("{}.000000", clamped),
+                    )];
+                    patch_ini_content(&original, &updates)
+                }
+            }
+            "fortnite" => {
+                let updates = vec![(
+                    "/Script/FortniteGame.FortGameUserSettings".into(),
+                    "FrameRateLimit".into(),
+                    format!("{}.000000", clamped),
+                )];
+                patch_ini_content(&original, &updates)
+            }
+            "r6" => {
+                let updates = vec![("DISPLAY_SETTINGS".into(), "FPSLimit".into(), clamped.to_string())];
+                patch_ini_content(&original, &updates)
+            }
+            _ => {
+                return Err(format!("In-game FPS cap sync is currently supported for VALORANT, Fortnite, and R6 Siege (not {}).", target_game));
+            }
+        };
+        fs::write(target, patched).map_err(|e| format!("Failed writing {}: {}", target.display(), e))?;
+        files_updated += 1;
+    }
+
+    Ok(ApplyGameSettingsResponse {
+        game_id: target_game.to_string(),
+        applied_count: 1,
+        files_updated,
+        backup_dir: snap_dir.to_string_lossy().to_string(),
+        active_preset_id: format!("fps-cap-{}", clamped),
+        message: format!(
+            "Locked {} in-game FPS cap to {} FPS across {} file{}.",
+            target_game.to_uppercase(),
+            clamped,
+            files_updated,
+            if files_updated == 1 { "" } else { "s" }
+        ),
+    })
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ValorantCloudSnapshot {
+    pub found: bool,
+    pub enemy_highlight: String,
+    pub color_blind_mode: i32,
+    pub minimap_rotates: bool,
+    pub minimap_centered: bool,
+    pub show_bullet_tracers: bool,
+    pub show_blood: bool,
+    pub mouse_sensitivity: Option<f64>,
+    pub crosshair_profile_name: Option<String>,
+}
+
+/// Read-only scan of the active VALORANT account's RiotUserSettings.ini cloud-synced fields
+/// for the Smart Diff checklist (never modifies cloud keys or calls Riot APIs).
+pub fn read_valorant_cloud_snapshot() -> ValorantCloudSnapshot {
+    let files = discover_config_files("valorant");
+    let riot_ini = files.into_iter().find(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .map(|s| s.eq_ignore_ascii_case("RiotUserSettings.ini"))
+            .unwrap_or(false)
+    });
+    let Some(path) = riot_ini else {
+        return ValorantCloudSnapshot {
+            found: false,
+            enemy_highlight: "Unknown".into(),
+            color_blind_mode: -1,
+            minimap_rotates: true,
+            minimap_centered: true,
+            show_bullet_tracers: true,
+            show_blood: true,
+            mouse_sensitivity: None,
+            crosshair_profile_name: None,
+        };
+    };
+    let text = fs::read_to_string(&path).unwrap_or_default();
+    let vals = parse_ini_values(&text);
+    let cb: i32 = vals
+        .get("EAresIntSettingName::ColorBlindMode")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let enemy_highlight = match cb {
+        1 => "Purple (Protanopia)".into(),
+        2 => "Yellow (Deuteranopia)".into(),
+        3 => "Yellow (Tritanopia)".into(),
+        _ => "Red (Default)".into(),
+    };
+    let parse_bool = |k: &str, def: bool| -> bool {
+        vals.get(k)
+            .map(|v| v.eq_ignore_ascii_case("true"))
+            .unwrap_or(def)
+    };
+    ValorantCloudSnapshot {
+        found: true,
+        enemy_highlight,
+        color_blind_mode: cb,
+        minimap_rotates: parse_bool("EAresBoolSettingName::MinimapRotates", true),
+        minimap_centered: parse_bool("EAresBoolSettingName::MinimapTranslates", true),
+        show_bullet_tracers: parse_bool("EAresBoolSettingName::ShowBulletTracers", true),
+        show_blood: parse_bool("EAresBoolSettingName::ShowBlood", true),
+        mouse_sensitivity: vals
+            .get("EAresFloatSettingName::MouseSensitivity")
+            .and_then(|v| v.parse::<f64>().ok()),
+        crosshair_profile_name: vals
+            .get("EAresStringSettingName::CrosshairProfileName")
+            .cloned(),
+    }
 }
 
 #[cfg(test)]

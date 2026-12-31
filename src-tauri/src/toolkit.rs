@@ -41,13 +41,23 @@ pub struct CleanRunResponse {
 
 fn cache_target_dirs() -> Vec<PathBuf> {
     let local = local_appdata();
+    let local_low = local
+        .parent()
+        .map(|p| p.join("LocalLow"))
+        .unwrap_or_else(|| local.clone());
     let mut dirs = vec![
         env::temp_dir(),
         local.join("D3DSCache"),
         local.join("NVIDIA").join("DXCache"),
         local.join("NVIDIA").join("GLCache"),
+        local_low.join("NVIDIA").join("PerDriverVersion").join("DXCache"),
         local.join("AMD").join("DxCache"),
         local.join("AMD").join("DxcCache"),
+        local.join("AMD").join("VkCache"),
+        local.join("AMD").join("GLCache"),
+        local_low.join("Intel").join("ShaderCache"),
+        local.join("VALORANT").join("Saved").join("Shaders"),
+        local.join("FortniteGame").join("Saved").join("Shaders"),
         local.join("CrashDumps"),
     ];
     let win_temp = PathBuf::from(r"C:\Windows\Temp");

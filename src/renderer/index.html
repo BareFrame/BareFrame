@@ -41,18 +41,25 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="sidebar-top">
-        <button id="btn-switch-game" class="game-switcher-btn" type="button" title="Select active game profile">
-          <div class="game-switcher-meta">
-            <span class="game-switcher-label">Game profile</span>
-            <span id="sidebar-game-name" class="game-switcher-name">All games</span>
-          </div>
-          <span class="game-switcher-action">Change</span>
-        </button>
+        <div class="sidebar-top-row">
+          <button id="btn-switch-game" class="game-switcher-btn" type="button" title="Select active game profile">
+            <div class="game-switcher-meta">
+              <span class="game-switcher-label">Game profile</span>
+              <span id="sidebar-game-name" class="game-switcher-name">All games</span>
+            </div>
+            <span class="game-switcher-action">Change</span>
+          </button>
+          <button id="btn-sidebar-collapse" class="btn-sidebar-collapse" type="button" title="Compact sidebar (icons only)" aria-label="Toggle compact sidebar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+        </div>
 
         <nav class="nav-list" id="sidebar-nav" aria-label="Primary navigation">
           <div id="nav-active-pill" class="nav-active-pill" aria-hidden="true"></div>
 
-          <button class="nav-item active" data-tab="overview" type="button">
+          <button class="nav-item active" data-tab="overview" type="button" title="Home">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="6" height="6" rx="1.5" />
               <rect x="11" y="3" width="6" height="6" rx="1.5" />
@@ -62,7 +69,7 @@
             <span>Home</span>
           </button>
 
-          <button class="nav-item" data-tab="tweaks" type="button">
+          <button class="nav-item" data-tab="tweaks" type="button" title="Performance">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="4" y1="6" x2="16" y2="6" />
               <circle cx="8" cy="6" r="2" fill="#ffffff" />
@@ -73,7 +80,7 @@
             <span id="nav-tweaks-badge" class="nav-badge">—</span>
           </button>
 
-          <button class="nav-item" data-tab="gamesettings" type="button">
+          <button class="nav-item" data-tab="gamesettings" type="button" title="In-game settings">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="2.5" y="6" width="15" height="9" rx="3" />
               <line x1="6.5" y1="8.7" x2="6.5" y2="12.3" />
@@ -84,14 +91,14 @@
             <span id="nav-gamesettings-label">In-game settings</span>
           </button>
 
-          <button class="nav-item" data-tab="boost" type="button">
+          <button class="nav-item" data-tab="boost" type="button" title="Background apps">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="6 4 16 10 6 16 6 4" />
             </svg>
             <span>Background apps</span>
           </button>
 
-          <button class="nav-item" data-tab="network" type="button">
+          <button class="nav-item" data-tab="network" type="button" title="Network">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="10" cy="10" r="7" />
               <ellipse cx="10" cy="10" rx="3.2" ry="7" />
@@ -100,14 +107,14 @@
             <span>Network</span>
           </button>
 
-          <button class="nav-item" data-tab="throttle" type="button">
+          <button class="nav-item" data-tab="throttle" type="button" title="Stress &amp; statistics">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="2.5 12 6 12 8.5 5 11.5 15 14 10 17.5 10" />
             </svg>
             <span>Stress &amp; statistics</span>
           </button>
 
-          <button class="nav-item" data-tab="gpu3d" type="button">
+          <button class="nav-item" data-tab="gpu3d" type="button" title="3D graphics">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="10 3 17 7 10 11 3 7 10 3" />
               <polyline points="3 11 10 15 17 11" />
@@ -146,7 +153,7 @@
         <div class="panel-header">
           <div>
             <h1 id="overview-title">Home</h1>
-            <p id="overview-subtitle" class="subtitle">39 safe, reversible optimizations for Windows, network &amp; GPU</p>
+            <p id="overview-subtitle" class="subtitle">45 safe, reversible optimizations for Windows, network &amp; GPU</p>
           </div>
           <div class="header-actions">
             <button id="btn-rescan" class="btn-icon-subtle" type="button" title="Re-scan PC (auto-scans on launch)" aria-label="Re-scan PC">
@@ -185,7 +192,7 @@
             </div>
             <div class="score-meta-block">
               <div id="score-verdict" class="score-verdict">Checking system…</div>
-              <div id="score-sub" class="score-sub">Auditing 39 system, network &amp; GPU settings</div>
+              <div id="score-sub" class="score-sub">Auditing 45 system, network &amp; GPU settings</div>
             </div>
           </div>
 
@@ -200,11 +207,14 @@
                   <label class="target-fps-label" for="overview-fps-slider">Target FPS</label>
                   <span id="overview-fps-value" class="pill-ok mono tabular">240 FPS</span>
                 </div>
-                <input id="overview-fps-slider" class="fps-slider" type="range" min="0" max="8" step="1" value="4" />
+                <input id="overview-fps-slider" class="fps-slider" type="range" min="60" max="720" step="1" value="240" />
                 <div class="target-fps-ticks mono tabular">
                   <span>60</span><span>144</span><span>240</span><span>360</span><span>540</span><span>720</span>
                 </div>
-                <div id="overview-fps-hint" class="target-fps-hint">Detecting your monitor refresh rate…</div>
+                <div class="target-fps-footer-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
+                  <div id="overview-fps-hint" class="target-fps-hint" style="margin-top:0;">Detecting your monitor refresh rate…</div>
+                  <button id="btn-apply-fps-cap" class="btn-ghost btn-sm" type="button" style="white-space:nowrap;">Set 240 FPS cap</button>
+                </div>
               </div>
               <label id="hero-vbs-wrap" class="hero-vbs-toggle" for="chk-hero-vbs">
                 <div>
@@ -220,7 +230,7 @@
                 </span>
               </label>
               <div class="hero-btn-row">
-                <button id="btn-hero-optimize" class="btn-hero-big" type="button">Apply recommended (35)</button>
+                <button id="btn-hero-optimize" class="btn-hero-big" type="button">Apply recommended (40)</button>
                 <button id="btn-hero-revert" class="btn-danger-outline" type="button">Restore defaults</button>
               </div>
             </div>
@@ -323,12 +333,12 @@
         <div class="panel-header">
           <div>
             <h1>Performance</h1>
-            <p class="subtitle">39 safe, reversible tweaks grouped by category</p>
+            <p class="subtitle">45 safe, reversible tweaks grouped by category</p>
           </div>
           <div class="header-actions">
-            <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (35)</button>
+            <button id="btn-select-safe" class="btn-ghost" type="button">Recommended (40)</button>
             <button id="btn-revert-all" class="btn-danger-outline" type="button">Restore defaults</button>
-            <button id="btn-apply-tweaks" class="btn-primary" type="button">Apply selected (35)</button>
+            <button id="btn-apply-tweaks" class="btn-primary" type="button">Apply selected (40)</button>
           </div>
         </div>
 
@@ -342,10 +352,10 @@
               </svg>
               <input id="tweak-search-input" class="search-input" type="search" placeholder="Search tweaks…" autocomplete="off" aria-label="Search performance tweaks" />
             </div>
-            <span id="tweak-filter-summary" class="explorer-count mono tabular">39 tweaks</span>
+            <span id="tweak-filter-summary" class="explorer-count mono tabular">45 tweaks</span>
           </div>
           <div id="tweak-filter-chips" class="explorer-chips" role="tablist" aria-label="Filter tweaks by group">
-            <button type="button" class="filter-chip active" data-group="ALL">All (39)</button>
+            <button type="button" class="filter-chip active" data-group="ALL">All (45)</button>
             <button type="button" class="filter-chip" data-group="CPU &amp; power">CPU &amp; power</button>
             <button type="button" class="filter-chip" data-group="Input &amp; USB">Input &amp; USB</button>
             <button type="button" class="filter-chip" data-group="Hardware &amp; network">Hardware &amp; network</button>
@@ -556,6 +566,16 @@
             </div>
 
             <div id="gs-pro-profiles-grid" class="pro-profiles-grid gs-pro-single"></div>
+
+            <div id="pro-apply-progress" class="pro-apply-progress hidden" aria-live="polite">
+              <div class="pro-apply-progress-top">
+                <span id="pro-apply-progress-label">Applying profile…</span>
+                <span id="pro-apply-progress-pct" class="mono tabular">0%</span>
+              </div>
+              <div class="pro-apply-track"><div id="pro-apply-fill" class="pro-apply-fill"></div></div>
+            </div>
+
+            <div id="val-smart-diff-box" class="val-smart-diff-box hidden"></div>
           </div>
         </div>
       </section>
@@ -858,6 +878,7 @@
           <div class="header-actions">
             <button id="btn-scan-hogs" class="btn-secondary" type="button">Refresh</button>
             <button id="btn-boost-standby" class="btn-ghost" type="button">Purge standby RAM</button>
+            <button id="btn-boost-shaders" class="btn-ghost" type="button">Clean shader caches</button>
             <button id="btn-purge-hogs" class="btn-primary" type="button">Close selected</button>
             <button id="btn-launch-val" class="btn-secondary" type="button">Launch game</button>
           </div>
@@ -887,10 +908,30 @@
               <label class="gm-toggle-row" for="chk-gm-watcher">
                 <div>
                   <div class="gm-toggle-title">Auto Game-Launch Mode</div>
-                  <div class="gm-toggle-sub">Automatically enables 0.5 ms timer &amp; purges Standby RAM when your game starts, then restores on exit</div>
+                  <div class="gm-toggle-sub">Automatically enables 0.5 ms timer, High CPU priority &amp; Standby RAM boost when your game starts</div>
                 </div>
                 <span class="apple-switch">
                   <input type="checkbox" id="chk-gm-watcher" />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+              </label>
+              <label class="gm-toggle-row" for="chk-gm-standby-guard">
+                <div>
+                  <div class="gm-toggle-title">Standby RAM Guard (ISLC)</div>
+                  <div class="gm-toggle-sub">Auto-purges Standby RAM mid-session whenever free RAM dips below 4 GB</div>
+                </div>
+                <span class="apple-switch">
+                  <input type="checkbox" id="chk-gm-standby-guard" checked />
+                  <span class="switch-track"><span class="switch-thumb"></span></span>
+                </span>
+              </label>
+              <label class="gm-toggle-row" for="chk-gm-auto-close">
+                <div>
+                  <div class="gm-toggle-title">Auto-close safe apps on launch</div>
+                  <div class="gm-toggle-sub">Automatically closes recommended safe background apps when your game launches</div>
+                </div>
+                <span class="apple-switch">
+                  <input type="checkbox" id="chk-gm-auto-close" />
                   <span class="switch-track"><span class="switch-thumb"></span></span>
                 </span>
               </label>
@@ -1192,7 +1233,7 @@
           <label class="target-fps-label" for="picker-fps-slider">What's your target FPS for this game?</label>
           <span id="picker-fps-value" class="pill-ok mono tabular">240 FPS</span>
         </div>
-        <input id="picker-fps-slider" class="fps-slider" type="range" min="0" max="8" step="1" value="4" />
+        <input id="picker-fps-slider" class="fps-slider" type="range" min="60" max="720" step="1" value="240" />
         <div class="target-fps-ticks mono tabular">
           <span>60</span><span>144</span><span>240</span><span>360</span><span>540</span><span>720</span>
         </div>

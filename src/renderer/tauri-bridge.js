@@ -89,6 +89,9 @@
     getGameSettingsCatalog: (gameId) =>
       call('game_settings_catalog', { gameId: gameId || 'valorant' }),
     applyGameSettings: (opts) => call('game_settings_apply', { opts: opts || {} }),
+    applyGameFpsCap: (gameId, targetFps) =>
+      call('game_settings_apply_fps_cap', { gameId: gameId || 'valorant', targetFps: Number(targetFps) || 240 }),
+    getValorantCloudSnapshot: () => call('game_settings_val_cloud_snapshot'),
 
     getBiosGuide: (vendor, model) => call('bios_guide', { vendor: vendor || '', model: model || '' }),
     rebootToBios: () => call('bios_reboot'),
@@ -117,6 +120,11 @@
     setPrecisionTimer: (enable) => call('gamemode_timer_set', { enable: Boolean(enable) }),
     setAutoWatcher: (enable, gameId) =>
       call('gamemode_watcher_set', { enable: Boolean(enable), gameId: gameId || 'valorant' }),
+    setGameModeOptions: (opts) =>
+      call('gamemode_set_options', {
+        autoCloseHogs: typeof opts?.autoCloseHogs === 'boolean' ? opts.autoCloseHogs : null,
+        autoStandbyGuard: typeof opts?.autoStandbyGuard === 'boolean' ? opts.autoStandbyGuard : null,
+      }),
     scanGpuOverlays: () => call('gamemode_overlays'),
     onGameModeEvent: (cb) => bindEvent('gamemode:event', cb),
 

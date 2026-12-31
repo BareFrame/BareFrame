@@ -2510,8 +2510,8 @@ details[open] > summary .expand-symbol { color: var(--blue-text); }
    -------------------------------------------------------------------------- */
 .gs-split-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 14px;
   align-items: start;
 }
 
@@ -2973,6 +2973,166 @@ details[open] > summary .expand-symbol { color: var(--blue-text); }
   color: inherit;
   font: inherit;
   width: 100%;
+}
+.pro-region-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.pro-region-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.pro-region-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+}
+.pro-region-btn.active {
+  background: rgba(249, 106, 27, 0.14);
+  border-color: rgba(249, 106, 27, 0.45);
+  color: #ffb085;
+}
+.pro-region-count {
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+/* Collapsible Icon-Only Sidebar */
+.sidebar {
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), padding 200ms ease;
+}
+.sidebar-top-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sidebar-top-row .game-switcher-btn {
+  flex: 1;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.btn-sidebar-collapse {
+  width: 30px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid var(--separator);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--label-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.2s ease;
+}
+.btn-sidebar-collapse:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--label-primary);
+}
+body.sidebar-collapsed .sidebar {
+  width: 64px;
+  padding: 14px 8px;
+}
+body.sidebar-collapsed .sidebar-top-row {
+  justify-content: center;
+}
+body.sidebar-collapsed .sidebar-top-row .game-switcher-btn,
+body.sidebar-collapsed .nav-item > span,
+body.sidebar-collapsed .account-pill-text,
+body.sidebar-collapsed .sidebar-footer-btns,
+body.sidebar-collapsed .sidebar-meta {
+  display: none !important;
+}
+body.sidebar-collapsed .btn-sidebar-collapse {
+  width: 44px;
+  height: 36px;
+}
+body.sidebar-collapsed .btn-sidebar-collapse svg {
+  transform: rotate(180deg);
+}
+body.sidebar-collapsed .nav-item {
+  justify-content: center;
+  padding: 10px 0;
+}
+body.sidebar-collapsed .account-pill-btn {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+/* Pro Profile Apply Progress Bar & VALORANT Smart Diff Checklist */
+.pro-apply-progress {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(18, 24, 34, 0.85);
+  border: 1px solid var(--separator);
+}
+.pro-apply-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-secondary);
+  margin-bottom: 6px;
+}
+.pro-apply-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.pro-apply-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff6a2b 0%, #f59e0b 40%, #38bdf8 78%, #2563eb 100%);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.val-smart-diff-box {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: rgba(18, 24, 34, 0.72);
+  border: 1px solid var(--separator-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.val-smart-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.val-smart-diff-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+.val-smart-diff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+}
+.val-smart-diff-meta {
+  color: var(--label-secondary);
+  font-size: 11.5px;
 }
 .pro-team-back-row {
   grid-column: 1 / -1;

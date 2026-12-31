@@ -48,6 +48,7 @@ pub struct AuditStatus {
     pub cpu_idle_states: bool,
     pub audio_mmcss_lowlat: bool,
     pub cpu_pcore_pin: bool,
+    pub fast_startup_off: bool,
     pub audio_apo_disable: bool,
     // 2. Input & USB
     pub raw_mouse_input: bool,
@@ -75,12 +76,17 @@ pub struct AuditStatus {
     pub nvidia_app_filters: bool,
     pub nvidia_shader_cache: bool,
     pub vrr_autohdr_opt: bool,
+    pub game_focus_dnd: bool,
+    pub gamedvr_policy_off: bool,
+    pub amd_ulps_off: bool,
     pub mpo_toggle: bool,
     pub nvidia_pstate: bool,
     // 5. Windows debloat
     pub edge_webview_bloat: bool,
     pub win11_ai_widgets: bool,
     pub app_hw_accel_guard: bool,
+    pub bg_maintenance_off: bool,
+    pub search_indexing_off: bool,
     pub extra_services: bool,
     // 6. Memory & security
     pub memory_services: bool,
@@ -903,6 +909,52 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         .and_then(|k| k.get_value::<u32, _>("AppHwAccelGuard").ok())
         .unwrap_or(0)
         == 1;
+    let fast_startup_off_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\Session Manager\Power")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("HiberbootEnabled").ok())
+        .unwrap_or(1)
+        == 0;
+    let game_focus_dnd_ok = hkcu
+        .open_subkey(r"System\GameConfigStore")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("GameDVR_DXGIHonorFSEWindowsCompatible").ok())
+        .unwrap_or(0)
+        == 1
+        && hkcu
+            .open_subkey(r"SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("HistoricalCaptureEnabled").ok())
+            .unwrap_or(1)
+            == 0;
+    let gamedvr_policy_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\GameDVR")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("AllowGameDVR").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let amd_ulps_off_ok = {
+        let mut any_ulps_on = false;
+        if let Ok(cls) = hklm.open_subkey(r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}") {
+            for sub_name in cls.enum_keys().flatten() {
+                if sub_name.len() == 4 && sub_name.chars().all(|c| c.is_ascii_digit()) {
+                    if let Ok(sk) = cls.open_subkey(&sub_name) {
+                        if sk.get_value::<u32, _>("EnableUlps").ok() == Some(1) {
+                            any_ulps_on = true;
+                        }
+                    }
+                }
+            }
+        }
+        !any_ulps_on
+    };
+    let bg_maintenance_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("MaintenanceDisabled").ok())
+        .unwrap_or(0)
+        == 1;
+    let search_indexing_off_ok = service_start_label(&hklm, "WSearch") == "Disabled";
 
     let status = AuditStatus {
         mmcss_scheduler: mmcss_ok,
@@ -911,6 +963,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         cpu_idle_states: cpu_idle_ok,
         audio_mmcss_lowlat: audio_mmcss_ok,
         cpu_pcore_pin: cpu_pcore_pin_ok,
+        fast_startup_off: fast_startup_off_ok,
         audio_apo_disable: audio_apo_disable_ok,
         raw_mouse_input: raw_mouse_ok,
         hid_queue_size: hid_queue_ok,
@@ -935,11 +988,16 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         nvidia_app_filters: nvidia_app_filters_ok,
         nvidia_shader_cache: nvidia_shader_cache_ok,
         vrr_autohdr_opt: vrr_autohdr_opt_ok,
+        game_focus_dnd: game_focus_dnd_ok,
+        gamedvr_policy_off: gamedvr_policy_off_ok,
+        amd_ulps_off: amd_ulps_off_ok,
         mpo_toggle: mpo_off,
         nvidia_pstate: nvidia_pstate_locked,
         edge_webview_bloat: edge_bloat_ok,
         win11_ai_widgets: win11_debloat_ok,
         app_hw_accel_guard: app_hw_accel_guard_ok,
+        bg_maintenance_off: bg_maintenance_off_ok,
+        search_indexing_off: search_indexing_off_ok,
         extra_services: extra_services_ok,
         memory_services: services_ok,
         defender_exclusions: def_ok,
@@ -1095,7 +1153,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
 /// Computes an impact-weighted optimization score (0-100).
 /// High-impact FPS/latency tweaks carry 5x weight, medium-impact carry 3x, low-impact polish carry 1x.
 pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) -> i32 {
-    let weighted_defaults: [(bool, i32); 35] = [
+    let weighted_defaults: [(bool, i32); 40] = [
         // High-impact FPS, frame-pacing, input & network latency (weight = 5)
         (status.mmcss_scheduler, 5),
         (status.kernel_timer, 5),
@@ -1128,6 +1186,11 @@ pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) ->
         (status.game_config, 3),
         (status.vrr_autohdr_opt, 3),
         (status.app_hw_accel_guard, 3),
+        (status.fast_startup_off, 3),
+        (status.game_focus_dnd, 3),
+        (status.gamedvr_policy_off, 5),
+        (status.amd_ulps_off, 3),
+        (status.bg_maintenance_off, 3),
         (status.memory_services, 3),
         (status.defender_exclusions, 3),
         // Low-impact polish / debloat (weight = 1)
@@ -1153,7 +1216,7 @@ pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) ->
     if status.baremetal_vbs {
         score += 10;
     }
-    for opt in [status.mpo_toggle, status.nvidia_pstate, status.extra_services] {
+    for opt in [status.mpo_toggle, status.nvidia_pstate, status.extra_services, status.search_indexing_off] {
         if opt {
             score += 2;
         }
@@ -1177,6 +1240,7 @@ mod tests {
             cpu_idle_states: false,
             audio_mmcss_lowlat: false,
             cpu_pcore_pin: false,
+            fast_startup_off: false,
             audio_apo_disable: false,
             raw_mouse_input: false,
             hid_queue_size: false,
@@ -1201,11 +1265,16 @@ mod tests {
             nvidia_app_filters: false,
             nvidia_shader_cache: false,
             vrr_autohdr_opt: false,
+            game_focus_dnd: false,
+            gamedvr_policy_off: false,
+            amd_ulps_off: false,
             mpo_toggle: false,
             nvidia_pstate: false,
             edge_webview_bloat: false,
             win11_ai_widgets: false,
             app_hw_accel_guard: false,
+            bg_maintenance_off: false,
+            search_indexing_off: false,
             extra_services: false,
             memory_services: false,
             defender_exclusions: false,

@@ -8,7 +8,7 @@
 
 (function initBareFrameProProfiles() {
   const COMMUNITY_STORAGE_KEY = 'bf_community_profiles_v1';
-  const COPIED_DATE = '2026-12-07';
+  const COPIED_DATE = '2026-12-31';
 
   // Exact VALORANT RiotUserSettings.ini + GameUserSettings.ini keys
   const VAL_LOW = {
@@ -26,6 +26,13 @@
     'EAresIntSettingName::BloomQuality': '0',
     'EAresBoolSettingName::DisableDistortion': 'True',
     'EAresBoolSettingName::ShadowsEnabled': 'False',
+    'EAresIntSettingName::PlayerPerfShowFrameRate': '1',
+    'EAresIntSettingName::PlayerPerfShowPacketLossPercentage': '1',
+    'EAresIntSettingName::PlayerPerfShowFiringErrors': '1',
+    'EAresIntSettingName::PlayerPerfShowNetworkRTT': '1',
+    'EAresBoolSettingName::EnableInstabilityIndicators': 'False',
+    'EAresBoolSettingName::LimitFramerateInMenu': 'False',
+    'EAresBoolSettingName::LimitFramerateOnBattery': 'False',
   };
   const VAL_LOW_MSAA4 = {
     ...VAL_LOW,
@@ -89,12 +96,13 @@
     ZoomInDepthOfField: '0',
   };
 
-  function pro(gamePrefix, team, name, role, crosshairCode, general, videoValues) {
+  function pro(gamePrefix, team, name, role, crosshairCode, general, videoValues, region = null) {
     const slug = `${gamePrefix}-${team}-${name}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     return {
       id: slug,
       name,
       team,
+      region,
       teamOrRole: `${team} · ${role}`,
       tier: 'pro',
       copiedDate: COPIED_DATE,
@@ -112,116 +120,345 @@
 
   const CURATED_PROFILES = {
     valorant: [
-      // Sentinels (VCT Americas 2026-27 — Official 5-man roster)
-      pro('val', 'Sentinels', 'johnqt', 'IGL / Sentinel', '0;p;0;s;1;P;c;5;u;000000FF;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material: Medium · Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_MED_MAT_MSAA4),
-      pro('val', 'Sentinels', 'OXY', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'Sentinels', 'brawk', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Sentinels', 'canezerra', 'Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Sentinels', 'keiko', 'Flex / Duelist', '0;P;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
+      // ==================== VCT AMERICAS (12 TEAMS) ====================
+      // 1. Sentinels (Verified 2026-12-30)
+      pro('val', 'Sentinels', 'johnqt', 'Controller / IGL', '0;p;0;s;1;P;c;2;u;000000FF;h;0;f;0;0l;5;0o;2;0a;1;0f;0;1b;0;A;o;1;d;1;0b;0;1b;0', 'Material: Medium · Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_MED_MAT_MSAA4, 'Americas'),
+      pro('val', 'Sentinels', 'OXY', 'Duelist', '0;s;1;P;c;1;h;0;s;0;m;1;0o;2;0a;1;0f;0;1b;0;S;c;8;s;0.701;o;1', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'Sentinels', 'brawk', 'Initiator', '0;s;1;P;c;1;o;1;d;1;0b;0;1a;1;1l;5;1o;3;1s;2;1e;0;0s;0;0e;0;1t;1;1i;5;1f;0;1n;0;0m;0;1p;0;0f;0;1o;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Sentinels', 'canezerra', 'Duelist / Flex', '0;c;1;s;1;P;o;1;d;1;m;1;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Sentinels', 'keiko', 'Sentinel / Flex', '0;s;1;P;u;000000FF;o;1;d;1;z;1;0b;0;1l;0;1a;0;1m;0;1f;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
 
-      // NRG (VCT Americas 2026-27 — Official 5-man roster)
-      pro('val', 'NRG', 'Ethan', 'Initiator / IGL', '0;P;c;1;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'NRG', 'mada', 'Duelist', '0;s;1;P;u;000000FF;o;1;d;1;f;0;m;1;0l;2;0v;3;0o;0;0a;1;0f;0;1b;0;S;b;1;c;8;t;00FF66FF;o;1', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'NRG', 'skuba', 'Controller', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'NRG', 'eeiu', 'Initiator', '0;P;c;5;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'NRG', 'zekken', 'Duelist / Flex', '0;p;0;s;1;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 2. NRG
+      pro('val', 'NRG', 'Ethan', 'Initiator / IGL', '0;P;c;1;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'NRG', 'mada', 'Duelist', '0;s;1;P;u;000000FF;o;1;d;1;f;0;m;1;0l;2;0v;3;0o;0;0a;1;0f;0;1b;0;S;b;1;c;8;t;00FF66FF;o;1', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'NRG', 'skuba', 'Controller / Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'NRG', 'eeiu', 'Initiator', '0;P;c;5;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'NRG', 'zekken', 'Flex / Duelist', '0;p;0;s;1;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // G2 Esports (VCT Americas 2026-27)
-      pro('val', 'G2 Esports', 'kiNgg', 'IGL / Controller', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'G2 Esports', 'trent', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'G2 Esports', 'leaf', 'Sentinel', '0;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'G2 Esports', 'Sato', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'G2 Esports', 'HYUNMIN', 'Duelist / Flex', '0;P;c;5;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 3. G2 Esports
+      pro('val', 'G2 Esports', 'kiNgg', 'IGL / Controller', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'G2 Esports', 'trent', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'G2 Esports', 'leaf', 'Sentinel', '0;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'G2 Esports', 'Sato', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'G2 Esports', 'HYUNMIN', 'Duelist / Flex', '0;P;c;5;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // 100 Thieves (VCT Americas 2026-27)
-      pro('val', '100 Thieves', 'Asuna', 'Flex / Duelist', '0;P;o;1;f;0;0t;1;0l;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', '100 Thieves', 'bang', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', '100 Thieves', 'Cryocells', 'Duelist / Op', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', '100 Thieves', 'vora', 'IGL', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', '100 Thieves', 'Timotino', 'Initiator / Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 4. 100 Thieves
+      pro('val', '100 Thieves', 'Asuna', 'Flex / Duelist', '0;P;o;1;f;0;0t;1;0l;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', '100 Thieves', 'Cryocells', 'Duelist / Op', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', '100 Thieves', 'bang', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', '100 Thieves', 'vora', 'IGL', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', '100 Thieves', 'Timotino', 'Initiator / Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // Cloud9 (VCT Americas 2026-27)
-      pro('val', 'Cloud9', 'FireBallOps', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Cloud9', 'alym', 'Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Cloud9', 'GLYPH', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Cloud9', 'Derrek', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Cloud9', 'nightz', 'Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 5. Cloud9
+      pro('val', 'Cloud9', 'FireBallOps', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Cloud9', 'alym', 'Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Cloud9', 'GLYPH', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Cloud9', 'Derrek', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Cloud9', 'nightz', 'Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // Leviatán (VCT Americas 2026-27)
-      pro('val', 'Leviatán', 'Neon', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Leviatán', 'blowz', 'Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Leviatán', 'spikeziN', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'Leviatán', 'erde', 'IGL', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Leviatán', 'lukxo', 'Controller / Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 6. Leviatán
+      pro('val', 'Leviatán', 'Neon', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Leviatán', 'blowz', 'Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Leviatán', 'spikeziN', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'Leviatán', 'erde', 'IGL', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Leviatán', 'lukxo', 'Controller / Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // LOUD (VCT Americas 2026-27)
-      pro('val', 'LOUD', 'tkzin', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'LOUD', 'DaviH', 'Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'LOUD', 'cortezia', 'Sentinel', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'LOUD', 'artzin', 'IGL', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'LOUD', 'basic', 'Controller', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 7. LOUD
+      pro('val', 'LOUD', 'tkzin', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'LOUD', 'DaviH', 'Flex', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'LOUD', 'cortezia', 'Sentinel', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'LOUD', 'artzin', 'IGL', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'LOUD', 'basic', 'Controller', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // Fnatic (VCT EMEA 2026-27)
-      pro('val', 'Fnatic', 'valyn', 'IGL / Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Fnatic', 'kaajak', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Fnatic', 'Cloud', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Fnatic', 'marteen', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Fnatic', 'Minny', 'Sentinel', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 8. KRÜ Esports
+      pro('val', 'KRÜ Esports', 'Darker', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'KRÜ Esports', 'Shyy', 'Sentinel', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'KRÜ Esports', 'raised', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'KRÜ Esports', 'benG', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'KRÜ Esports', 'david', 'Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // Team Heretics (VCT EMEA 2026-27)
-      pro('val', 'Team Heretics', 'benjyfishy', 'Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'Team Heretics', 'RieNs', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Heretics', 'hiro', 'Sentinel / Flex', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Heretics', 'chloric', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Heretics', 'Jamelinho213', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 9. MIBR
+      pro('val', 'MIBR', 'Verno', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'MIBR', 'Mazino', 'Controller / Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'MIBR', 'tex', 'Sentinel', '0;P;c;1;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'MIBR', 'nzr', 'IGL / Initiator', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'MIBR', 'xenom', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // Team Liquid (VCT EMEA 2026-27)
-      pro('val', 'Team Liquid', 'nAts', 'Sentinel', '0;P;c;1;o;1;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Liquid', 'GSR', 'IGL', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Liquid', 'kamo', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'Team Liquid', 'Kachoww', 'Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Liquid', 'trexx', 'Initiator', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 10. Evil Geniuses
+      pro('val', 'Evil Geniuses', 'C0M', 'Initiator / IGL', '0;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Evil Geniuses', 'supamen', 'Controller', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Evil Geniuses', 'dgzin', 'Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'Evil Geniuses', 'bao', 'Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'Evil Geniuses', 'Okeanos', 'Flex / Support', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // Team Vitality (VCT EMEA 2026-27)
-      pro('val', 'Team Vitality', 'Jamppi', 'IGL', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Vitality', 'Chronicle', 'Flex', '0;P;c;5;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'Team Vitality', 'jawgemo', 'Duelist', '0;P;c;5;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Team Vitality', 'Sayonara', 'Duelist / Flex', '0;P;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 11. ENVY
+      pro('val', 'ENVY', 'Paincakes', 'IGL / Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'ENVY', 'Xeppaa', 'Flex / Initiator', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Americas'),
+      pro('val', 'ENVY', 'ion', 'Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'ENVY', 'v1c', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', 'ENVY', 'exa', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // Paper Rex (VCT Pacific 2026-27)
-      pro('val', 'Paper Rex', 'f0rsakeN', 'Flex / IGL', '0;s;1;P;o;1;0t;1;0l;1;0o;4;0a;1;0f;0;1t;1;1l;1;1o;3;1a;0;1m;0;1f;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Paper Rex', 'something', 'Duelist', '0;P;o;0.619;d;1;f;0;s;0;0t;1;0l;0;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Paper Rex', 'Invy', 'Initiator', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Paper Rex', 'Primmie', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Paper Rex', 'PatMen', 'Initiator / Flex', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 12. 2Game Esports
+      pro('val', '2Game Esports', 'Zanatsu', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', '2Game Esports', 'frz', 'Controller / Flex', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', '2Game Esports', 'gobera', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', '2Game Esports', 'prozin', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
+      pro('val', '2Game Esports', 'lz', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Americas'),
 
-      // T1 (VCT Pacific 2026-27)
-      pro('val', 'T1', 'TenZ', 'Flex / Duelist', '0;P;c;4;h;1;d;0;0b;0;0t;2;0l;2;0o;1;0a;1;0f;0;1b;0;1l;0;1a;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'T1', 'crashies', 'Initiator', '0;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'T1', 'BuZz', 'Duelist', '0;P;c;5;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'T1', 'stax', 'IGL / Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'T1', 'iZu', 'Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // ==================== VCT EMEA (12 TEAMS) ====================
+      // 1. Fnatic
+      pro('val', 'Fnatic', 'valyn', 'IGL / Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Fnatic', 'kaajak', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Fnatic', 'Cloud', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Fnatic', 'marteen', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Fnatic', 'Minny', 'Sentinel', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
 
-      // Gen.G (VCT Pacific 2026-27)
-      pro('val', 'Gen.G', 't3xture', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'Gen.G', 'Karon', 'Controller', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Gen.G', 'MaKo', 'Controller / IGL', '0;P;c;1;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Gen.G', 'Dambi', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'Gen.G', 'Ray', 'Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 2. Team Heretics
+      pro('val', 'Team Heretics', 'benjyfishy', 'Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'Team Heretics', 'RieNs', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Heretics', 'chloric', 'IGL / Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Heretics', 'hiro', 'Sentinel / Flex', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Heretics', 'Jamelinho213', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
 
-      // DRX (VCT Pacific 2026-27)
-      pro('val', 'DRX', 'Yong', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'DRX', 'Flicker', 'Initiator', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'DRX', 'apeX', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'DRX', 'XoNs', 'Flex', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'DRX', 'NGen', 'Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 3. Team Liquid
+      pro('val', 'Team Liquid', 'nAts', 'IGL / Sentinel', '0;P;c;1;o;1;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Liquid', 'kamo', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'Team Liquid', 'Kicks', 'Initiator', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Liquid', 'GSR', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Liquid', 'Kachoww', 'Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
 
-      // EDward Gaming (VCT China 2026-27)
-      pro('val', 'EDward Gaming', 'ZmjjKK', 'Duelist / Op', '0;p;0;s;1;P;c;5;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4),
-      pro('val', 'EDward Gaming', 'CHICHOO', 'Controller / Sentinel', '0;P;c;5;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'EDward Gaming', 'nobody', 'Initiator / IGL', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'EDward Gaming', 'Smoggy', 'Controller / Flex', '0;P;c;1;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
-      pro('val', 'EDward Gaming', 'stew', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW),
+      // 4. Team Vitality
+      pro('val', 'Team Vitality', 'Jamppi', 'IGL', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Vitality', 'Chronicle', 'Flex', '0;P;c;5;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'Team Vitality', 'Sayonara', 'Duelist / Flex', '0;P;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Vitality', 'PROFEK', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Team Vitality', 'jawgemo', 'Duelist', '0;P;c;5;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 5. BBL Esports
+      pro('val', 'BBL Esports', 'Lar0k', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'BBL Esports', 'Loita', 'Controller / IGL', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'BBL Esports', 'Rosé', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'BBL Esports', 'oroni', 'Sentinel', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'BBL Esports', 'ComeBack', 'Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 6. FUT Esports
+      pro('val', 'FUT Esports', 'aspas', 'Duelist', '0;P;c;5;o;1;d;1;z;3;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'FUT Esports', 'Wo0t', 'Flex / Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'FUT Esports', 'yetujey', 'Sentinel', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'FUT Esports', 'batujnax', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'FUT Esports', 'hezacoil', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 7. Karmine Corp
+      pro('val', 'Karmine Corp', 'SUYGETSU', 'Sentinel / Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'Karmine Corp', 'N4RRATE', 'Flex', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Karmine Corp', 'avez', 'Initiator / IGL', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Karmine Corp', 'dos9', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Karmine Corp', 'LewN', 'Duelist', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 8. Gentle Mates
+      pro('val', 'Gentle Mates', 'Boaster', 'IGL / Controller', '0;s;1;P;c;1;o;1;d;1;0l;0;0o;2;0a;1;0f;0;1t;0;1l;0;1o;0;1a;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'Gentle Mates', 'Alfajer', 'Sentinel / Duelist', '0;s;1;P;c;5;o;1;d;1;z;3;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'Gentle Mates', 'Ruxic', 'Controller / Flex', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Gentle Mates', 'Magnum', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Gentle Mates', 'kozzy', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 9. NAVI
+      pro('val', 'NAVI', 'Shao', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'NAVI', 'Zyppan', 'Flex', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'NAVI', 'ardiis', 'Duelist / Op', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'NAVI', 'ExiT', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'NAVI', 'sociablEE', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 10. GIANTX
+      pro('val', 'GIANTX', 'Fit1nho', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'GIANTX', 'Redgar', 'IGL / Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'GIANTX', 'hoody', 'Flex', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'GIANTX', 'purp0', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'EMEA'),
+      pro('val', 'GIANTX', 'westside', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 11. Movistar KOI
+      pro('val', 'Movistar KOI', 'sheydos', 'Sentinel', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Movistar KOI', 'grubinho', 'Controller', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Movistar KOI', 'flyuh', 'IGL / Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Movistar KOI', 'Filu', 'Duelist', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Movistar KOI', 'soulcas', 'Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // 12. Apeks
+      pro('val', 'Apeks', 'MOLSI', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Apeks', 'AvovA', 'Controller', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Apeks', 'hype', 'Sentinel', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Apeks', 'kajetan', 'Duelist', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+      pro('val', 'Apeks', 'governor', 'Flex / Duelist', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'EMEA'),
+
+      // ==================== VCT PACIFIC (12 TEAMS) ====================
+      // 1. Paper Rex
+      pro('val', 'Paper Rex', 'f0rsakeN', 'Flex / IGL', '0;s;1;P;o;1;0t;1;0l;1;0o;4;0a;1;0f;0;1t;1;1l;1;1o;3;1a;0;1m;0;1f;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Paper Rex', 'something', 'Duelist', '0;P;o;0.619;d;1;f;0;s;0;0t;1;0l;0;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Paper Rex', 'invy', 'Sentinel / Initiator', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Paper Rex', 'PatMen', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Paper Rex', 'Primmie', 'Duelist', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 2. Gen.G
+      pro('val', 'Gen.G', 't3xture', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+      pro('val', 'Gen.G', 'Karon', 'Controller', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Gen.G', 'MaKo', 'Controller / IGL', '0;P;c;1;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Gen.G', 'Dambi', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Gen.G', 'Ray', 'Sentinel', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 3. T1
+      pro('val', 'T1', 'TenZ', 'Flex / Duelist', '0;P;c;4;h;1;d;0;0b;0;0t;2;0l;2;0o;1;0a;1;0f;0;1b;0;1l;0;1a;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+      pro('val', 'T1', 'crashies', 'Initiator', '0;P;c;1;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'T1', 'stax', 'IGL / Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'T1', 'BuZz', 'Duelist', '0;P;c;5;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+      pro('val', 'T1', 'iZu', 'Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 4. DRX
+      pro('val', 'DRX', 'BeYN', 'Initiator', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DRX', 'Flashback', 'Sentinel', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DRX', 'free1ng', 'Initiator / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DRX', 'Flicker', 'Duelist', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DRX', 'Estrella', 'Controller / IGL', '0;P;c;5;h;0;f;0;0l;4;0o;1;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 5. ZETA DIVISION
+      pro('val', 'ZETA DIVISION', 'Absol', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'ZETA DIVISION', 'yatsuka', 'Flex', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'ZETA DIVISION', 'eKo', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'ZETA DIVISION', 'SyouTa', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+      pro('val', 'ZETA DIVISION', 'KEN', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 6. DetonatioN FocusMe
+      pro('val', 'DetonatioN FocusMe', 'gyen', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DetonatioN FocusMe', 'Minty', 'Flex', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DetonatioN FocusMe', 'popogachi', 'Initiator', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DetonatioN FocusMe', 'Suggest', 'Sentinel', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'DetonatioN FocusMe', 'Lakia', 'Initiator / IGL', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+
+      // 7. Rex Regum Qeon
+      pro('val', 'Rex Regum Qeon', 'monyet', 'Controller / Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Rex Regum Qeon', 'xffero', 'Sentinel', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Rex Regum Qeon', 'Jemkin', 'Duelist', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+      pro('val', 'Rex Regum Qeon', 'autumn', 'Flex', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Rex Regum Qeon', 'xavi8k', 'IGL / Controller', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 8. Team Secret
+      pro('val', 'Team Secret', 'JessieVash', 'IGL / Initiator', '0;P;c;1;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Team Secret', 'BerserX', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Team Secret', 'Sylvan', 'Controller', '0;P;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Team Secret', 'naTz', 'Sentinel', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Team Secret', 'STYRON', 'Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 9. FULL SENSE
+      pro('val', 'FULL SENSE', 'killua', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'FULL SENSE', 'JitboyS', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'FULL SENSE', 'seph1roth', 'Sentinel', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'FULL SENSE', 'Leviathan', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'FULL SENSE', 'Crws', 'IGL / Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 10. Nongshim RedForce
+      pro('val', 'Nongshim RedForce', 'Rb', 'Flex / Sentinel', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+      pro('val', 'Nongshim RedForce', 'Xross', 'Initiator', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Nongshim RedForce', 'UdoTan', 'Duelist', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Nongshim RedForce', 'Francis', 'IGL / Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Nongshim RedForce', 'Ivy', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 11. VARREL
+      pro('val', 'VARREL', 'Ash', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'VARREL', 'Foxy9', 'Sentinel / Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'Pacific'),
+      pro('val', 'VARREL', 'Jinboong', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'VARREL', 'RaxcaL', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'VARREL', 'XuNa', 'Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // 12. Global Esports
+      pro('val', 'Global Esports', 'Kr1stal', 'IGL / Initiator', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Global Esports', 'Deryeon', 'Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Global Esports', 'Lightningfast', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Global Esports', 'polvi', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+      pro('val', 'Global Esports', 'BlaZek1ng', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'Pacific'),
+
+      // ==================== VCT CHINA (12 TEAMS) ====================
+      // 1. EDward Gaming
+      pro('val', 'EDward Gaming', 'Rossy', 'IGL / Initiator', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'EDward Gaming', 'iamgrq', 'Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'EDward Gaming', 'yosemite', 'Sentinel', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'EDward Gaming', 'S1Mon', 'Initiator / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'EDward Gaming', 'Jieni7', 'Controller', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 2. Xi Lai Gaming (XLG)
+      pro('val', 'Xi Lai Gaming', 'ZmjjKK', 'Duelist / Op', '0;p;0;s;1;P;c;5;o;1;f;0;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'China'),
+      pro('val', 'Xi Lai Gaming', 'd4v41', 'Flex / Initiator', '0;P;c;1;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Xi Lai Gaming', 'happywei', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Xi Lai Gaming', 'WsLeo', 'Sentinel', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Xi Lai Gaming', 'steady', 'Flex', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 3. Trace Esports
+      pro('val', 'Trace Esports', 'CHICHOO', 'Controller / Sentinel', '0;P;c;5;o;1;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Trace Esports', 'nobody', 'Initiator / IGL', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Trace Esports', 'Kai', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'China'),
+      pro('val', 'Trace Esports', 'LuoK1ng', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Trace Esports', 'Biank', 'Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 4. Bilibili Gaming
+      pro('val', 'Bilibili Gaming', 'whzy', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'China'),
+      pro('val', 'Bilibili Gaming', 'Smoggy', 'Controller / Flex', '0;P;c;1;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Bilibili Gaming', 'alvinboy', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Bilibili Gaming', 'knight', 'Initiator / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Bilibili Gaming', 'Levius', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 5. JD Gaming
+      pro('val', 'JD Gaming', 'jkuro', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'JD Gaming', 'Yuicaw', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'JD Gaming', 'zhe', 'Flex', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'JD Gaming', 'BerLIN', 'IGL / Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'JD Gaming', 'glacier', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 6. All Gamers
+      pro('val', 'All Gamers', 'Jinggg', 'Duelist', '0;s;1;P;c;1;o;1;0t;1;0l;2;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'All Gamers', 'Spring', 'Duelist / Flex', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'China'),
+      pro('val', 'All Gamers', 'f4ngeer', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'All Gamers', 'K1ra', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'All Gamers', 'Shr1mp', 'Sentinel', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 7. TYLOO
+      pro('val', 'TYLOO', 'SiuFatBB', 'IGL / Initiator', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'TYLOO', 'splash', 'Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'TYLOO', 'slowly', 'Flex', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'TYLOO', 'Sharks', 'Controller', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'TYLOO', 'sunfloweR', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 8. Weibo Gaming
+      pro('val', 'Weibo Gaming', 'BABYBAY', 'Duelist / Flex', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'China'),
+      pro('val', 'Weibo Gaming', 'Razziss', 'Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Weibo Gaming', 'Erv', 'Flex', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Weibo Gaming', 'Yoyo', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Weibo Gaming', 'Lysoar', 'Controller', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 9. Dragon Ranger Gaming
+      pro('val', 'Dragon Ranger Gaming', 'Life', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Dragon Ranger Gaming', 'Flex1n', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Dragon Ranger Gaming', 'SpiritZ1', 'Duelist / Flex', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Dragon Ranger Gaming', 'Verse', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Dragon Ranger Gaming', 'vo0kashu', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · MSAA 4x · 4x AF · ' + VAL_GEN, VAL_LOW_MSAA4, 'China'),
+
+      // 10. Nova Esports
+      pro('val', 'Nova Esports', 'cb', 'Duelist / Flex', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Nova Esports', 'swagzor', 'Duelist', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Nova Esports', 'qiutiaN', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Nova Esports', 'Ezeir', 'Initiator', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Nova Esports', 'GuanG', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 11. FunPlus Phoenix
+      pro('val', 'FunPlus Phoenix', 'AAAAY', 'Initiator', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'FunPlus Phoenix', 'coconut', 'Controller', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'FunPlus Phoenix', 'Xlele', 'Duelist', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'FunPlus Phoenix', '77even', 'Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'FunPlus Phoenix', 'Setrod', 'Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+
+      // 12. Titan Esports Club
+      pro('val', 'Titan Esports Club', 'Abo', 'Duelist', '0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Titan Esports Club', 'Dynamite', 'Initiator', '0;P;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Titan Esports Club', 'B1ack', 'Controller', '0;P;c;1;o;1;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Titan Esports Club', 'TvirusLuke', 'Duelist / Flex', '0;P;o;1;d;1;f;0;0b;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
+      pro('val', 'Titan Esports Club', 'Haodong', 'IGL / Sentinel', '0;P;c;5;h;0;f;0;0l;3;0o;2;0a;1;0f;0;1b;0', 'Material/Texture/Detail/UI: Low · AA: None · 1x AF · ' + VAL_GEN, VAL_LOW, 'China'),
     ],
     cs2: [
       // Team Spirit

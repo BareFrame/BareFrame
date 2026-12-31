@@ -161,6 +161,24 @@ async fn game_settings_apply(
 }
 
 #[tauri::command]
+async fn game_settings_apply_fps_cap(
+    game_id: Option<String>,
+    target_fps: u32,
+) -> Result<game_settings::ApplyGameSettingsResponse, String> {
+    let gid = game_id.unwrap_or_else(|| "valorant".into());
+    tokio::task::spawn_blocking(move || game_settings::apply_game_fps_cap(&gid, target_fps))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn game_settings_val_cloud_snapshot() -> Result<game_settings::ValorantCloudSnapshot, String> {
+    tokio::task::spawn_blocking(game_settings::read_valorant_cloud_snapshot)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn bios_guide(vendor: Option<String>, model: Option<String>) -> stress::BiosGuide {
     stress::get_bios_guide(
         vendor.as_deref().unwrap_or(""),
@@ -319,6 +337,14 @@ fn gamemode_watcher_set(
     game_id: Option<String>,
 ) -> gamemode::TimerStatusResponse {
     gamemode::set_auto_watcher(app, enable, &game_id.unwrap_or_else(|| "valorant".into()))
+}
+
+#[tauri::command]
+fn gamemode_set_options(
+    auto_close_hogs: Option<bool>,
+    auto_standby_guard: Option<bool>,
+) -> gamemode::TimerStatusResponse {
+    gamemode::set_session_options(auto_close_hogs, auto_standby_guard)
 }
 
 #[tauri::command]
@@ -483,6 +509,8 @@ fn main() {
             gpu3d_apply,
             game_settings_catalog,
             game_settings_apply,
+            game_settings_apply_fps_cap,
+            game_settings_val_cloud_snapshot,
             bios_guide,
             bios_reboot,
             system_reboot,
@@ -505,6 +533,7 @@ fn main() {
             gamemode_status,
             gamemode_timer_set,
             gamemode_watcher_set,
+            gamemode_set_options,
             gamemode_overlays,
             backups_open,
             support_config,
@@ -593,9 +622,9 @@ mod tests {
         ];
         for g in &games_list {
             let tw = tweaks::get_tweak_list(&g.id);
-            assert_eq!(tw.len(), 39);
+            assert_eq!(tw.len(), 45);
             let safe_count = tw.iter().filter(|t| !t.opt_in).count();
-            assert_eq!(safe_count, 35);
+            assert_eq!(safe_count, 40);
             for t in tw {
                 assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
                 assert!(!t.undo.trim().is_empty(), "Missing undo description for {}", t.id);

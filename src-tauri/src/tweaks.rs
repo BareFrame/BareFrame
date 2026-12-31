@@ -1849,6 +1849,182 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Write-Output '[REVERT] Re-enabled GPU hardware acceleration in Discord & Spotify'
             "#.into(),
         },
+        TweakDef {
+            meta: TweakMeta {
+                id: "fast_startup_off".into(),
+                name: "Disable Windows Fast Startup".into(),
+                group: "CPU & power".into(),
+                category: "Kernel Boot Hygiene".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables hybrid hibernation boot (HiberbootEnabled=0) so every reboot initializes a clean kernel and driver state without stale DPC or USB latency drift.".into(),
+            },
+            apply_ps: r#"
+                $p = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
+                Ensure-RegKey $p
+                Set-ItemProperty -Path $p -Name 'HiberbootEnabled' -Type DWord -Value 0
+                Write-Output '[OK] Disabled Windows Fast Startup (HiberbootEnabled=0)'
+            "#.into(),
+            revert_ps: r#"
+                $p = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
+                Ensure-RegKey $p
+                Set-ItemProperty -Path $p -Name 'HiberbootEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Windows Fast Startup (HiberbootEnabled=1)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "game_focus_dnd".into(),
+                name: "Fullscreen focus & background capture off".into(),
+                group: "Game & graphics".into(),
+                category: "Frame Pacing".into(),
+                impact: "MED".into(),
+                safety: "Standard User Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Game Bar background clip buffering (HistoricalCaptureEnabled=0), honors fullscreen exclusivity (GameDVR_DXGIHonorFSEWindowsCompatible=1), and suppresses Windows toast popups while playing.".into(),
+            },
+            apply_ps: r#"
+                $g = 'HKCU:\System\GameConfigStore'
+                Ensure-RegKey $g
+                Set-ItemProperty -Path $g -Name 'GameDVR_DXGIHonorFSEWindowsCompatible' -Type DWord -Value 1
+                Set-ItemProperty -Path $g -Name 'GameDVR_EFSEFeatureFlags' -Type DWord -Value 0
+                $gd = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR'
+                Ensure-RegKey $gd
+                Set-ItemProperty -Path $gd -Name 'AppCaptureEnabled' -Type DWord -Value 0
+                Set-ItemProperty -Path $gd -Name 'HistoricalCaptureEnabled' -Type DWord -Value 0
+                $ns = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Notifications\Settings'
+                Ensure-RegKey $ns
+                Set-ItemProperty -Path $ns -Name 'NOC_GLOBAL_SETTING_SUPPRESS_TOASTS_WHILE_DUPLICATING' -Type DWord -Value 1
+                Write-Output '[OK] Disabled background clip capture & enabled fullscreen focus mode'
+            "#.into(),
+            revert_ps: r#"
+                $g = 'HKCU:\System\GameConfigStore'
+                Remove-ItemProperty -Path $g -Name 'GameDVR_DXGIHonorFSEWindowsCompatible' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $g -Name 'GameDVR_EFSEFeatureFlags' -ErrorAction SilentlyContinue
+                $gd = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR'
+                if (Test-Path $gd) {
+                  Set-ItemProperty -Path $gd -Name 'AppCaptureEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                  Set-ItemProperty -Path $gd -Name 'HistoricalCaptureEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                }
+                Remove-ItemProperty -Path 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Notifications\Settings' -Name 'NOC_GLOBAL_SETTING_SUPPRESS_TOASTS_WHILE_DUPLICATING' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows fullscreen capture & toast notification settings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "gamedvr_policy_off".into(),
+                name: "Game DVR machine policy lock".into(),
+                group: "Game & graphics".into(),
+                category: "Frame Pacing".into(),
+                impact: "HIGH".into(),
+                safety: "Standard Group Policy".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR AllowGameDVR=0 so Windows updates cannot silently re-enable background game recording.".into(),
+            },
+            apply_ps: r#"
+                $pol = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR'
+                Ensure-RegKey $pol
+                Set-ItemProperty -Path $pol -Name 'AllowGameDVR' -Type DWord -Value 0
+                Write-Output '[OK] Locked Game DVR off via machine policy (AllowGameDVR=0)'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\GameDVR' -Name 'AllowGameDVR' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Removed AllowGameDVR machine policy override'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "amd_ulps_off".into(),
+                name: "Disable AMD GPU ULPS deep sleep".into(),
+                group: "Game & graphics".into(),
+                category: "GPU Latency".into(),
+                impact: "MED".into(),
+                safety: "AMD Display Key Only".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Disables AMD Ultra-Low Power State (EnableUlps=0) on AMD Radeon GPUs to prevent clock-ramp micro-stutters. Safely skipped on NVIDIA and Intel GPUs.".into(),
+            },
+            apply_ps: r#"
+                $cls = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+                $cnt = 0
+                if (Test-Path $cls) {
+                  Get-ChildItem $cls -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+                    $props = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+                    if ($null -ne $props.EnableUlps) {
+                      Set-ItemProperty -LiteralPath $_.PSPath -Name 'EnableUlps' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                      $cnt++
+                    }
+                  }
+                }
+                if ($cnt -gt 0) {
+                  Write-Output "[OK] Disabled AMD ULPS (EnableUlps=0) on $cnt GPU adapter key(s)"
+                } else {
+                  Write-Output '[OK] No AMD ULPS keys present (skipped safely on non-AMD GPU)'
+                }
+            "#.into(),
+            revert_ps: r#"
+                $cls = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+                if (Test-Path $cls) {
+                  Get-ChildItem $cls -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+                    $props = Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue
+                    if ($null -ne $props.EnableUlps) {
+                      Set-ItemProperty -LiteralPath $_.PSPath -Name 'EnableUlps' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                    }
+                  }
+                }
+                Write-Output '[REVERT] Restored default AMD ULPS setting'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "bg_maintenance_off".into(),
+                name: "Pause automatic background maintenance".into(),
+                group: "Windows debloat".into(),
+                category: "Background Tasks".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets Schedule\\Maintenance MaintenanceDisabled=1 so Windows automatic defrag, diagnostics, and maintenance tasks stop triggering random disk and CPU spikes mid-match.".into(),
+            },
+            apply_ps: r#"
+                $m = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance'
+                Ensure-RegKey $m
+                Set-ItemProperty -Path $m -Name 'MaintenanceDisabled' -Type DWord -Value 1
+                Write-Output '[OK] Disabled automatic background maintenance (MaintenanceDisabled=1)'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance' -Name 'MaintenanceDisabled' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows automatic maintenance schedule'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "search_indexing_off".into(),
+                name: "Disable Windows Search indexing (WSearch)".into(),
+                group: "Windows debloat".into(),
+                category: "Background Disk I/O".into(),
+                impact: "MED".into(),
+                safety: "Opt-In · Slower File Search".into(),
+                requires_reboot: false,
+                opt_in: true,
+                description: "Stops and disables the Windows Search (WSearch) background indexer to eliminate random disk and CPU indexing spikes. Opt-in: Start Menu and File Explorer searches will be slower.".into(),
+            },
+            apply_ps: r#"
+                Stop-Service -Name 'WSearch' -Force -ErrorAction SilentlyContinue
+                Set-Service -Name 'WSearch' -StartupType Disabled -ErrorAction SilentlyContinue
+                Write-Output '[OK] Stopped and disabled Windows Search indexing (WSearch)'
+            "#.into(),
+            revert_ps: r#"
+                Set-Service -Name 'WSearch' -StartupType Automatic -ErrorAction SilentlyContinue
+                Start-Service -Name 'WSearch' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Windows Search indexing (WSearch)'
+            "#.into(),
+        },
     ]
 }
 
@@ -1897,6 +2073,12 @@ pub fn undo_summary_for(id: &str, game_id: &str) -> String {
         "nvidia_shader_cache" => "Removes custom 100 GB ShaderCacheSize and DirectXShaderCacheEnable overrides.".into(),
         "vrr_autohdr_opt" => "Removes VRROptimizeEnable and AutoHDREnable overrides from DirectXUserGlobalSettings.".into(),
         "app_hw_accel_guard" => "Re-enables GPU hardware acceleration in Discord (settings.json) and Spotify (prefs).".into(),
+        "fast_startup_off" => "Restores Windows Fast Startup (HiberbootEnabled=1).".into(),
+        "game_focus_dnd" => "Restores default Windows GameDVR background capture and fullscreen notification settings.".into(),
+        "gamedvr_policy_off" => "Removes the AllowGameDVR=0 machine policy override.".into(),
+        "amd_ulps_off" => "Restores EnableUlps=1 on AMD Radeon display adapter keys.".into(),
+        "bg_maintenance_off" => "Removes MaintenanceDisabled=1 to restore automatic Windows maintenance.".into(),
+        "search_indexing_off" => "Sets Windows Search (WSearch) back to Automatic and restarts it.".into(),
         _ => "Restores stock Windows default values.".into(),
     }
 }
