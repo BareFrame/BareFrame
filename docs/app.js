@@ -3,7 +3,7 @@
    Synced with src-tauri/src/tweaks.rs (45 total: 40 recommended + 5 opt-in)
    ========================================================================== */
 
-const APP_VERSION = '0.2.10';
+const APP_VERSION = '0.2.11';
 
 const TWEAK_GROUPS = [
   'ALL',
@@ -182,29 +182,31 @@ document.querySelectorAll('[data-sim-tab]').forEach((btn) => {
 const SIM_FPS_STOPS = [60, 120, 144, 165, 240, 360, 480, 540, 720];
 let detectedVisitorHz = 0;
 
-function snapVisitorFps(rawVal, strong = false) {
+let simFpsTweenRaf = 0;
+function nearestVisitorFps(rawVal) {
   let v = Math.round(Number(rawVal));
   if (!Number.isFinite(v)) v = 240;
   v = Math.max(60, Math.min(720, v));
-  const threshold = strong ? 22 : 14;
   let nearest = v;
   let bestDist = Infinity;
   for (const stop of SIM_FPS_STOPS) {
     const d = Math.abs(v - stop);
-    if (d < bestDist) {
-      bestDist = d;
-      nearest = stop;
-    }
+    if (d < bestDist) { bestDist = d; nearest = stop; }
   }
-  return bestDist <= threshold ? nearest : v;
+  return bestDist <= 28 ? nearest : v;
 }
 
 const simSlider = document.getElementById('sim-fps-slider');
-function updateSimFps(rawVal, magnetic = false) {
-  let fps = magnetic ? snapVisitorFps(rawVal, false) : Math.round(Number(rawVal));
-  if (!Number.isFinite(fps)) fps = 240;
-  fps = Math.max(60, Math.min(720, fps));
-  if (simSlider) simSlider.value = String(fps);
+function updateSimFps(rawVal) {
+  let num = Number(rawVal);
+  if (!Number.isFinite(num)) num = 240;
+  num = Math.max(60, Math.min(720, num));
+  const fps = Math.round(num);
+  const pct = (((num - 60) / (720 - 60)) * 100).toFixed(2);
+  if (simSlider) {
+    simSlider.value = String(fps);
+    simSlider.style.setProperty('--pct', `${pct}%`);
+  }
   const valEl = document.getElementById('sim-fps-val');
   const hintEl = document.getElementById('sim-fps-hint');
   const pillEl = document.getElementById('sim-fps-cap-pill');
@@ -254,10 +256,28 @@ function detectVisitorDisplay() {
   }
 }
 
+function tweenSimFpsOnRelease(fromVal) {
+  if (simFpsTweenRaf) cancelAnimationFrame(simFpsTweenRaf);
+  const start = Math.max(60, Math.min(720, Number(fromVal) || 240));
+  const target = nearestVisitorFps(start);
+  if (Math.abs(target - start) < 0.5) { updateSimFps(target); return; }
+  const t0 = performance.now();
+  const dur = 240;
+  const tick = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    updateSimFps(start + (target - start) * (1 - Math.pow(1 - p, 3)));
+    simFpsTweenRaf = p < 1 ? requestAnimationFrame(tick) : 0;
+  };
+  simFpsTweenRaf = requestAnimationFrame(tick);
+}
+
 if (simSlider) {
-  simSlider.addEventListener('input', (e) => updateSimFps(e.target.value, true));
-  simSlider.addEventListener('change', (e) => updateSimFps(snapVisitorFps(e.target.value, true), false));
-  updateSimFps(240, false);
+  simSlider.addEventListener('input', (e) => {
+    if (simFpsTweenRaf) { cancelAnimationFrame(simFpsTweenRaf); simFpsTweenRaf = 0; }
+    updateSimFps(e.target.value);
+  });
+  simSlider.addEventListener('change', (e) => tweenSimFpsOnRelease(e.target.value));
+  updateSimFps(240);
   detectVisitorDisplay();
 }
 

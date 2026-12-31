@@ -764,11 +764,15 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
             .open_subkey(r"SOFTWARE\Policies\Microsoft\Dsh")
             .and_then(|k| k.get_value::<u32, _>("AllowNewsAndInterests"))
             .ok();
+        let copilot = hkcu
+            .open_subkey(r"Software\Policies\Microsoft\Windows\WindowsCopilot")
+            .and_then(|k| k.get_value::<u32, _>("TurnOffWindowsCopilot"))
+            .ok();
         let bs = hkcu
             .open_subkey(r"Software\Policies\Microsoft\Windows\Explorer")
             .and_then(|k| k.get_value::<u32, _>("DisableSearchBoxSuggestions"))
             .ok();
-        w == Some(0) && bs == Some(1)
+        (w == Some(0) || copilot == Some(1)) && bs == Some(1)
     };
 
     let extra_services_ok = service_start_label(&hklm, "MapsBroker") == "Disabled"

@@ -496,8 +496,17 @@ async function loadAudit() {
   try {
     const data = await window.frameforge.runAudit(state.gameId || 'all');
     state.audit = data;
+    // Keep toggle switches synced: any optional tweak already active on this PC (e.g. Trim idle Windows services) stays checked
+    if (data?.status && state.tweaks.length) {
+      state.tweaks.forEach((t) => {
+        if (data.status[t.id]) state.selectedTweaks.add(t.id);
+      });
+      syncSelectedTweaksCountUi();
+    }
     renderAudit(data);
     renderTweaks();
+    recordCurrentPcToProfile(data);
+    renderProfileDashboard();
     loadBiosGuide(data.hardware.boardVendor, data.hardware.boardModel);
   } catch (err) {
     showToast(`Audit error: ${err.message}`);
@@ -739,12 +748,15 @@ function renderTweaks() {
 
       const selectedCount = items.filter((t) => state.selectedTweaks.has(t.id)).length;
       const safeItems = items.filter((t) => !t.optIn);
+      const optItems = items.filter((t) => t.optIn);
       const safeAppliedCount = safeItems.filter((t) => Boolean(statusMap[t.id])).length;
+      const optAppliedCount = optItems.filter((t) => Boolean(statusMap[t.id])).length;
       const allSafeDone = safeItems.length > 0 ? safeAppliedCount === safeItems.length : appliedCount === items.length;
       const safeRemaining = Math.max(0, safeItems.length - safeAppliedCount);
+      const optSuffix = optAppliedCount > 0 ? ` · +${optAppliedCount} optional` : '';
       const statusBadgeHtml = allSafeDone
-        ? `<span class="pill-done-glow mono tabular">${appliedCount}/${items.length} applied</span>`
-        : `<span class="pill-improve-glow mono tabular">${appliedCount}/${items.length} applied · ${safeRemaining} to improve</span>`;
+        ? `<span class="pill-done-glow mono tabular">${safeAppliedCount}/${safeItems.length} recommended${optSuffix}</span>`
+        : `<span class="pill-improve-glow mono tabular">${safeAppliedCount}/${safeItems.length} recommended · ${safeRemaining} to improve</span>`;
       const shouldOpen =
         Boolean(q) ||
         (groupFilter !== 'ALL' && groupFilter !== 'OPTIONAL') ||
@@ -3590,11 +3602,12 @@ document.querySelectorAll('#gs-pro-segment .gs-seg-btn').forEach((btn) => {
 
 // Owner-only In Progress checklist
 const DEVLAB_ITEMS = [
-  { id: 'sen_roster', label: 'Verify full Sentinels VALORANT roster (2026-27 active 5)' },
-  { id: 'sen_video', label: 'Verify 1-to-1 video & general settings apply cleanly to GameUserSettings.ini' },
-  { id: 'sen_xhair', label: 'Verify crosshairs load cleanly in VALORANT without manual paste' },
-  { id: 'comm_flow', label: 'Test Community publish, import code, and restore original flow' },
-  { id: 'expand_t1', label: 'Expand verified 1-to-1 setup workflow to remaining Tier 1 teams' },
+  { id: 'vct_48', label: '#1 Featured Players: 48 VCT Tier 1 teams (Americas, EMEA, Pacific, China) + 21 local VALORANT settings & Smart Diff', defaultDone: true },
+  { id: 'intro_3d', label: '#2 3D Transparent Brand Intro: 3D extruded frosted glass rings + Saira wordmark + ProRes 4444 alpha overlay (in review)', defaultDone: false },
+  { id: 'profile_pcs', label: '#3 Profile Tab: Custom saved PC & game setups + multi-PC linked hardware specs per account', defaultDone: true },
+  { id: 'opt_40', label: '#4 Performance Engine: 45 safe optimizations, 40/40 recommended audit accuracy (QoS Home + Win11 Copilot fix), 0.5ms timer', defaultDone: true },
+  { id: 'brand_web', label: '#5 Brand & Website: Zero-haze floating frosted squircle icon, bareframe.app multi-tab twin, Google Search Console indexing', defaultDone: true },
+  { id: 'comm_flow', label: '#6 Community Profiles: Account-gated publishing, share codes, and live leaderboard expansion', defaultDone: false },
 ];
 
 function renderDevLab() {
@@ -3603,7 +3616,7 @@ function renderDevLab() {
   let checkedMap = {};
   try { checkedMap = JSON.parse(localStorage.getItem('bf_devlab_checks') || '{}'); } catch {}
   wrap.innerHTML = DEVLAB_ITEMS.map((item) => {
-    const done = Boolean(checkedMap[item.id]);
+    const done = item.id in checkedMap ? Boolean(checkedMap[item.id]) : Boolean(item.defaultDone);
     return `
       <label class="devlab-row ${done ? 'is-done' : ''}">
         <span class="apple-switch">
@@ -3626,7 +3639,178 @@ function renderDevLab() {
 if ($('btn-devlab-open-gs')) {
   $('btn-devlab-open-gs').onclick = () => switchTab('gamesettings');
 }
+if ($('btn-devlab-open-profile')) {
+  $('btn-devlab-open-profile').onclick = () => switchTab('account');
+}
 renderDevLab();
+
+// ---------------------------------------------------------------------------
+// Profile Dashboard: Custom Saved Configurations & Multi-PC Hardware Registry
+// ---------------------------------------------------------------------------
+function getProfileAccountKey() {
+  const s = window.BareFrameAuth?.getSessionSummary?.();
+  return s?.signedIn && s?.email ? `acct:${s.email.toLowerCase()}` : 'local:guest';
+}
+
+function getCurrentPcFingerprint(hw) {
+  if (!hw) return 'pc-unknown';
+  const raw = `${hw.cpuName || ''}|${hw.gpuName || ''}|${Math.round(hw.ramTotalGb || 0)}|${hw.resolution || ''}`;
+  let h = 2166136261;
+  for (let i = 0; i < raw.length; i++) {
+    h ^= raw.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `pc-${(h >>> 0).toString(16)}`;
+}
+
+function recordCurrentPcToProfile(auditData) {
+  const hw = auditData?.hardware;
+  if (!hw) return;
+  const key = `bf_linked_pcs_${getProfileAccountKey()}`;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+  if (!Array.isArray(list)) list = [];
+  const fp = getCurrentPcFingerprint(hw);
+  const label = hw.isLaptop ? 'Laptop' : 'Desktop PC';
+  const ramGb = Math.round(Number(hw.ramTotalGb) || 0);
+  const entry = {
+    id: fp,
+    label,
+    cpu: cleanCpuName ? cleanCpuName(hw.cpuName) : (hw.cpuName || 'CPU'),
+    gpu: hw.gpuName || 'GPU',
+    ram: ramGb > 0 ? `${ramGb} GB RAM` : 'RAM',
+    monitor: hw.resolution ? `${hw.resolution} · ${hw.refreshRate || 60} Hz` : '',
+    os: hw.osName || 'Windows',
+    score: auditData.score ?? 0,
+    lastSeen: new Date().toISOString(),
+  };
+  const idx = list.findIndex((p) => p.id === fp);
+  if (idx >= 0) list[idx] = { ...list[idx], ...entry, label: list[idx].label || label };
+  else list.unshift(entry);
+  try { localStorage.setItem(key, JSON.stringify(list.slice(0, 8))); } catch {}
+}
+
+function loadSavedProfileConfigs() {
+  const key = `bf_saved_configs_${getProfileAccountKey()}`;
+  try {
+    const arr = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveProfileConfigs(arr) {
+  const key = `bf_saved_configs_${getProfileAccountKey()}`;
+  try { localStorage.setItem(key, JSON.stringify(arr.slice(0, 16))); } catch {}
+}
+
+function renderProfileDashboard() {
+  // 1. Saved PC & Game Configurations
+  const cfgWrap = $('profile-configs-list');
+  const cfgCount = $('profile-configs-count');
+  if (cfgWrap) {
+    const configs = loadSavedProfileConfigs();
+    if (cfgCount) cfgCount.textContent = `${configs.length} saved`;
+    if (!configs.length) {
+      cfgWrap.innerHTML = '<div class="empty-state">No custom setups saved yet. Name your current PC + game setup above and click Save setup.</div>';
+    } else {
+      cfgWrap.innerHTML = configs.map((c) => `
+        <div class="profile-item-card">
+          <div class="profile-item-meta">
+            <div class="profile-item-title">${escapeHtml(c.name)}</div>
+            <div class="profile-item-sub">${escapeHtml(c.gameName || 'All games')} · ${c.targetFps || 240} FPS · ${(c.tweaks || []).length} tweaks</div>
+          </div>
+          <div class="profile-item-actions">
+            <button type="button" class="btn-secondary btn-sm btn-prof-load" data-cfg-id="${escapeHtml(c.id)}">Load</button>
+            <button type="button" class="btn-ghost btn-sm btn-prof-del" data-cfg-id="${escapeHtml(c.id)}">Delete</button>
+          </div>
+        </div>
+      `).join('');
+      cfgWrap.querySelectorAll('.btn-prof-load').forEach((b) => {
+        b.onclick = () => {
+          const item = loadSavedProfileConfigs().find((x) => x.id === b.dataset.cfgId);
+          if (!item) return;
+          if (item.gameId) {
+            state.gameId = item.gameId;
+            try { localStorage.setItem('bf_selected_game', item.gameId); } catch {}
+            applyGameUi();
+          }
+          if (item.targetFps) applyTargetFpsUi(item.targetFps);
+          if (Array.isArray(item.tweaks)) {
+            state.selectedTweaks = new Set(item.tweaks);
+            syncSelectedTweaksCountUi();
+            renderTweaks();
+          }
+          showToast(`Loaded "${item.name}" (${item.targetFps || 240} FPS · ${(item.tweaks || []).length} tweaks).`);
+        };
+      });
+      cfgWrap.querySelectorAll('.btn-prof-del').forEach((b) => {
+        b.onclick = () => {
+          const next = loadSavedProfileConfigs().filter((x) => x.id !== b.dataset.cfgId);
+          saveProfileConfigs(next);
+          renderProfileDashboard();
+          showToast('Deleted saved configuration.');
+        };
+      });
+    }
+  }
+
+  // 2. Linked Computers (per-PC hardware specs)
+  const pcWrap = $('profile-pcs-list');
+  const pcCount = $('profile-pcs-count');
+  if (pcWrap) {
+    const key = `bf_linked_pcs_${getProfileAccountKey()}`;
+    let pcs = [];
+    try { pcs = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+    if (!Array.isArray(pcs)) pcs = [];
+    const currentFp = getCurrentPcFingerprint(state.audit?.hardware);
+    if (pcCount) pcCount.textContent = `${pcs.length || 1} PC${pcs.length === 1 ? '' : 's'}`;
+    if (!pcs.length) {
+      pcWrap.innerHTML = '<div class="empty-state">Scanning this PC\'s hardware specs…</div>';
+    } else {
+      pcWrap.innerHTML = pcs.map((pc) => {
+        const isCurrent = pc.id === currentFp;
+        return `
+        <div class="profile-item-card ${isCurrent ? 'is-current-pc' : ''}">
+          <div class="profile-item-meta">
+            <div class="profile-item-title">
+              ${escapeHtml(pc.label || 'Windows PC')}
+              ${isCurrent ? '<span class="pill-done-glow">This PC</span>' : ''}
+              <span class="pill-neutral mono">${pc.score || 0}%</span>
+            </div>
+            <div class="profile-item-sub">${escapeHtml(pc.cpu)} · ${escapeHtml(pc.gpu)}</div>
+            <div class="profile-item-sub">${escapeHtml(pc.ram)}${pc.monitor ? ` · ${escapeHtml(pc.monitor)}` : ''}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+if ($('btn-profile-save-config')) {
+  $('btn-profile-save-config').onclick = () => {
+    const input = $('profile-config-name');
+    const game = getActiveGame ? getActiveGame() : { id: state.gameId || 'all', shortName: 'All games' };
+    const fps = Number($('overview-fps-slider')?.value) || 240;
+    const name = (input?.value || '').trim() || `${game.shortName} ${fps} FPS`;
+    const configs = loadSavedProfileConfigs();
+    configs.unshift({
+      id: `cfg-${Date.now()}`,
+      name,
+      gameId: state.gameId || 'all',
+      gameName: game.shortName || 'All games',
+      targetFps: fps,
+      tweaks: Array.from(state.selectedTweaks),
+      savedAt: new Date().toISOString(),
+    });
+    saveProfileConfigs(configs);
+    if (input) input.value = '';
+    renderProfileDashboard();
+    showToast(`Saved "${name}" to your Profile.`);
+  };
+}
+renderProfileDashboard();
 
 if ($('btn-pro-publish-toggle')) {
   $('btn-pro-publish-toggle').onclick = () => {
@@ -4216,12 +4400,12 @@ function openGamePicker(isFirstBoot = false) {
 }
 
 const TARGET_FPS_STOPS = [60, 120, 144, 165, 240, 360, 480, 540, 720];
+let fpsTweenRaf = 0;
 
-function snapTargetFps(rawVal, strong = false) {
+function nearestMagneticFps(rawVal) {
   let v = Math.round(Number(rawVal));
   if (!Number.isFinite(v)) v = 240;
   v = Math.max(60, Math.min(720, v));
-  const threshold = strong ? 22 : 14;
   let nearest = v;
   let bestDist = Infinity;
   for (const stop of TARGET_FPS_STOPS) {
@@ -4231,12 +4415,13 @@ function snapTargetFps(rawVal, strong = false) {
       nearest = stop;
     }
   }
-  return bestDist <= threshold ? nearest : v;
+  return bestDist <= 28 ? nearest : v;
 }
 
-function applyTargetFpsUi(rawVal, magnetic = false) {
-  const fps = magnetic ? snapTargetFps(rawVal, false) : Math.max(60, Math.min(720, Math.round(Number(rawVal) || 240)));
-  const pct = Math.round(((fps - 60) / (720 - 60)) * 100);
+function applyTargetFpsUi(rawVal) {
+  const num = Math.max(60, Math.min(720, Number(rawVal) || 240));
+  const fps = Math.round(num);
+  const pct = (((num - 60) / (720 - 60)) * 100).toFixed(2);
   try { localStorage.setItem('bf_target_fps_val', String(fps)); } catch {}
   for (const id of ['overview-fps-slider', 'picker-fps-slider']) {
     const el = $(id);
@@ -4268,6 +4453,29 @@ function applyTargetFpsUi(rawVal, magnetic = false) {
   }
 }
 
+function tweenTargetFpsOnRelease(fromVal) {
+  if (fpsTweenRaf) cancelAnimationFrame(fpsTweenRaf);
+  const start = Math.max(60, Math.min(720, Number(fromVal) || 240));
+  const target = nearestMagneticFps(start);
+  if (Math.abs(target - start) < 0.5) {
+    applyTargetFpsUi(target);
+    return;
+  }
+  const t0 = performance.now();
+  const dur = 240;
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    applyTargetFpsUi(start + (target - start) * eased);
+    if (p < 1) {
+      fpsTweenRaf = requestAnimationFrame(step);
+    } else {
+      fpsTweenRaf = 0;
+    }
+  };
+  fpsTweenRaf = requestAnimationFrame(step);
+}
+
 if ($('btn-apply-fps-cap')) {
   $('btn-apply-fps-cap').onclick = async () => {
     const btn = $('btn-apply-fps-cap');
@@ -4290,8 +4498,13 @@ if ($('btn-apply-fps-cap')) {
 for (const id of ['overview-fps-slider', 'picker-fps-slider']) {
   const el = $(id);
   if (!el) continue;
-  el.oninput = (e) => applyTargetFpsUi(e.target.value, true);
-  el.onchange = (e) => applyTargetFpsUi(snapTargetFps(e.target.value, true), false);
+  // Free smooth dragging — NO snapping while dragging
+  el.oninput = (e) => {
+    if (fpsTweenRaf) { cancelAnimationFrame(fpsTweenRaf); fpsTweenRaf = 0; }
+    applyTargetFpsUi(e.target.value);
+  };
+  // Smooth magnetic tween ONLY when the user lets go
+  el.onchange = (e) => tweenTargetFpsOnRelease(e.target.value);
 }
 applyTargetFpsUi(localStorage.getItem('bf_target_fps_val') ?? 240);
 

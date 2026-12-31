@@ -921,20 +921,37 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
             apply_ps: format!(
                 r#"
                 Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object {{ $_.Name -like 'BareFrame_QoS_*' }} | Remove-NetQosPolicy -Confirm:$false -ErrorAction SilentlyContinue
+                $qosRoot = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\QoS'
+                Ensure-RegKey $qosRoot
+                Get-ChildItem $qosRoot -ErrorAction SilentlyContinue | Where-Object {{ $_.PSChildName -like 'BareFrame_QoS_*' }} | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
                 $exes = @({exe_array_ps})
                 $created = 0
                 foreach ($exe in $exes) {{
                   $pName = "BareFrame_QoS_$($exe -replace '[^A-Za-z0-9]', '_')"
                   try {{
                     New-NetQosPolicy -Name $pName -AppPathNameMatchCondition $exe -IPProtocolMatchCondition Both -DSCPAction 46 -NetworkProfile All -ErrorAction Stop | Out-Null
-                    $created++
                   }} catch {{}}
+                  $keyPath = "$qosRoot\$pName"
+                  Ensure-RegKey $keyPath
+                  Set-ItemProperty -Path $keyPath -Name 'Version' -Type String -Value '1.0'
+                  Set-ItemProperty -Path $keyPath -Name 'Application Name' -Type String -Value $exe
+                  Set-ItemProperty -Path $keyPath -Name 'Protocol' -Type String -Value '*'
+                  Set-ItemProperty -Path $keyPath -Name 'Local Port' -Type String -Value '*'
+                  Set-ItemProperty -Path $keyPath -Name 'Local IP' -Type String -Value '*'
+                  Set-ItemProperty -Path $keyPath -Name 'Local IP Prefix Length' -Type String -Value '*'
+                  Set-ItemProperty -Path $keyPath -Name 'Remote Port' -Type String -Value '*'
+                  Set-ItemProperty -Path $keyPath -Name 'Remote IP' -Type String -Value '*'
+                  Set-ItemProperty -Path $keyPath -Name 'Remote IP Prefix Length' -Type String -Value '*'
+                  Set-ItemProperty -Path $keyPath -Name 'DSCP Value' -Type String -Value '46'
+                  Set-ItemProperty -Path $keyPath -Name 'Throttle Rate' -Type String -Value '-1'
+                  $created++
                 }}
                 Write-Output "[OK] Tagged $created game executable(s) with QoS DSCP 46 (Expedited Forwarding)"
                 "#
             ),
             revert_ps: r#"
                 Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'BareFrame_QoS_*' } | Remove-NetQosPolicy -Confirm:$false -ErrorAction SilentlyContinue
+                Get-ChildItem 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\QoS' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like 'BareFrame_QoS_*' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
                 Write-Output '[REVERT] Removed BareFrame QoS DSCP 46 game policies'
             "#.into(),
         },

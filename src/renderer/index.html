@@ -123,6 +123,14 @@
             <span>3D graphics</span>
           </button>
 
+          <button class="nav-item" data-tab="account" type="button" title="Profile">
+            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="7" r="3.2" />
+              <path d="M4 17c0-3.1 2.7-5 6-5s6 1.9 6 5" />
+            </svg>
+            <span>Profile</span>
+          </button>
+
           <button id="nav-devlab" class="nav-item hidden" data-tab="devlab" type="button">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12.5 3.5l4 4-8.5 8.5H4v-4l8.5-8.5z" />
@@ -1057,19 +1065,49 @@
         </div>
       </section>
 
-      <!-- ACCOUNT TAB (OPTIONAL SIGN IN / SIGN UP + PRESET SYNC) -->
+      <!-- PROFILE TAB (ACCOUNT + CUSTOM SAVED CONFIGS + LINKED PCS + ENCRYPTED SYNC) -->
       <section id="tab-account" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h1>Account</h1>
-            <p class="subtitle">Save and sync your settings across PCs</p>
+            <h1>Profile</h1>
+            <p class="subtitle">Your account, saved PC &amp; game configurations, and linked computers</p>
           </div>
           <div class="header-actions">
             <span id="auth-engine-badge" class="pill-ok">AES-256-GCM Vault</span>
-            <button id="btn-auth-web" class="btn-ghost btn-sm" type="button">Website account page</button>
+            <button id="btn-auth-web" class="btn-ghost btn-sm" type="button">bareframe.app</button>
           </div>
         </div>
 
+        <!-- Priority 1: Custom Saved Profiles & Linked PCs (always accessible & synced with account) -->
+        <div class="profile-grid-2">
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">Saved PC &amp; game profiles</div>
+                <div class="subtitle">Save your tweaks, Target FPS, and active game setup for 1-click switching</div>
+              </div>
+              <span id="profile-configs-count" class="pill-neutral mono">0 saved</span>
+            </div>
+            <div class="profile-save-bar">
+              <input id="profile-config-name" class="form-input" type="text" maxlength="42" placeholder="Name this setup (e.g. VALORANT 480Hz)" />
+              <button id="btn-profile-save-config" class="btn-primary btn-sm" type="button">Save setup</button>
+            </div>
+            <div id="profile-configs-list" class="profile-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <div class="card-title">Linked computers</div>
+                <div class="subtitle">Every PC logged into your BareFrame account with its own hardware specs</div>
+              </div>
+              <span id="profile-pcs-count" class="pill-ok mono">1 PC</span>
+            </div>
+            <div id="profile-pcs-list" class="profile-list"></div>
+          </div>
+        </div>
+
+        <!-- Priority 2: Account Sign-In & Portable Encrypted Sync -->
         <div class="auth-layout">
           <!-- Left: Sign In / Create Account OR Signed-in Profile Card -->
           <div class="card auth-main-card">
@@ -1158,7 +1196,7 @@
             <div class="card-header-row">
               <div>
                 <div class="card-title">Portable encrypted sync code</div>
-                <div class="subtitle">Copy your preset between bareframe.github.io and any PC — encrypted with AES-256-GCM</div>
+                <div class="subtitle">Copy your preset between bareframe.app and any PC — encrypted with AES-256-GCM</div>
               </div>
               <span class="pill-neutral mono">BF1</span>
             </div>
@@ -1187,7 +1225,7 @@
         <div class="panel-header">
           <div>
             <h1>In Progress</h1>
-            <p class="subtitle">Owner workspace for active features and testing</p>
+            <p class="subtitle">Owner workspace tracking active BareFrame builds, polish, and launches</p>
           </div>
           <div class="header-actions">
             <span class="pill-owner">Owner only</span>
@@ -1198,12 +1236,15 @@
           <div class="card-header-row">
             <div>
               <div class="gpu3d-status-title-row">
-                <span class="card-title">#1 Priority: Featured Players &amp; Community Profiles</span>
-                <span class="pill-improve-glow">Active</span>
+                <span class="card-title">Active Engineering Tracks</span>
+                <span class="pill-improve-glow">Live Roadmap</span>
               </div>
-              <div class="subtitle">Start small with the full Sentinels VALORANT roster, verify 1-to-1 in-game application, then expand</div>
+              <div class="subtitle">Track every active milestone across the app, 3D intro animation, VCT profiles, and bareframe.app</div>
             </div>
-            <button id="btn-devlab-open-gs" class="btn-primary btn-sm" type="button">Open In-game settings →</button>
+            <div class="header-actions">
+              <button id="btn-devlab-open-gs" class="btn-primary btn-sm" type="button">In-game settings →</button>
+              <button id="btn-devlab-open-profile" class="btn-ghost btn-sm" type="button">Profile →</button>
+            </div>
           </div>
           <div id="devlab-checklist" class="devlab-checklist"></div>
         </div>
