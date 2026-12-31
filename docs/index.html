@@ -4,40 +4,39 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none';" />
-  <title>BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11</title>
-  <meta name="description" content="BareFrame is a free, open-source Rust FPS &amp; latency optimizer for Windows 10 and 11. Applies 45 reversible CPU, network, GPU &amp; pro in-game optimizations with automatic backups and one-click undo." />
+  <title>BareFrame — Free Open-Source FPS &amp; Latency Optimizer for Windows</title>
+  <meta name="description" content="BareFrame is a free, open-source Windows 10 and 11 FPS &amp; latency optimizer written in native Rust. 45 safe reversible tweaks, 48 VCT pro team configs, and one-click undo." />
   <meta name="theme-color" content="#1b2330" />
   <link rel="canonical" href="https://bareframe.app/" />
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BareFrame" />
-  <meta property="og:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
-  <meta property="og:description" content="45 reversible Windows 10 &amp; 11 CPU, scheduler, input, network, and GPU optimizations written in native Rust, with automatic System Restore Point backups, 48 VCT Tier 1 team configs, and one-click undo." />
+  <meta property="og:title" content="BareFrame — Free Open-Source FPS &amp; Latency Optimizer for Windows" />
+  <meta property="og:description" content="45 safe, reversible Windows optimizations, 48 VCT Tier 1 team configs, Standby RAM Guard, and one-click undo in a ~2.8 MB native Rust app." />
   <meta property="og:url" content="https://bareframe.app/" />
   <meta property="og:image" content="https://bareframe.app/assets/bareframe-banner.png" />
   <meta property="og:image:width" content="1376" />
   <meta property="og:image:height" content="768" />
-  <meta property="og:image:alt" content="BareFrame — Open-Source Rust FPS and Latency Optimizer for Windows 10 and 11" />
+  <meta property="og:image:alt" content="BareFrame — Free Open-Source FPS and Latency Optimizer for Windows" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BareFrame — Open-Source Rust FPS &amp; Latency Optimizer for Windows 10/11" />
-  <meta name="twitter:description" content="Free, MIT open-source Windows 10/11 FPS &amp; latency optimizer in native Rust. 45 reversible optimizations, 48 VCT Tier 1 teams, 3D driver presets, Standby RAM Guard, and one-click undo." />
+  <meta name="twitter:title" content="BareFrame — Free Open-Source FPS &amp; Latency Optimizer for Windows" />
+  <meta name="twitter:description" content="45 safe, reversible Windows optimizations, 48 VCT Tier 1 teams, Standby RAM Guard, and one-click undo." />
   <meta name="twitter:image" content="https://bareframe.app/assets/bareframe-banner.png" />
-  <meta name="twitter:image:alt" content="BareFrame — Open-Source Rust FPS and Latency Optimizer for Windows 10 and 11" />
 
-  <!-- Preload Primary Self-Hosted Font & Favicons -->
+  <!-- Fonts & Refreshed Icons (cache-busted v=2) -->
   <link rel="preload" href="assets/fonts/saira-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="icon" href="assets/favicon.ico" sizes="any" />
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png" />
-  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png" />
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="icon" href="assets/favicon.ico?v=2" sizes="any" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png?v=2" />
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 
-  <!-- Structured Data (WebSite) -->
+  <!-- Structured Data -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -49,12 +48,10 @@
       "@type": "Organization",
       "name": "BareFrame",
       "email": "bareframeapp@gmail.com",
-      "logo": "https://bareframe.app/assets/favicon-192.png"
+      "logo": "https://bareframe.app/assets/favicon-192.png?v=2"
     }
   }
   </script>
-
-  <!-- Structured Data (SoftwareApplication) -->
   <script type="application/ld+json" id="app-jsonld">
   {
     "@context": "https://schema.org",
@@ -68,28 +65,21 @@
     "url": "https://bareframe.app/",
     "downloadUrl": "https://github.com/bareframe/BareFrame/releases/latest/download/BareFrame-Setup.exe",
     "codeRepository": "https://github.com/BareFrame/BareFrame",
-    "description": "Open-source Rust FPS & latency optimizer for Windows 10 and 11 with 45 reversible CPU, input, network, and GPU optimizations, 48 VCT Tier 1 team configs, Standby RAM Guard, automatic backups, and one-click Restore Defaults.",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    }
+    "description": "Free open-source Windows 10 & 11 FPS and latency optimizer in native Rust with 45 reversible optimizations, 48 VCT Tier 1 team configs, Standby RAM Guard, and one-click undo.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-
-  <!-- Structured Data (FAQPage Rich Snippets) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     "mainEntity": [
       {
-        "@context": "https://schema.org",
         "@type": "Question",
         "name": "Is BareFrame safe?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "BareFrame uses documented Windows APIs, PowerShell cmdlets, and registry keys rather than opaque third-party kernel drivers, and creates a System Restore Point plus timestamped backups in Documents\\BareFrame\\backups\\ before applying changes."
+          "text": "Yes. BareFrame only uses standard Windows settings, creates a System Restore Point and local backups before making changes, and lets you undo everything in one click."
         }
       },
       {
@@ -97,23 +87,15 @@
         "name": "Will BareFrame get me banned?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "BareFrame configures Windows, driver, network, and local display settings. It never injects code into, hooks, or modifies running game processes, and leaves TPM 2.0 and Secure Boot enabled."
+          "text": "No. BareFrame never touches running game memory or private APIs, and leaves TPM 2.0 and Secure Boot on for Riot Vanguard, Easy Anti-Cheat, and BattlEye."
         }
       },
       {
         "@type": "Question",
-        "name": "How do I undo BareFrame changes?",
+        "name": "How do I undo everything?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Open BareFrame, click Restore Defaults, and restart Windows. You can also roll back via Windows System Restore or import saved backups from Documents\\BareFrame\\backups\\."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Does BareFrame collect any data?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "No. BareFrame runs locally with zero analytics or usage telemetry. Its only network request is a read-only GitHub Releases update check plus optional DNS latency pings when you run the Network benchmark."
+          "text": "Click Restore defaults on the Home screen and restart your PC."
         }
       }
     ]
@@ -121,21 +103,23 @@
   </script>
 </head>
 <body>
-  <!-- FROSTED TITLEBAR NAVIGATION -->
+  <!-- TOP FROSTED NAVIGATION WITH NOTICEABLE PAGE TABS -->
   <header class="site-header">
     <div class="container nav-inner">
-      <a class="brand-link" href="#top">
-        <img class="brand-icon" src="assets/favicon-192.png" alt="BareFrame logo" width="30" height="30" />
+      <a class="brand-link" href="#home" data-page-link="home">
+        <img class="brand-icon" src="assets/favicon-192.png?v=2" alt="BareFrame logo" width="32" height="32" />
         <span>BareFrame</span>
         <span class="brand-badge">BETA</span>
         <span class="brand-ver" data-bf-version>v0.2.9</span>
       </a>
-      <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#preview">App preview</a>
-        <a href="#features">Engines</a>
-        <a href="#optimizations">45 tweaks</a>
-        <a href="#safety">Safety</a>
+
+      <nav class="page-tabs" role="tablist" aria-label="Site pages">
+        <button type="button" class="page-tab active" data-page-tab="home" role="tab" aria-selected="true">Home</button>
+        <button type="button" class="page-tab" data-page-tab="preview" role="tab" aria-selected="false">App preview</button>
+        <button type="button" class="page-tab" data-page-tab="tweaks" role="tab" aria-selected="false">45 tweaks</button>
+        <button type="button" class="page-tab" data-page-tab="faq" role="tab" aria-selected="false">FAQ</button>
       </nav>
+
       <div class="nav-actions">
         <a class="btn-ghost btn-sm" href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a class="btn-primary btn-sm" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>Download</a>
@@ -143,271 +127,312 @@
     </div>
   </header>
 
-  <main id="top">
-    <!-- HERO + 1-TO-1 INTERACTIVE APP PREVIEW -->
-    <section class="hero" id="preview">
-      <div class="container">
-        <div class="hero-head">
-          <div class="hero-kicker">
-            <span class="hero-dot"></span>
-            <span>Native Rust · Windows 10 &amp; 11 · MIT Open Source</span>
+  <main class="container page-host">
+    <!-- ==================== PAGE 1: HOME (CLEAN & FOCUSED) ==================== -->
+    <section class="site-page active" data-site-page="home">
+      <div class="hero-clean">
+        <div class="hero-kicker">
+          <span class="hero-dot"></span>
+          <span>Free · Open Source · Windows 10 &amp; 11</span>
+        </div>
+        <h1>Higher FPS. Lower Latency.<br /><span class="hero-grad">Zero Guesswork.</span></h1>
+        <div class="hero-cta-row">
+          <a class="btn-primary btn-lg" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>
+            Download BareFrame <span data-bf-version>v0.2.9</span>
+          </a>
+          <button type="button" class="btn-secondary btn-lg" data-page-link="preview">Try interactive preview</button>
+        </div>
+        <div class="hero-meta">
+          <span>No account required</span>
+          <span>Zero tracking</span>
+          <span>Anti-cheat safe</span>
+          <span data-bf-size>~2.8 MB installer</span>
+        </div>
+      </div>
+
+      <div class="bento-grid">
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>45 Safe Windows Tweaks</h3>
+            <span class="pill-done-glow">1-click undo</span>
           </div>
-          <h1>Higher FPS. Lower Latency. <span class="hero-grad">Zero Guesswork.</span></h1>
-          <p class="hero-sub">
-            45 safe, reversible Windows optimizations, Standby RAM Guard, 0.5 ms game-only timer, 48 VCT Tier 1 team graphics configs, and one-click undo in a ~2.8 MB native Rust app.
-          </p>
-          <div class="hero-cta-row">
-            <a class="btn-primary btn-lg" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>
-              Download BareFrame <span data-bf-version>v0.2.9</span>
-            </a>
-            <a class="btn-secondary btn-lg" href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener noreferrer">
-              View source on GitHub
-            </a>
+          <p>Tunes power, CPU scheduling, mouse response, network, and GPU settings with automatic backups before anything changes.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>Live Game Mode</h3>
+            <span class="pill-improve-glow">Automatic</span>
           </div>
-          <div class="hero-meta">
-            <span>Free forever · No account required</span>
-            <span>Zero telemetry</span>
-            <span>Vanguard / EAC / BattlEye safe</span>
-            <span data-bf-size>~2.8 MB installer</span>
+          <p>Turns on a 0.5 ms timer, High CPU priority, and Standby RAM cleanup automatically when your game launches.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>48 VCT Pro Teams</h3>
+            <span class="pill-done-glow">4 regions</span>
+          </div>
+          <p>Browse Americas, EMEA, Pacific, and China pro graphics configs, copy crosshairs in one click, and restore your original setup anytime.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>Target FPS Cap Sync</h3>
+            <span class="pill-neutral">60–720 FPS</span>
+          </div>
+          <p>Slide to your target refresh rate and lock a clean in-game FPS cap in one click without changing your resolution or sensitivity.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>Background App Cleaner</h3>
+            <span class="pill-done-glow">Safe select</span>
+          </div>
+          <p>Finds heavy background apps, cleans stale NVIDIA/AMD/Intel shader caches, and frees RAM before you queue.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>Network &amp; FPS Stats</h3>
+            <span class="pill-neutral">Built-in</span>
+          </div>
+          <p>Check game server ping, test fastest DNS, optimize packet size, and track your real match FPS over time.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: INTERACTIVE APP PREVIEW ==================== -->
+    <section class="site-page" data-site-page="preview">
+      <div class="page-head-row">
+        <div>
+          <h2>Interactive App Preview</h2>
+          <p class="section-sub">Explore the exact BareFrame desktop interface before downloading.</p>
+        </div>
+        <a class="btn-primary btn-sm" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>Download for Windows</a>
+      </div>
+
+      <div class="app-frame" aria-label="Interactive BareFrame desktop app preview">
+        <div class="app-titlebar">
+          <div class="app-titlebar-left">
+            <img src="assets/favicon-48.png?v=2" alt="" width="20" height="20" />
+            <span>BareFrame</span>
+            <span class="brand-badge">BETA</span>
+            <span class="brand-ver" data-bf-version>v0.2.9</span>
+          </div>
+          <div class="app-titlebar-right">
+            <span class="pill-done-glow">Ready</span>
+            <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
           </div>
         </div>
 
-        <!-- LIVE INTERACTIVE BAREFRAME APP SHELL -->
-        <div class="app-frame" aria-label="Interactive BareFrame desktop app preview">
-          <div class="app-titlebar">
-            <div class="app-titlebar-left">
-              <img src="assets/favicon-48.png" alt="" width="20" height="20" />
-              <span>BareFrame</span>
-              <span class="brand-badge">BETA</span>
-              <span class="brand-ver" data-bf-version>v0.2.9</span>
+        <div class="app-body">
+          <aside class="app-sidebar" aria-label="App preview tabs">
+            <div class="app-game-card">
+              <div>
+                <div class="app-game-kicker">Game profile</div>
+                <div class="app-game-name">VALORANT</div>
+              </div>
+              <span class="pill-improve-glow">Active</span>
             </div>
-            <div class="app-titlebar-right">
-              <span class="pill-done-glow">Admin ready</span>
-              <div class="win-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <button type="button" class="app-nav-btn active" data-sim-tab="home">
+              <span>Home</span>
+              <span class="app-nav-badge">100%</span>
+            </button>
+            <button type="button" class="app-nav-btn" data-sim-tab="performance">
+              <span>Performance</span>
+              <span class="app-nav-badge">40/40</span>
+            </button>
+            <button type="button" class="app-nav-btn" data-sim-tab="gamesettings">
+              <span>In-game settings</span>
+              <span class="app-nav-badge">48</span>
+            </button>
+            <button type="button" class="app-nav-btn" data-sim-tab="boost">
+              <span>Background apps</span>
+              <span class="app-nav-badge">0.5ms</span>
+            </button>
+            <button type="button" class="app-nav-btn" data-sim-tab="network">
+              <span>Network</span>
+              <span class="app-nav-badge">Live</span>
+            </button>
+            <button type="button" class="app-nav-btn" data-sim-tab="stats">
+              <span>Stress &amp; statistics</span>
+            </button>
+            <div class="app-sidebar-foot">
+              <span>Auto-backup on</span>
+              <span class="mono">MIT</span>
             </div>
-          </div>
+          </aside>
 
-          <div class="app-body">
-            <!-- SIDEBAR (EXACT APP TAB ORDER) -->
-            <aside class="app-sidebar" aria-label="App preview tabs">
-              <div class="app-game-card">
+          <div class="app-main">
+            <!-- HOME -->
+            <div class="app-pane active" data-sim-pane="home">
+              <div class="app-pane-head">
                 <div>
-                  <div class="app-game-kicker">Game profile</div>
-                  <div class="app-game-name">VALORANT</div>
+                  <h3>Home</h3>
+                  <div class="app-pane-sub">45 safe, reversible optimizations</div>
                 </div>
-                <span class="pill-improve-glow">Active</span>
+                <span class="pill-done-glow">All recommended active</span>
               </div>
-              <button type="button" class="app-nav-btn active" data-sim-tab="home">
-                <span>Home</span>
-                <span class="app-nav-badge">100%</span>
-              </button>
-              <button type="button" class="app-nav-btn" data-sim-tab="performance">
-                <span>Performance</span>
-                <span class="app-nav-badge">40/40</span>
-              </button>
-              <button type="button" class="app-nav-btn" data-sim-tab="gamesettings">
-                <span>In-game settings</span>
-                <span class="app-nav-badge">48</span>
-              </button>
-              <button type="button" class="app-nav-btn" data-sim-tab="boost">
-                <span>Background apps</span>
-                <span class="app-nav-badge">0.5ms</span>
-              </button>
-              <button type="button" class="app-nav-btn" data-sim-tab="network">
-                <span>Network</span>
-                <span class="app-nav-badge">14ms</span>
-              </button>
-              <button type="button" class="app-nav-btn" data-sim-tab="stats">
-                <span>Stress &amp; statistics</span>
-              </button>
-              <div class="app-sidebar-foot">
-                <span>Auto-backup enabled</span>
-                <span class="mono">MIT</span>
-              </div>
-            </aside>
 
-            <!-- MAIN CONTENT PANES -->
-            <div class="app-main">
-              <!-- 1. HOME PANE -->
-              <div class="app-pane active" data-sim-pane="home">
-                <div class="app-pane-head">
-                  <div>
-                    <h2>Home</h2>
-                    <div class="app-pane-sub">45 safe, reversible optimizations</div>
+              <div class="app-card sim-hero-card">
+                <div class="sim-gauge-col">
+                  <div class="sim-kicker">Optimization Score</div>
+                  <div class="sim-gauge-wrap">
+                    <svg class="sim-gauge-svg" viewBox="0 0 240 132" role="img" aria-label="Optimization Score">
+                      <defs>
+                        <linearGradient id="site-score-grad" x1="0%" y1="50%" x2="100%" y2="50%">
+                          <stop offset="0%" stop-color="#ff6a2b" />
+                          <stop offset="36%" stop-color="#f59e0b" />
+                          <stop offset="72%" stop-color="#38bdf8" />
+                          <stop offset="100%" stop-color="#2563eb" />
+                        </linearGradient>
+                      </defs>
+                      <path class="sim-gauge-track" d="M 20 116 A 100 100 0 0 1 220 116" />
+                      <path class="sim-gauge-fill" d="M 20 116 A 100 100 0 0 1 220 116" stroke="url(#site-score-grad)" stroke-dasharray="314.16" stroke-dashoffset="0" />
+                    </svg>
+                    <div class="sim-gauge-center">
+                      <span class="sim-score-num tabular">100</span>
+                      <span class="sim-score-pct">%</span>
+                    </div>
                   </div>
-                  <span class="pill-done-glow">All recommended active</span>
+                  <div class="sim-verdict">Optimized</div>
+                  <div class="sim-score-sub">All 40 recommended active</div>
                 </div>
 
-                <div class="app-card sim-hero-card">
-                  <div class="sim-gauge-col">
-                    <div class="sim-kicker">Optimization Score</div>
-                    <div class="sim-gauge-wrap">
-                      <svg class="sim-gauge-svg" viewBox="0 0 240 132" role="img" aria-label="100 percent Optimization Score">
-                        <defs>
-                          <linearGradient id="site-score-grad" x1="0%" y1="50%" x2="100%" y2="50%">
-                            <stop offset="0%" stop-color="#ff6a2b" />
-                            <stop offset="36%" stop-color="#f59e0b" />
-                            <stop offset="72%" stop-color="#38bdf8" />
-                            <stop offset="100%" stop-color="#2563eb" />
-                          </linearGradient>
-                        </defs>
-                        <path class="sim-gauge-track" d="M 20 116 A 100 100 0 0 1 220 116" />
-                        <path id="sim-gauge-arc" class="sim-gauge-fill" d="M 20 116 A 100 100 0 0 1 220 116" stroke="url(#site-score-grad)" stroke-dasharray="314.16" stroke-dashoffset="0" />
-                      </svg>
-                      <div class="sim-gauge-center">
-                        <span class="sim-score-num tabular">100</span>
-                        <span class="sim-score-pct">%</span>
-                      </div>
+                <div>
+                  <div class="sim-fps-box">
+                    <div class="sim-fps-top">
+                      <span class="sim-fps-label">Target FPS</span>
+                      <span class="sim-fps-val tabular" id="sim-fps-val">240 FPS</span>
                     </div>
-                    <div class="sim-verdict">Optimized</div>
-                    <div class="sim-score-sub">All 40 recommended active · +2 optional</div>
-                  </div>
-
-                  <div>
-                    <div class="sim-fps-box">
-                      <div class="sim-fps-top">
-                        <span class="sim-fps-label">Target FPS</span>
-                        <span class="sim-fps-val tabular" id="sim-fps-val">360 FPS</span>
-                      </div>
-                      <input type="range" id="sim-fps-slider" class="sim-fps-slider" min="0" max="8" step="1" value="5" aria-label="Target FPS preview slider" />
-                      <div class="sim-fps-ticks">
-                        <span>60</span><span>144</span><span>240</span><span>360</span><span>540</span><span>720</span>
-                      </div>
-                      <div class="sim-fps-foot">
-                        <span id="sim-fps-hint">Monitor: 360 Hz · Latest avg: 418 FPS (+58 headroom)</span>
-                        <span class="pill-neutral" id="sim-fps-cap-pill">Set 360 FPS cap</span>
-                      </div>
+                    <input type="range" id="sim-fps-slider" class="sim-fps-slider" min="60" max="720" step="1" value="240" aria-label="Target FPS slider" />
+                    <div class="sim-fps-ticks">
+                      <span>60</span><span>144</span><span>240</span><span>360</span><span>540</span><span>720</span>
                     </div>
-                    <div class="btn-row">
-                      <a class="btn-primary btn-sm" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>Apply recommended (40)</a>
-                      <span class="btn-ghost btn-sm">Restore defaults</span>
+                    <div class="sim-fps-foot">
+                      <span id="sim-fps-hint">Detecting your display…</span>
+                      <span class="pill-neutral" id="sim-fps-cap-pill">Set 240 FPS cap</span>
                     </div>
                   </div>
-                </div>
-
-                <div class="sim-widgets-grid">
-                  <div class="app-card">
-                    <div class="sim-widget-head">
-                      <span class="sim-widget-title">Background apps</span>
-                      <span class="pill-improve-glow">6 safe to close</span>
-                    </div>
-                    <div class="sim-widget-big tabular">1,420 MB</div>
-                    <div class="sim-widget-sub">Freeable RAM before launching VALORANT</div>
-                    <div class="sim-row-list">
-                      <div class="sim-row"><span>Google Chrome</span><span class="sim-row-val">840 MB</span></div>
-                      <div class="sim-row"><span>Spotify</span><span class="sim-row-val">310 MB</span></div>
-                      <div class="sim-row"><span>Medal Encoder</span><span class="sim-row-val">270 MB</span></div>
-                    </div>
-                  </div>
-                  <div class="app-card">
-                    <div class="sim-widget-head">
-                      <span class="sim-widget-title">Statistics</span>
-                      <span class="pill-done-glow">+19% FPS</span>
-                    </div>
-                    <div class="sim-widget-big tabular">418 FPS</div>
-                    <div class="sim-widget-sub">2.39 ms frametime · Latest session average</div>
-                    <div class="sim-row-list">
-                      <div class="sim-row"><span>Dec 31 · Competitive</span><span class="sim-row-val">418 FPS</span></div>
-                      <div class="sim-row"><span>Dec 30 · Competitive</span><span class="sim-row-val">396 FPS</span></div>
-                      <div class="sim-row"><span>Dec 29 · Baseline</span><span class="sim-row-val">351 FPS</span></div>
-                    </div>
+                  <div class="btn-row">
+                    <a class="btn-primary btn-sm" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>Apply recommended (40)</a>
+                    <span class="btn-ghost btn-sm">Restore defaults</span>
                   </div>
                 </div>
               </div>
 
-              <!-- 2. PERFORMANCE PANE -->
-              <div class="app-pane" data-sim-pane="performance">
-                <div class="app-pane-head">
-                  <div>
-                    <h2>Performance</h2>
-                    <div class="app-pane-sub">45 safe, reversible tweaks grouped by category</div>
+              <div class="sim-widgets-grid">
+                <div class="app-card">
+                  <div class="sim-widget-head">
+                    <span class="sim-widget-title">Background apps</span>
+                    <span class="pill-improve-glow">Safe to close</span>
                   </div>
-                  <span class="pill-done-glow">40 of 40 recommended active</span>
-                </div>
-                <div class="sim-row-list">
-                  <div class="sim-row"><span><strong>CPU &amp; power</strong> · MMCSS, timer, P-core pin, Fast Startup off</span><span class="pill-done-glow">6 / 6 active</span></div>
-                  <div class="sim-row"><span><strong>Input &amp; USB</strong> · 1:1 mouse curve, HID queue, CSRSS priority</span><span class="pill-done-glow">5 / 5 active</span></div>
-                  <div class="sim-row"><span><strong>Hardware &amp; network</strong> · Ethernet low-latency, TCP NoDelay, QoS DSCP, NVMe</span><span class="pill-done-glow">10 / 10 active</span></div>
-                  <div class="sim-row"><span><strong>Game &amp; graphics</strong> · GPU MSI, HAGS, Reflex, Game DVR policy, AMD ULPS</span><span class="pill-done-glow">13 / 15 active</span></div>
-                  <div class="sim-row"><span><strong>Windows debloat</strong> · Edge WebView, Win11 AI widgets, background maintenance</span><span class="pill-done-glow">4 / 6 active</span></div>
-                  <div class="sim-row"><span><strong>Memory &amp; security</strong> · SysMain/DiagTrack, Defender exclusions, VBS toggle</span><span class="pill-done-glow">2 / 3 active</span></div>
-                </div>
-              </div>
-
-              <!-- 3. IN-GAME SETTINGS PANE -->
-              <div class="app-pane" data-sim-pane="gamesettings">
-                <div class="app-pane-head">
-                  <div>
-                    <h2>VALORANT settings</h2>
-                    <div class="app-pane-sub">Local graphics apply 1-to-1 with 1-click Original Profile restore</div>
+                  <div class="sim-widget-big tabular">1.2 GB</div>
+                  <div class="sim-widget-sub">Example RAM freed before launching your game</div>
+                  <div class="sim-row-list">
+                    <div class="sim-row"><span>Web browser tabs</span><span class="sim-row-val">720 MB</span></div>
+                    <div class="sim-row"><span>Music &amp; launchers</span><span class="sim-row-val">480 MB</span></div>
                   </div>
-                  <span class="pill-done-glow">Config linked</span>
                 </div>
                 <div class="app-card">
-                  <div class="sim-region-bar" id="sim-region-bar">
-                    <button type="button" class="sim-region-btn active" data-sim-region="Americas">Americas 12</button>
-                    <button type="button" class="sim-region-btn" data-sim-region="EMEA">EMEA 12</button>
-                    <button type="button" class="sim-region-btn" data-sim-region="Pacific">Pacific 12</button>
-                    <button type="button" class="sim-region-btn" data-sim-region="China">China 12</button>
+                  <div class="sim-widget-head">
+                    <span class="sim-widget-title">Statistics</span>
+                    <span class="pill-done-glow">Local logs</span>
                   </div>
-                  <div class="sim-teams-mini" id="sim-teams-mini"></div>
+                  <div class="sim-widget-big tabular">Auto-tracked</div>
+                  <div class="sim-widget-sub">Reads your local match FPS logs automatically</div>
+                  <div class="sim-row-list">
+                    <div class="sim-row"><span>Your PC hardware</span><span class="sim-row-val" id="sim-user-display">Auto-detected</span></div>
+                    <div class="sim-row"><span>Recommended preset</span><span class="sim-row-val" id="sim-rec-preset">Performance</span></div>
+                  </div>
                 </div>
               </div>
+            </div>
 
-              <!-- 4. BACKGROUND APPS / LIVE GAME MODE PANE -->
-              <div class="app-pane" data-sim-pane="boost">
-                <div class="app-pane-head">
-                  <div>
-                    <h2>Background apps &amp; Live Game Mode</h2>
-                    <div class="app-pane-sub">Native Rust 0.5 ms timer, Standby RAM Guard (ISLC), and Shader Cache Cleaner</div>
-                  </div>
-                  <span class="pill-done-glow">0.50 ms active</span>
+            <!-- PERFORMANCE -->
+            <div class="app-pane" data-sim-pane="performance">
+              <div class="app-pane-head">
+                <div>
+                  <h3>Performance</h3>
+                  <div class="app-pane-sub">45 safe, reversible tweaks grouped by category</div>
                 </div>
-                <div class="sim-row-list">
-                  <div class="sim-row"><span><strong>0.5 ms precision timer</strong> · Native NtSetTimerResolution</span><span class="pill-done-glow">Active</span></div>
-                  <div class="sim-row"><span><strong>Auto Game-Launch Mode</strong> · High CPU priority + auto restore on exit</span><span class="pill-done-glow">Watching</span></div>
-                  <div class="sim-row"><span><strong>Standby RAM Guard (ISLC)</strong> · Auto-purges mid-session when free RAM &lt; 4 GB</span><span class="pill-done-glow">Armed</span></div>
-                  <div class="sim-row"><span><strong>Shader Cache Cleaner</strong> · NVIDIA DXCache/GLCache, AMD VkCache, Intel, VALORANT</span><span class="pill-improve-glow">1-click clean</span></div>
-                </div>
+                <button type="button" class="btn-ghost btn-sm" data-page-link="tweaks">Inspect all 45 →</button>
               </div>
-
-              <!-- 5. NETWORK PANE -->
-              <div class="app-pane" data-sim-pane="network">
-                <div class="app-pane-head">
-                  <div>
-                    <h2>Network</h2>
-                    <div class="app-pane-sub">Connection health, game server ping, MTU optimizer, and Cloudflare WARP</div>
-                  </div>
-                  <span class="pill-done-glow">Optimized</span>
-                </div>
-                <div class="sim-row-list">
-                  <div class="sim-row"><span>US-East (Ashburn)</span><span class="sim-row-val">14 ms · 0% loss</span></div>
-                  <div class="sim-row"><span>US-Central (Illinois)</span><span class="sim-row-val">26 ms · 0% loss</span></div>
-                  <div class="sim-row"><span>Packet size (MTU)</span><span class="pill-done-glow">1500 optimal</span></div>
-                  <div class="sim-row"><span>Low-latency TCP &amp; Fast UDP</span><span class="pill-done-glow">Active</span></div>
-                </div>
+              <div class="sim-row-list">
+                <div class="sim-row"><span><strong>CPU &amp; power</strong> · Scheduling, timer, P-cores, Fast Startup off</span><span class="pill-done-glow">6 tweaks</span></div>
+                <div class="sim-row"><span><strong>Input &amp; USB</strong> · 1:1 mouse response, input queue, hotkeys off</span><span class="pill-done-glow">5 tweaks</span></div>
+                <div class="sim-row"><span><strong>Hardware &amp; network</strong> · Ethernet, TCP/UDP, QoS, audio latency</span><span class="pill-done-glow">10 tweaks</span></div>
+                <div class="sim-row"><span><strong>Game &amp; graphics</strong> · GPU MSI, Reflex, Game DVR lock, AMD ULPS</span><span class="pill-done-glow">15 tweaks</span></div>
+                <div class="sim-row"><span><strong>Windows debloat</strong> · Edge, widgets, background maintenance</span><span class="pill-done-glow">6 tweaks</span></div>
+                <div class="sim-row"><span><strong>Memory &amp; security</strong> · SysMain, Defender exclusions, optional VBS</span><span class="pill-done-glow">3 tweaks</span></div>
               </div>
+            </div>
 
-              <!-- 6. STRESS & STATISTICS PANE -->
-              <div class="app-pane" data-sim-pane="stats">
-                <div class="app-pane-head">
-                  <div>
-                    <h2>Stress &amp; statistics</h2>
-                    <div class="app-pane-sub">Verify CPU clocks, RAM bandwidth, DPC latency, and real VALORANT match FPS</div>
-                  </div>
-                  <span class="pill-done-glow">No throttling</span>
+            <!-- IN-GAME SETTINGS -->
+            <div class="app-pane" data-sim-pane="gamesettings">
+              <div class="app-pane-head">
+                <div>
+                  <h3>In-game settings</h3>
+                  <div class="app-pane-sub">48 VCT Tier 1 teams split by region, plus 1-click Original Profile restore</div>
                 </div>
-                <div class="sim-widgets-grid">
-                  <div class="app-card">
-                    <div class="sim-widget-title">Native RAM Stress</div>
-                    <div class="sim-widget-big tabular">48.6 GB/s</div>
-                    <div class="sim-widget-sub">0 bit errors across 6 passes</div>
-                  </div>
-                  <div class="app-card">
-                    <div class="sim-widget-title">VALORANT Log Parser</div>
-                    <div class="sim-widget-big tabular">98.4% &gt;240</div>
-                    <div class="sim-widget-sub">Reads local ShooterGame.log automatically</div>
-                  </div>
+                <span class="pill-done-glow">240 pros</span>
+              </div>
+              <div class="app-card">
+                <div class="sim-region-bar">
+                  <button type="button" class="sim-region-btn active" data-sim-region="Americas">Americas 12</button>
+                  <button type="button" class="sim-region-btn" data-sim-region="EMEA">EMEA 12</button>
+                  <button type="button" class="sim-region-btn" data-sim-region="Pacific">Pacific 12</button>
+                  <button type="button" class="sim-region-btn" data-sim-region="China">China 12</button>
+                </div>
+                <div class="sim-teams-mini" id="sim-teams-mini"></div>
+              </div>
+            </div>
+
+            <!-- BACKGROUND APPS -->
+            <div class="app-pane" data-sim-pane="boost">
+              <div class="app-pane-head">
+                <div>
+                  <h3>Background apps &amp; Live Game Mode</h3>
+                  <div class="app-pane-sub">Runs only while your game is open, then restores automatically</div>
+                </div>
+                <span class="pill-done-glow">0.50 ms timer</span>
+              </div>
+              <div class="sim-row-list">
+                <div class="sim-row"><span><strong>0.5 ms precision timer</strong> · Smoother frame pacing while gaming</span><span class="pill-done-glow">Active</span></div>
+                <div class="sim-row"><span><strong>Auto Game-Launch Mode</strong> · High CPU priority + auto restore</span><span class="pill-done-glow">Ready</span></div>
+                <div class="sim-row"><span><strong>Standby RAM Guard</strong> · Clears standby RAM if free memory runs low</span><span class="pill-done-glow">Armed</span></div>
+                <div class="sim-row"><span><strong>Shader Cache Cleaner</strong> · Clears stale NVIDIA, AMD &amp; Intel caches</span><span class="pill-improve-glow">1-click</span></div>
+              </div>
+            </div>
+
+            <!-- NETWORK -->
+            <div class="app-pane" data-sim-pane="network">
+              <div class="app-pane-head">
+                <div>
+                  <h3>Network</h3>
+                  <div class="app-pane-sub">Check ping, test fastest DNS, and optimize your connection</div>
+                </div>
+                <span class="pill-done-glow">1-click tune</span>
+              </div>
+              <div class="sim-row-list">
+                <div class="sim-row"><span>Game server ping check</span><span class="pill-done-glow">Built-in</span></div>
+                <div class="sim-row"><span>Fastest DNS benchmark (Cloudflare, Google, Quad9)</span><span class="pill-done-glow">Built-in</span></div>
+                <div class="sim-row"><span>Packet size (MTU) optimizer &amp; Cloudflare WARP</span><span class="pill-done-glow">Built-in</span></div>
+              </div>
+            </div>
+
+            <!-- STRESS & STATS -->
+            <div class="app-pane" data-sim-pane="stats">
+              <div class="app-pane-head">
+                <div>
+                  <h3>Stress &amp; statistics</h3>
+                  <div class="app-pane-sub">Check for CPU throttling, RAM stability, and match FPS history</div>
+                </div>
+                <span class="pill-done-glow">Local</span>
+              </div>
+              <div class="sim-widgets-grid">
+                <div class="app-card">
+                  <div class="sim-widget-title">CPU &amp; RAM Health Check</div>
+                  <div class="sim-widget-sub">Catches thermal throttling and memory speed issues before you queue.</div>
+                </div>
+                <div class="app-card">
+                  <div class="sim-widget-title">VALORANT FPS History</div>
+                  <div class="sim-widget-sub">Charts your average FPS and dips across matches from local logs.</div>
                 </div>
               </div>
             </div>
@@ -416,148 +441,74 @@
       </div>
     </section>
 
-    <!-- CORE ENGINES BENTO GRID -->
-    <section class="section" id="features">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <div class="section-kicker">Built in Native Rust</div>
-            <h2 class="section-title">Everything competitive PC gamers actually use.</h2>
-            <p class="section-sub">Replaces 4 separate utilities with one clean, open-source app that never leaves bloat running in the background.</p>
-          </div>
+    <!-- ==================== PAGE 3: 45 TWEAKS EXPLORER ==================== -->
+    <section class="site-page" data-site-page="tweaks">
+      <div class="page-head-row">
+        <div>
+          <h2>All 45 Optimizations</h2>
+          <p class="section-sub">Every setting is reversible and backed up automatically before applying.</p>
         </div>
-        <div class="bento-grid">
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>45 Safe Windows Tweaks</h3>
-              <span class="pill-done-glow">40 + 5 opt-in</span>
-            </div>
-            <p>Impact-weighted Optimization Score across CPU scheduling, 1:1 mouse response, Ethernet/TCP/QoS, GPU MSI, Game DVR policy lock, and Fast Startup.</p>
-          </div>
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>Standby RAM Guard &amp; 0.5 ms</h3>
-              <span class="pill-improve-glow">Game-only</span>
-            </div>
-            <p>Native ISLC-style standby list cleaner, 0.5 ms precision timer, High CPU priority on game launch, and 1-click NVIDIA/AMD/Intel shader cache cleanup.</p>
-          </div>
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>48 VCT Tier 1 Teams</h3>
-              <span class="pill-done-glow">240 pros</span>
-            </div>
-            <p>Browse Americas, EMEA, Pacific, and China Tier 1 rosters. Auto-applies local video settings 1-to-1, copies crosshairs, and keeps your Original Profile backed up.</p>
-          </div>
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>Target FPS Cap Sync</h3>
-              <span class="pill-neutral">60–720 FPS</span>
-            </div>
-            <p>Compare your monitor refresh rate against real VALORANT session logs and lock your exact in-game FPS cap in one click without touching resolution or sens.</p>
-          </div>
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>Network &amp; DNS Suite</h3>
-              <span class="pill-done-glow">Zero loss</span>
-            </div>
-            <p>Benchmark Cloudflare, Google, and Quad9 DNS over raw UDP, find your optimal MTU packet size, check regional game ping, and toggle Cloudflare WARP.</p>
-          </div>
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>Stress &amp; FPS Statistics</h3>
-              <span class="pill-neutral">Local logs</span>
-            </div>
-            <p>Detect CPU thermal throttling, test RAM throughput, measure timer jitter, and chart real VALORANT match FPS progression straight from local logs.</p>
-          </div>
-        </div>
+        <span class="pill-neutral mono tabular" id="explorer-count">45 tweaks</span>
       </div>
+
+      <div class="explorer-controls">
+        <div class="filter-bar" id="tweak-filter-bar" role="tablist" aria-label="Optimization categories"></div>
+        <input type="search" id="tweak-search" class="search-input" placeholder="Search tweaks (e.g. Reflex, USB, Fast Startup)…" aria-label="Search optimizations" />
+      </div>
+
+      <div class="tweak-grid" id="tweak-explorer-grid"></div>
     </section>
 
-    <!-- INTERACTIVE 45-OPTIMIZATION EXPLORER -->
-    <section class="section" id="optimizations">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <div class="section-kicker">Full Transparency</div>
-            <h2 class="section-title">Inspect all 45 optimizations before you install.</h2>
-            <p class="section-sub">Every single registry key, power policy, and exact undo action is documented and open source.</p>
-          </div>
-          <span class="pill-neutral mono tabular" id="explorer-count">45 tweaks</span>
-        </div>
-
-        <div class="explorer-controls">
-          <div class="filter-bar" id="tweak-filter-bar" role="tablist" aria-label="Optimization categories"></div>
-          <input type="search" id="tweak-search" class="search-input" placeholder="Search tweaks (e.g. Reflex, USB, VBS, Fast Startup)…" aria-label="Search optimizations" />
-        </div>
-
-        <div class="tweak-grid" id="tweak-explorer-grid"></div>
-      </div>
-    </section>
-
-    <!-- SAFETY & FAQ -->
-    <section class="section" id="safety">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <div class="section-kicker">Safety First</div>
-            <h2 class="section-title">Built to never break your PC or risk your account.</h2>
-          </div>
-        </div>
-        <div class="bento-grid">
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>Automatic Backups</h3>
-              <span class="pill-done-glow">Before apply</span>
-            </div>
-            <p>Creates a Windows System Restore Point and timestamped registry &amp; game config snapshots in <span class="mono">Documents\BareFrame\backups\</span> before writing anything.</p>
-          </div>
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>Anti-Cheat Safe</h3>
-              <span class="pill-done-glow">Zero injection</span>
-            </div>
-            <p>Never hooks, injects into, or reads game memory. Leaves TPM 2.0 and Secure Boot on so Riot Vanguard, Easy Anti-Cheat, and BattlEye stay 100% happy.</p>
-          </div>
-          <div class="bento-card">
-            <div class="bento-top">
-              <h3>One-Click Undo</h3>
-              <span class="pill-done-glow">100% reversible</span>
-            </div>
-            <p>Every optimization has a dedicated revert script. Click <strong>Restore defaults</strong> anytime to return Windows and your game configs to stock.</p>
-          </div>
-        </div>
-
-        <div class="faq-list">
-          <details class="faq-item">
-            <summary>Will BareFrame get me banned in VALORANT, CS2, or Fortnite?</summary>
-            <p>No. BareFrame only configures documented Windows OS settings, driver flags, network parameters, and local game display configs. It never injects into running games or touches private APIs.</p>
-          </details>
-          <details class="faq-item">
-            <summary>Does BareFrame collect telemetry or require an account?</summary>
-            <p>No. BareFrame runs 100% locally with zero analytics or tracking, and every optimization works without signing in.</p>
-          </details>
-          <details class="faq-item">
-            <summary>How do I undo everything if I want stock Windows back?</summary>
-            <p>Click <strong>Restore defaults</strong> on the Home screen and restart Windows, or restore the automatic Windows System Restore Point created before your first apply.</p>
-          </details>
+    <!-- ==================== PAGE 4: FAQ ==================== -->
+    <section class="site-page" data-site-page="faq">
+      <div class="page-head-row">
+        <div>
+          <h2>Frequently Asked Questions</h2>
+          <p class="section-sub">Everything you need to know about safety, anti-cheat, and undoing changes.</p>
         </div>
       </div>
-    </section>
 
-    <!-- FINAL DOWNLOAD CTA -->
-    <section class="section">
-      <div class="container">
-        <div class="download-card">
-          <div>
-            <div class="section-kicker">Windows 10 &amp; 11 (64-bit)</div>
-            <h2 class="section-title">Download BareFrame <span data-bf-version>v0.2.9</span></h2>
-            <p class="section-sub">Free, MIT open source, ~2.8 MB native Rust installer. Zero ads, zero subscriptions.</p>
+      <div class="bento-grid">
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>Automatic Backups</h3>
+            <span class="pill-done-glow">Before apply</span>
           </div>
-          <div class="btn-row">
-            <a class="btn-primary btn-lg" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>Download Setup.exe</a>
-            <a class="btn-secondary btn-lg" href="https://github.com/BareFrame/BareFrame/releases" target="_blank" rel="noopener noreferrer">All releases</a>
-          </div>
+          <p>Creates a Windows System Restore Point and saves local backups before touching any setting.</p>
         </div>
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>Anti-Cheat Safe</h3>
+            <span class="pill-done-glow">Zero injection</span>
+          </div>
+          <p>Never hooks or modifies running games. Leaves TPM 2.0 and Secure Boot enabled for Vanguard, EAC, and BattlEye.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-top">
+            <h3>One-Click Undo</h3>
+            <span class="pill-done-glow">100% reversible</span>
+          </div>
+          <p>Click <strong>Restore defaults</strong> anytime to revert Windows and your game settings back to stock.</p>
+        </div>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Will BareFrame get me banned in VALORANT, CS2, or Fortnite?</summary>
+          <p>No. BareFrame only changes standard Windows settings, graphics driver options, and local display config files. It never injects code into games or touches private game APIs.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Does BareFrame collect any data or require an account?</summary>
+          <p>No. BareFrame runs completely locally with zero tracking. All 45 optimizations and pro presets work without an account (an account is only needed if you want to post a setup to the Community tab).</p>
+        </details>
+        <details class="faq-item">
+          <summary>How do I undo everything if I want stock Windows back?</summary>
+          <p>Open BareFrame, click <strong>Restore defaults</strong> on the Home screen, and restart your PC. You can also use the automatic Windows System Restore Point created before your first apply.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Does it work on both Windows 10 and Windows 11?</summary>
+          <p>Yes — BareFrame is built natively for 64-bit Windows 10 and Windows 11, and automatically adapts power settings for desktops vs laptops.</p>
+        </details>
       </div>
     </section>
   </main>
@@ -565,10 +516,10 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img class="footer-icon" src="assets/favicon-32.png" alt="" width="22" height="22" />
+        <img class="footer-icon" src="assets/favicon-32.png?v=2" alt="" width="22" height="22" />
         <strong>BareFrame</strong>
         <span class="brand-ver" data-bf-version>v0.2.9</span>
-        <span>· MIT Open Source</span>
+        <span>· Free &amp; Open Source</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -578,6 +529,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

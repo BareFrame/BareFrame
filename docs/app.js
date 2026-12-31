@@ -137,6 +137,38 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/* 0. Multi-Page Tab Switcher (Home | App preview | 45 tweaks | FAQ) */
+function switchSitePage(pageId, pushHash = true) {
+  const valid = ['home', 'preview', 'tweaks', 'faq'];
+  const target = valid.includes(pageId) ? pageId : 'home';
+  document.querySelectorAll('[data-page-tab]').forEach((btn) => {
+    const on = btn.dataset.pageTab === target;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-site-page]').forEach((sec) => {
+    sec.classList.toggle('active', sec.dataset.sitePage === target);
+  });
+  if (pushHash) {
+    try { history.replaceState(null, '', `#${target}`); } catch {}
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.querySelectorAll('[data-page-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => switchSitePage(btn.dataset.pageTab));
+});
+document.querySelectorAll('[data-page-link]').forEach((el) => {
+  el.addEventListener('click', (e) => {
+    e.preventDefault();
+    switchSitePage(el.dataset.pageLink);
+  });
+});
+const initHash = (location.hash || '').replace('#', '').toLowerCase();
+if (initHash && ['home', 'preview', 'tweaks', 'faq'].includes(initHash)) {
+  switchSitePage(initHash, false);
+}
+
 /* 1. Interactive App Preview Tabs */
 document.querySelectorAll('[data-sim-tab]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -146,26 +178,87 @@ document.querySelectorAll('[data-sim-tab]').forEach((btn) => {
   });
 });
 
-/* 2. Interactive Target FPS Preview Slider */
-const SIM_FPS_PRESETS = [60, 120, 144, 165, 240, 360, 480, 540, 720];
+/* 2. Smooth Continuous Target FPS Slider with Magnetic Detents + Live Visitor Display Detection */
+const SIM_FPS_STOPS = [60, 120, 144, 165, 240, 360, 480, 540, 720];
+let detectedVisitorHz = 0;
+
+function snapVisitorFps(rawVal, strong = false) {
+  let v = Math.round(Number(rawVal));
+  if (!Number.isFinite(v)) v = 240;
+  v = Math.max(60, Math.min(720, v));
+  const threshold = strong ? 22 : 14;
+  let nearest = v;
+  let bestDist = Infinity;
+  for (const stop of SIM_FPS_STOPS) {
+    const d = Math.abs(v - stop);
+    if (d < bestDist) {
+      bestDist = d;
+      nearest = stop;
+    }
+  }
+  return bestDist <= threshold ? nearest : v;
+}
+
 const simSlider = document.getElementById('sim-fps-slider');
-function updateSimFps(idx) {
-  const fps = SIM_FPS_PRESETS[Math.max(0, Math.min(SIM_FPS_PRESETS.length - 1, Number(idx) || 5))];
+function updateSimFps(rawVal, magnetic = false) {
+  let fps = magnetic ? snapVisitorFps(rawVal, false) : Math.round(Number(rawVal));
+  if (!Number.isFinite(fps)) fps = 240;
+  fps = Math.max(60, Math.min(720, fps));
+  if (simSlider) simSlider.value = String(fps);
   const valEl = document.getElementById('sim-fps-val');
   const hintEl = document.getElementById('sim-fps-hint');
   const pillEl = document.getElementById('sim-fps-cap-pill');
+  const recEl = document.getElementById('sim-rec-preset');
+  const recPreset = fps >= 240 ? 'Performance' : fps >= 144 ? 'Balanced' : 'Visual';
   if (valEl) valEl.textContent = `${fps} FPS`;
   if (pillEl) pillEl.textContent = `Set ${fps} FPS cap`;
+  if (recEl) recEl.textContent = recPreset;
   if (hintEl) {
-    const diff = 418 - fps;
-    hintEl.textContent = diff >= 0
-      ? `Monitor: 360 Hz · Latest avg: 418 FPS (+${diff} headroom)`
-      : `Monitor: 360 Hz · Latest avg: 418 FPS (${Math.abs(diff)} below target)`;
+    hintEl.textContent = detectedVisitorHz > 0
+      ? `Your display: ~${detectedVisitorHz} Hz · Recommended preset: ${recPreset}`
+      : `Recommended preset: ${recPreset} (auto-detects your monitor in the app)`;
   }
 }
+
+function detectVisitorDisplay() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round((window.screen?.width || 1920) * dpr);
+  const h = Math.round((window.screen?.height || 1080) * dpr);
+  const dispEl = document.getElementById('sim-user-display');
+  if (dispEl) dispEl.textContent = `${w}×${h}`;
+
+  let frames = 0;
+  let start = 0;
+  function step(ts) {
+    if (!start) start = ts;
+    frames++;
+    const elapsed = ts - start;
+    if (elapsed < 450 && frames < 120) {
+      requestAnimationFrame(step);
+      return;
+    }
+    const rawHz = (frames / elapsed) * 1000;
+    const common = [60, 75, 100, 120, 144, 165, 180, 240, 360, 480];
+    let best = 60;
+    let bestDiff = Infinity;
+    for (const c of common) {
+      const d = Math.abs(rawHz - c);
+      if (d < bestDiff) { bestDiff = d; best = c; }
+    }
+    detectedVisitorHz = best;
+    if (dispEl) dispEl.textContent = `${w}×${h} · ~${best} Hz`;
+    updateSimFps(best, false);
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(step);
+  }
+}
+
 if (simSlider) {
-  simSlider.addEventListener('input', (e) => updateSimFps(e.target.value));
-  updateSimFps(simSlider.value);
+  simSlider.addEventListener('input', (e) => updateSimFps(e.target.value, true));
+  simSlider.addEventListener('change', (e) => updateSimFps(snapVisitorFps(e.target.value, true), false));
+  updateSimFps(240, false);
+  detectVisitorDisplay();
 }
 
 /* 3. Interactive VCT Regions inside Preview */
