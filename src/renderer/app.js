@@ -3673,10 +3673,14 @@ function recordCurrentPcToProfile(auditData) {
   const fp = getCurrentPcFingerprint(hw);
   const label = hw.isLaptop ? 'Laptop' : 'Desktop PC';
   const ramGb = Math.round(Number(hw.ramTotalGb) || 0);
+  const cleanCpu = String(hw.cpuName || 'CPU')
+    .replace(/\(R\)|\(TM\)|Processor|CPU|@.*$/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim() || 'CPU';
   const entry = {
     id: fp,
     label,
-    cpu: cleanCpuName ? cleanCpuName(hw.cpuName) : (hw.cpuName || 'CPU'),
+    cpu: cleanCpu,
     gpu: hw.gpuName || 'GPU',
     ram: ramGb > 0 ? `${ramGb} GB RAM` : 'RAM',
     monitor: hw.resolution ? `${hw.resolution} · ${hw.refreshRate || 60} Hz` : '',
