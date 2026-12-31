@@ -281,6 +281,45 @@ if (simSlider) {
   detectVisitorDisplay();
 }
 
+/* 2b. Before / After Interactive Preview Toggle (starts unoptimized at 42%) */
+function setPreviewBeforeAfter(isAfter) {
+  const beforeBtn = document.getElementById('sim-mode-before');
+  const afterBtn = document.getElementById('sim-mode-after');
+  const arc = document.getElementById('sim-gauge-arc');
+  const num = document.getElementById('sim-score-num');
+  const verdict = document.getElementById('sim-verdict');
+  const sub = document.getElementById('sim-score-sub');
+  const cta = document.getElementById('sim-home-cta-pill');
+  const navScore = document.getElementById('sim-nav-score');
+  const navTweaks = document.getElementById('sim-nav-tweaks');
+
+  if (beforeBtn) {
+    beforeBtn.classList.toggle('active', !isAfter);
+    beforeBtn.setAttribute('aria-selected', String(!isAfter));
+  }
+  if (afterBtn) {
+    afterBtn.classList.toggle('active', isAfter);
+    afterBtn.setAttribute('aria-selected', String(isAfter));
+  }
+  const score = isAfter ? 100 : 42;
+  const dashTotal = 314.16;
+  if (arc) arc.setAttribute('stroke-dashoffset', (dashTotal * (1 - score / 100)).toFixed(2));
+  if (num) num.textContent = String(score);
+  if (verdict) verdict.textContent = isAfter ? 'Optimized' : 'Room to improve';
+  if (sub) sub.textContent = isAfter ? 'All 40 recommended active' : '17 of 40 recommended active';
+  if (navScore) navScore.textContent = `${score}%`;
+  if (navTweaks) navTweaks.textContent = isAfter ? '40/40' : '17/40';
+  if (cta) {
+    cta.textContent = isAfter ? 'All recommended active' : 'Apply recommended (23)';
+    cta.className = isAfter ? 'pill-done-glow' : 'pill-improve-glow';
+  }
+}
+
+document.getElementById('sim-mode-before')?.addEventListener('click', () => setPreviewBeforeAfter(false));
+document.getElementById('sim-mode-after')?.addEventListener('click', () => setPreviewBeforeAfter(true));
+document.getElementById('sim-home-cta-pill')?.addEventListener('click', () => setPreviewBeforeAfter(true));
+setPreviewBeforeAfter(false);
+
 /* 3. Interactive VCT Regions inside Preview */
 function renderSimRegion(region) {
   const grid = document.getElementById('sim-teams-mini');

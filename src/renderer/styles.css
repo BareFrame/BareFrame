@@ -42,12 +42,12 @@
   --label-secondary: #a4b3c9;
   --label-tertiary: #73839c;
 
-  --accent: #f96a1b;
-  --accent-hover: #ff7f38;
+  --accent: #d4693a;
+  --accent-hover: #df7748;
   --accent-ink: #11161f;
-  --accent-text: #ff9c63;
-  --accent-fill: rgba(249, 106, 27, 0.14);
-  --accent-border: rgba(249, 106, 27, 0.38);
+  --accent-text: #e29672;
+  --accent-fill: rgba(212, 105, 58, 0.13);
+  --accent-border: rgba(212, 105, 58, 0.34);
 
   --ok: #10b981;
   --ok-text: #6ee7b7;
@@ -59,16 +59,16 @@
   --warn-border: rgba(251, 191, 36, 0.34);
 
   /* Compat aliases */
-  --blue: #f96a1b;
-  --blue-hover: #ff7f38;
+  --blue: #d4693a;
+  --blue-hover: #df7748;
   --blue-text: #6ee7b7;
   --blue-fill: rgba(52, 211, 153, 0.14);
   --blue-border: rgba(52, 211, 153, 0.34);
 
-  --red: #f96a1b;
-  --red-hover: #ff7f38;
-  --red-fill: rgba(249, 106, 27, 0.15);
-  --red-border: rgba(249, 106, 27, 0.38);
+  --red: #d4693a;
+  --red-hover: #df7748;
+  --red-fill: rgba(212, 105, 58, 0.14);
+  --red-border: rgba(212, 105, 58, 0.34);
 
   --r-card: 14px;
   --r-control: 9px;
@@ -2115,7 +2115,7 @@ details[open] > summary .expand-symbol { color: var(--blue-text); }
   /* Fixed full-width orange->blue gradient revealed smoothly by a dark mask curtain as you slide */
   background:
     linear-gradient(90deg, transparent 0%, transparent var(--pct, 50%), #18202d var(--pct, 50%), #18202d 100%),
-    linear-gradient(90deg, #ff6a2b 0%, #f59e0b 36%, #38bdf8 72%, #2563eb 100%);
+    linear-gradient(90deg, #d4693a 0%, #d49448 36%, #4ea8de 72%, #3572d4 100%);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 .fps-slider::-webkit-slider-thumb {

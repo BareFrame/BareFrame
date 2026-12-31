@@ -201,9 +201,12 @@
       <div class="page-head-row">
         <div>
           <h2>Interactive App Preview</h2>
-          <p class="section-sub">Explore the exact BareFrame desktop interface before downloading.</p>
+          <p class="section-sub">Starts as a typical unoptimized Windows PC — click <strong>After BareFrame</strong> to see the difference.</p>
         </div>
-        <a class="btn-primary btn-sm" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>Download for Windows</a>
+        <div class="sim-ba-toggle" role="tablist" aria-label="Before and after BareFrame comparison">
+          <button type="button" id="sim-mode-before" class="sim-ba-btn active" role="tab" aria-selected="true">Before BareFrame</button>
+          <button type="button" id="sim-mode-after" class="sim-ba-btn is-after" role="tab" aria-selected="false">After BareFrame</button>
+        </div>
       </div>
 
       <div class="app-frame" aria-label="Interactive BareFrame desktop app preview">
@@ -231,11 +234,11 @@
             </div>
             <button type="button" class="app-nav-btn active" data-sim-tab="home">
               <span>Home</span>
-              <span class="app-nav-badge">100%</span>
+              <span class="app-nav-badge" id="sim-nav-score">42%</span>
             </button>
             <button type="button" class="app-nav-btn" data-sim-tab="performance">
               <span>Performance</span>
-              <span class="app-nav-badge">40/40</span>
+              <span class="app-nav-badge" id="sim-nav-tweaks">17/40</span>
             </button>
             <button type="button" class="app-nav-btn" data-sim-tab="gamesettings">
               <span>In-game settings</span>
@@ -266,7 +269,7 @@
                   <h3>Home</h3>
                   <div class="app-pane-sub">45 safe, reversible optimizations</div>
                 </div>
-                <span class="pill-done-glow">All recommended active</span>
+                <button type="button" id="sim-home-cta-pill" class="pill-improve-glow">Apply recommended (23)</button>
               </div>
 
               <div class="app-card sim-hero-card">
@@ -276,22 +279,22 @@
                     <svg class="sim-gauge-svg" viewBox="0 0 240 132" role="img" aria-label="Optimization Score">
                       <defs>
                         <linearGradient id="site-score-grad" x1="0%" y1="50%" x2="100%" y2="50%">
-                          <stop offset="0%" stop-color="#ff6a2b" />
-                          <stop offset="36%" stop-color="#f59e0b" />
-                          <stop offset="72%" stop-color="#38bdf8" />
-                          <stop offset="100%" stop-color="#2563eb" />
+                          <stop offset="0%" stop-color="#d4693a" />
+                          <stop offset="36%" stop-color="#d49448" />
+                          <stop offset="72%" stop-color="#4ea8de" />
+                          <stop offset="100%" stop-color="#3572d4" />
                         </linearGradient>
                       </defs>
                       <path class="sim-gauge-track" d="M 20 116 A 100 100 0 0 1 220 116" />
-                      <path class="sim-gauge-fill" d="M 20 116 A 100 100 0 0 1 220 116" stroke="url(#site-score-grad)" stroke-dasharray="314.16" stroke-dashoffset="0" />
+                      <path id="sim-gauge-arc" class="sim-gauge-fill" d="M 20 116 A 100 100 0 0 1 220 116" stroke="url(#site-score-grad)" stroke-dasharray="314.16" stroke-dashoffset="182.21" />
                     </svg>
                     <div class="sim-gauge-center">
-                      <span class="sim-score-num tabular">100</span>
+                      <span id="sim-score-num" class="sim-score-num tabular">42</span>
                       <span class="sim-score-pct">%</span>
                     </div>
                   </div>
-                  <div class="sim-verdict">Optimized</div>
-                  <div class="sim-score-sub">All 40 recommended active</div>
+                  <div id="sim-verdict" class="sim-verdict">Room to improve</div>
+                  <div id="sim-score-sub" class="sim-score-sub">17 of 40 recommended active</div>
                 </div>
 
                 <div>
