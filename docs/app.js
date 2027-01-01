@@ -138,27 +138,6 @@ function esc(s) {
 }
 
 /* 0. Multi-Page Tab Switcher (Home | App preview | Tweaks | FAQ | Sign up) */
-let homeRevealTimers = [];
-let homeRevealDone = false;
-function triggerHomeBentoReveal(force = false) {
-  if (homeRevealDone && !force) return;
-  homeRevealTimers.forEach((id) => clearTimeout(id));
-  homeRevealTimers = [];
-  const grid = document.getElementById('home-bento-grid');
-  if (!grid) return;
-  const row1 = grid.querySelectorAll('[data-bento-row="1"]');
-  const row2 = grid.querySelectorAll('[data-bento-row="2"]');
-  row1.forEach((c) => c.classList.remove('is-revealed'));
-  row2.forEach((c) => c.classList.remove('is-revealed'));
-  homeRevealTimers.push(setTimeout(() => {
-    row1.forEach((c) => c.classList.add('is-revealed'));
-  }, 1000));
-  homeRevealTimers.push(setTimeout(() => {
-    row2.forEach((c) => c.classList.add('is-revealed'));
-    homeRevealDone = true;
-  }, 1480));
-}
-
 function switchSitePage(pageId, pushHash = true) {
   const valid = ['home', 'preview', 'tweaks', 'faq', 'account'];
   const target = valid.includes(pageId) ? pageId : 'home';
@@ -170,7 +149,6 @@ function switchSitePage(pageId, pushHash = true) {
   document.querySelectorAll('[data-site-page]').forEach((sec) => {
     sec.classList.toggle('active', sec.dataset.sitePage === target);
   });
-  if (target === 'home') triggerHomeBentoReveal();
   if (pushHash) {
     try { history.replaceState(null, '', `#${target}`); } catch {}
   }
@@ -189,8 +167,6 @@ document.querySelectorAll('[data-page-link]').forEach((el) => {
 const initHash = (location.hash || '').replace('#', '').toLowerCase();
 if (initHash && ['home', 'preview', 'tweaks', 'faq', 'account'].includes(initHash)) {
   switchSitePage(initHash, false);
-} else {
-  triggerHomeBentoReveal();
 }
 
 /* 1. Interactive App Preview Tabs */

@@ -243,39 +243,26 @@ a {
   margin-bottom: 28px;
 }
 
-/* Staggered 2-row Home feature reveal (hidden for 1s on load, then Row 1 -> Row 2 fade up) */
-.bento-stagger .bento-card {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(34px);
-  transition:
-    opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 650ms cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0ms linear 650ms,
-    border-color 0.18s ease;
-}
-
-.bento-stagger .bento-card.is-revealed {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translateY(0);
-  transition:
-    opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 650ms cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0ms linear 0ms,
-    border-color 0.18s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bento-stagger .bento-card {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transform: none;
-    transition: none;
+/* Staggered 2-row Home feature reveal (hidden for 1s on load, then Row 1 -> Row 2 glide smoothly up) */
+@keyframes bentoRiseIn {
+  0% {
+    opacity: 0;
+    transform: translateY(52px) scale(0.975);
   }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+#home-bento-grid .bento-card[data-bento-row="1"] {
+  will-change: opacity, transform;
+  animation: bentoRiseIn 850ms cubic-bezier(0.16, 1, 0.3, 1) 1.0s both;
+}
+
+#home-bento-grid .bento-card[data-bento-row="2"] {
+  will-change: opacity, transform;
+  animation: bentoRiseIn 850ms cubic-bezier(0.16, 1, 0.3, 1) 1.55s both;
 }
 
 .page-head-row {
