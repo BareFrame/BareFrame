@@ -139,7 +139,9 @@ function esc(s) {
 
 /* 0. Multi-Page Tab Switcher (Home | App preview | Tweaks | FAQ | Sign up) */
 let homeRevealTimers = [];
-function triggerHomeBentoReveal() {
+let homeRevealDone = false;
+function triggerHomeBentoReveal(force = false) {
+  if (homeRevealDone && !force) return;
   homeRevealTimers.forEach((id) => clearTimeout(id));
   homeRevealTimers = [];
   const grid = document.getElementById('home-bento-grid');
@@ -153,7 +155,8 @@ function triggerHomeBentoReveal() {
   }, 1000));
   homeRevealTimers.push(setTimeout(() => {
     row2.forEach((c) => c.classList.add('is-revealed'));
-  }, 1450));
+    homeRevealDone = true;
+  }, 1480));
 }
 
 function switchSitePage(pageId, pushHash = true) {
