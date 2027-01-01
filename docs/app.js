@@ -137,9 +137,27 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/* 0. Multi-Page Tab Switcher (Home | App preview | 45 tweaks | FAQ) */
+/* 0. Multi-Page Tab Switcher (Home | App preview | Tweaks | FAQ | Sign up) */
+let homeRevealTimers = [];
+function triggerHomeBentoReveal() {
+  homeRevealTimers.forEach((id) => clearTimeout(id));
+  homeRevealTimers = [];
+  const grid = document.getElementById('home-bento-grid');
+  if (!grid) return;
+  const row1 = grid.querySelectorAll('[data-bento-row="1"]');
+  const row2 = grid.querySelectorAll('[data-bento-row="2"]');
+  row1.forEach((c) => c.classList.remove('is-revealed'));
+  row2.forEach((c) => c.classList.remove('is-revealed'));
+  homeRevealTimers.push(setTimeout(() => {
+    row1.forEach((c) => c.classList.add('is-revealed'));
+  }, 1000));
+  homeRevealTimers.push(setTimeout(() => {
+    row2.forEach((c) => c.classList.add('is-revealed'));
+  }, 1450));
+}
+
 function switchSitePage(pageId, pushHash = true) {
-  const valid = ['home', 'preview', 'tweaks', 'faq'];
+  const valid = ['home', 'preview', 'tweaks', 'faq', 'account'];
   const target = valid.includes(pageId) ? pageId : 'home';
   document.querySelectorAll('[data-page-tab]').forEach((btn) => {
     const on = btn.dataset.pageTab === target;
@@ -149,6 +167,7 @@ function switchSitePage(pageId, pushHash = true) {
   document.querySelectorAll('[data-site-page]').forEach((sec) => {
     sec.classList.toggle('active', sec.dataset.sitePage === target);
   });
+  if (target === 'home') triggerHomeBentoReveal();
   if (pushHash) {
     try { history.replaceState(null, '', `#${target}`); } catch {}
   }
@@ -165,8 +184,10 @@ document.querySelectorAll('[data-page-link]').forEach((el) => {
   });
 });
 const initHash = (location.hash || '').replace('#', '').toLowerCase();
-if (initHash && ['home', 'preview', 'tweaks', 'faq'].includes(initHash)) {
+if (initHash && ['home', 'preview', 'tweaks', 'faq', 'account'].includes(initHash)) {
   switchSitePage(initHash, false);
+} else {
+  triggerHomeBentoReveal();
 }
 
 /* 1. Interactive App Preview Tabs */
@@ -310,7 +331,7 @@ function setPreviewBeforeAfter(isAfter) {
   if (navScore) navScore.textContent = `${score}%`;
   if (navTweaks) navTweaks.textContent = isAfter ? '40/40' : '17/40';
   if (cta) {
-    cta.textContent = isAfter ? 'All recommended active' : 'Apply recommended (23)';
+    cta.textContent = isAfter ? 'All recommended active' : 'Apply recommended';
     cta.className = isAfter ? 'pill-done-glow' : 'pill-improve-glow';
   }
 }
@@ -437,3 +458,198 @@ fetch('https://api.github.com/repos/BareFrame/BareFrame/releases/latest')
     applyVersion(rel.tag_name, setupAsset ? setupAsset.size : null);
   })
   .catch(() => {});
+
+/* 6. Website Sign Up / Sign In + Email Verification + Portable BF1 Sync */
+(function initWebAccount() {
+  const auth = window.BareFrameAuth;
+  const form = document.getElementById('web-auth-form');
+  if (!auth || !form) return;
+
+  let mode = 'signup';
+  let pendingVerify = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function setAlert(msg, isOk = false) {
+    const el = $('web-auth-alert');
+    if (!el) return;
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = msg;
+    el.className = `auth-alert ${isOk ? 'is-ok' : ''}`.trim();
+  }
+
+  function resetVerify() {
+    pendingVerify = false;
+    $('web-verify-field')?.classList.add('hidden');
+    if ($('web-verify-code')) $('web-verify-code').value = '';
+    if ($('web-verify-hint')) $('web-verify-hint').textContent = '';
+  }
+
+  function setMode(next) {
+    mode = next === 'signin' ? 'signin' : 'signup';
+    const isSignup = mode === 'signup';
+    resetVerify();
+    $('web-tab-signup')?.classList.toggle('active', isSignup);
+    $('web-tab-signup')?.setAttribute('aria-selected', String(isSignup));
+    $('web-tab-signin')?.classList.toggle('active', !isSignup);
+    $('web-tab-signin')?.setAttribute('aria-selected', String(!isSignup));
+    $('web-name-field')?.classList.toggle('hidden', !isSignup);
+    $('web-pw-meter')?.classList.toggle('hidden', !isSignup);
+    $('web-password')?.setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+    if ($('web-auth-submit')) {
+      $('web-auth-submit').textContent = isSignup ? 'Send verification code' : 'Sign in';
+    }
+    setAlert('');
+  }
+
+  function renderWebAuth() {
+    const summary = auth.getSessionSummary();
+    const isCloud = auth.isSupabaseConfigured();
+    if ($('web-auth-engine-badge')) {
+      $('web-auth-engine-badge').textContent = isCloud ? 'Supabase Cloud TLS' : 'AES-256-GCM Vault';
+    }
+    $('web-auth-guest')?.classList.toggle('hidden', summary.signedIn);
+    $('web-auth-signedin')?.classList.toggle('hidden', !summary.signedIn);
+    const navTab = $('nav-account-tab');
+    if (navTab) navTab.textContent = summary.signedIn ? 'Account' : 'Sign up';
+
+    if (summary.signedIn && summary.user) {
+      const name = summary.user.displayName || summary.user.email || 'Account';
+      if ($('web-account-avatar')) $('web-account-avatar').textContent = name.slice(0, 2).toUpperCase();
+      if ($('web-account-name')) $('web-account-name').textContent = name;
+      if ($('web-account-email')) $('web-account-email').textContent = summary.user.email;
+    }
+  }
+
+  $('web-tab-signup')?.addEventListener('click', () => setMode('signup'));
+  $('web-tab-signin')?.addEventListener('click', () => setMode('signin'));
+
+  $('web-toggle-pw')?.addEventListener('click', () => {
+    const inp = $('web-password');
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('web-toggle-pw').textContent = show ? 'Hide' : 'Show';
+  });
+
+  $('web-password')?.addEventListener('input', () => {
+    const res = auth.evaluatePassword($('web-password').value || '');
+    if ($('web-pw-label')) $('web-pw-label').textContent = res.label;
+    for (let i = 1; i <= 4; i++) {
+      const bar = $(`web-pw-bar-${i}`);
+      if (bar) bar.className = `pw-bar ${i <= res.score ? `level-${res.score}` : ''}`.trim();
+    }
+  });
+
+  $('web-resend-verify')?.addEventListener('click', () => {
+    try {
+      const v = auth.requestEmailVerification($('web-email').value);
+      if ($('web-verify-hint')) {
+        $('web-verify-hint').textContent = `Verification code for ${v.email}: ${v.code} (valid 10 min)`;
+      }
+      setAlert(`Fresh 6-digit verification code sent for ${v.email}.`, true);
+    } catch (err) {
+      setAlert(err.message || 'Enter a valid email first.');
+    }
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('web-auth-submit');
+    if (btn) btn.disabled = true;
+    setAlert('');
+    try {
+      const email = $('web-email').value;
+      const password = $('web-password').value;
+      if (mode === 'signup') {
+        const isCloud = auth.isSupabaseConfigured();
+        if (!isCloud && !pendingVerify) {
+          const pwCheck = auth.evaluatePassword(password);
+          if (!pwCheck.valid) throw new Error(pwCheck.reason);
+          const v = auth.requestEmailVerification(email);
+          pendingVerify = true;
+          $('web-verify-field')?.classList.remove('hidden');
+          if ($('web-verify-hint')) {
+            $('web-verify-hint').textContent = `Verification code for ${v.email}: ${v.code} (valid 10 min)`;
+          }
+          if (btn) btn.textContent = 'Verify email & create account';
+          setAlert('Enter the 6-digit verification code below to finish creating your account.', true);
+          $('web-verify-code')?.focus();
+          return;
+        }
+        if (!isCloud && pendingVerify) {
+          auth.verifyEmailCode(email, $('web-verify-code')?.value || '');
+        }
+        const res = await auth.signUp({
+          email,
+          password,
+          displayName: $('web-display-name')?.value || '',
+        });
+        $('web-password').value = '';
+        resetVerify();
+        if (res.confirmationRequired) {
+          setAlert(res.message, true);
+          setMode('signin');
+        } else {
+          renderWebAuth();
+        }
+      } else {
+        await auth.signIn({ email, password });
+        $('web-password').value = '';
+        renderWebAuth();
+      }
+    } catch (err) {
+      setAlert(err.message || 'Authentication failed.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  $('web-auth-signout')?.addEventListener('click', async () => {
+    await auth.signOut();
+    setMode('signin');
+    renderWebAuth();
+  });
+
+  function setSyncStatus(msg, isOk = false) {
+    const el = $('web-sync-status');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = `auth-alert ${isOk ? 'is-ok' : ''}`.trim();
+  }
+
+  $('web-sync-export')?.addEventListener('click', async () => {
+    try {
+      const pass = $('web-sync-pass')?.value || '';
+      const code = await auth.exportSyncCode({
+        gameId: 'valorant',
+        selectedTweaks: TWEAKS.filter((t) => !t.optIn).map((t) => t.id),
+        gpu3dPreset: 'low',
+        vbsOff: false,
+      }, pass);
+      if ($('web-sync-box')) $('web-sync-box').value = code;
+      try { await navigator.clipboard.writeText(code); } catch {}
+      setSyncStatus('Encrypted BF1. sync code generated & copied!', true);
+    } catch (err) {
+      setSyncStatus(err.message || 'Could not generate sync code.');
+    }
+  });
+
+  $('web-sync-import')?.addEventListener('click', async () => {
+    try {
+      const pass = $('web-sync-pass')?.value || '';
+      const code = $('web-sync-box')?.value || '';
+      const preset = await auth.importSyncCode(code, pass);
+      setSyncStatus(`Decrypted preset (${preset.gameId} · ${preset.selectedTweaks.length} tweaks · 3D: ${preset.gpu3dPreset || 'low'}).`, true);
+    } catch (err) {
+      setSyncStatus(err.message || 'Could not decrypt sync code.');
+    }
+  });
+
+  setMode('signup');
+  renderWebAuth();
+})();

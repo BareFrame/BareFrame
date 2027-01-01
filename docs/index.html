@@ -116,8 +116,9 @@
       <nav class="page-tabs" role="tablist" aria-label="Site pages">
         <button type="button" class="page-tab active" data-page-tab="home" role="tab" aria-selected="true">Home</button>
         <button type="button" class="page-tab" data-page-tab="preview" role="tab" aria-selected="false">App preview</button>
-        <button type="button" class="page-tab" data-page-tab="tweaks" role="tab" aria-selected="false">45 tweaks</button>
+        <button type="button" class="page-tab" data-page-tab="tweaks" role="tab" aria-selected="false">Tweaks</button>
         <button type="button" class="page-tab" data-page-tab="faq" role="tab" aria-selected="false">FAQ</button>
+        <button type="button" class="page-tab" data-page-tab="account" role="tab" aria-selected="false" id="nav-account-tab">Sign up</button>
       </nav>
 
       <div class="nav-actions">
@@ -131,10 +132,6 @@
     <!-- ==================== PAGE 1: HOME (CLEAN & FOCUSED) ==================== -->
     <section class="site-page active" data-site-page="home">
       <div class="hero-clean">
-        <div class="hero-kicker">
-          <span class="hero-dot"></span>
-          <span>Free · Open Source · Windows 10 &amp; 11</span>
-        </div>
         <h1>Higher FPS. Lower Latency.<br /><span class="hero-grad">Zero Guesswork.</span></h1>
         <div class="hero-cta-row">
           <a class="btn-primary btn-lg" href="https://github.com/BareFrame/BareFrame/releases/latest/download/BareFrame-Setup.exe" data-bf-download>
@@ -150,43 +147,43 @@
         </div>
       </div>
 
-      <div class="bento-grid">
-        <div class="bento-card">
+      <div id="home-bento-grid" class="bento-grid bento-stagger">
+        <div class="bento-card" data-bento-row="1">
           <div class="bento-top">
-            <h3>45 Safe Windows Tweaks</h3>
+            <h3>Safe Windows Tweaks</h3>
             <span class="pill-done-glow">1-click undo</span>
           </div>
           <p>Tunes power, CPU scheduling, mouse response, network, and GPU settings with automatic backups before anything changes.</p>
         </div>
-        <div class="bento-card">
+        <div class="bento-card" data-bento-row="1">
           <div class="bento-top">
             <h3>Live Game Mode</h3>
             <span class="pill-improve-glow">Automatic</span>
           </div>
           <p>Turns on a 0.5 ms timer, High CPU priority, and Standby RAM cleanup automatically when your game launches.</p>
         </div>
-        <div class="bento-card">
+        <div class="bento-card" data-bento-row="1">
           <div class="bento-top">
             <h3>48 VCT Pro Teams</h3>
             <span class="pill-done-glow">4 regions</span>
           </div>
           <p>Browse Americas, EMEA, Pacific, and China pro graphics configs, copy crosshairs in one click, and restore your original setup anytime.</p>
         </div>
-        <div class="bento-card">
+        <div class="bento-card" data-bento-row="2">
           <div class="bento-top">
             <h3>Target FPS Cap Sync</h3>
             <span class="pill-neutral">60–720 FPS</span>
           </div>
           <p>Slide to your target refresh rate and lock a clean in-game FPS cap in one click without changing your resolution or sensitivity.</p>
         </div>
-        <div class="bento-card">
+        <div class="bento-card" data-bento-row="2">
           <div class="bento-top">
             <h3>Background App Cleaner</h3>
             <span class="pill-done-glow">Safe select</span>
           </div>
           <p>Finds heavy background apps, cleans stale NVIDIA/AMD/Intel shader caches, and frees RAM before you queue.</p>
         </div>
-        <div class="bento-card">
+        <div class="bento-card" data-bento-row="2">
           <div class="bento-top">
             <h3>Network &amp; FPS Stats</h3>
             <span class="pill-neutral">Built-in</span>
@@ -253,7 +250,7 @@
               <span class="app-nav-badge">Live</span>
             </button>
             <button type="button" class="app-nav-btn" data-sim-tab="stats">
-              <span>Stress &amp; statistics</span>
+              <span>Statistics</span>
             </button>
             <div class="app-sidebar-foot">
               <span>Auto-backup on</span>
@@ -267,9 +264,9 @@
               <div class="app-pane-head">
                 <div>
                   <h3>Home</h3>
-                  <div class="app-pane-sub">45 safe, reversible optimizations</div>
+                  <div class="app-pane-sub">Safe, reversible Windows optimizations</div>
                 </div>
-                <button type="button" id="sim-home-cta-pill" class="pill-improve-glow">Apply recommended (23)</button>
+                <button type="button" id="sim-home-cta-pill" class="pill-improve-glow">Apply recommended</button>
               </div>
 
               <div class="app-card sim-hero-card">
@@ -349,9 +346,9 @@
               <div class="app-pane-head">
                 <div>
                   <h3>Performance</h3>
-                  <div class="app-pane-sub">45 safe, reversible tweaks grouped by category</div>
+                  <div class="app-pane-sub">Safe, reversible tweaks grouped by category</div>
                 </div>
-                <button type="button" class="btn-ghost btn-sm" data-page-link="tweaks">Inspect all 45 →</button>
+                <button type="button" class="btn-ghost btn-sm" data-page-link="tweaks">Inspect all tweaks →</button>
               </div>
               <div class="sim-row-list">
                 <div class="sim-row"><span><strong>CPU &amp; power</strong> · Scheduling, timer, P-cores, Fast Startup off</span><span class="pill-done-glow">6 tweaks</span></div>
@@ -441,14 +438,14 @@
       </div>
     </section>
 
-    <!-- ==================== PAGE 3: 45 TWEAKS EXPLORER ==================== -->
+    <!-- ==================== PAGE 3: TWEAKS EXPLORER ==================== -->
     <section class="site-page" data-site-page="tweaks">
       <div class="page-head-row">
         <div>
-          <h2>All 45 Optimizations</h2>
+          <h2>All Optimizations</h2>
           <p class="section-sub">Every setting is reversible and backed up automatically before applying.</p>
         </div>
-        <span class="pill-neutral mono tabular" id="explorer-count">45 tweaks</span>
+        <span class="pill-neutral mono tabular" id="explorer-count">Tweaks</span>
       </div>
 
       <div class="explorer-controls">
@@ -499,7 +496,7 @@
         </details>
         <details class="faq-item">
           <summary>Does BareFrame collect any data or require an account?</summary>
-          <p>No. BareFrame runs completely locally with zero tracking. All 45 optimizations and pro presets work without an account (an account is only needed if you want to post a setup to the Community tab).</p>
+          <p>No. BareFrame runs completely locally with zero tracking. All optimizations and pro presets work without an account (an account is only needed if you want to sync setups or post to the Community tab).</p>
         </details>
         <details class="faq-item">
           <summary>How do I undo everything if I want stock Windows back?</summary>
@@ -511,6 +508,113 @@
         </details>
       </div>
     </section>
+
+    <!-- ==================== PAGE 5: SIGN UP / ACCOUNT ==================== -->
+    <section class="site-page" data-site-page="account">
+      <div class="page-head-row">
+        <div>
+          <h2>BareFrame Account</h2>
+          <p class="section-sub">Create an encrypted account with email verification to sync presets between bareframe.app and your PCs.</p>
+        </div>
+        <span id="web-auth-engine-badge" class="pill-done-glow">AES-256-GCM Vault</span>
+      </div>
+
+      <div class="web-auth-grid">
+        <div class="bento-card web-auth-card">
+          <div id="web-auth-guest">
+            <div class="auth-mode-tabs" role="tablist" aria-label="Sign up or sign in">
+              <button type="button" id="web-tab-signup" class="auth-mode-tab active" role="tab" aria-selected="true">Create account</button>
+              <button type="button" id="web-tab-signin" class="auth-mode-tab" role="tab" aria-selected="false">Sign in</button>
+            </div>
+
+            <form id="web-auth-form" class="web-auth-form" novalidate>
+              <div id="web-name-field" class="form-field">
+                <label class="form-label" for="web-display-name">Display name <span class="form-optional">(optional)</span></label>
+                <input id="web-display-name" class="form-input" type="text" maxlength="40" autocomplete="nickname" placeholder="e.g. TenZRig" />
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" for="web-email">Email address</label>
+                <input id="web-email" class="form-input" type="email" maxlength="254" autocomplete="email" placeholder="you@gmail.com" required />
+              </div>
+
+              <div class="form-field">
+                <div class="form-label-row">
+                  <label class="form-label" for="web-password">Password</label>
+                  <button type="button" id="web-toggle-pw" class="pw-toggle-btn">Show</button>
+                </div>
+                <input id="web-password" class="form-input" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Minimum 8 characters" required />
+                <div id="web-pw-meter" class="pw-meter">
+                  <div class="pw-meter-bars">
+                    <span class="pw-bar" id="web-pw-bar-1"></span>
+                    <span class="pw-bar" id="web-pw-bar-2"></span>
+                    <span class="pw-bar" id="web-pw-bar-3"></span>
+                    <span class="pw-bar" id="web-pw-bar-4"></span>
+                  </div>
+                  <span id="web-pw-label" class="pw-meter-label">Enter a password</span>
+                </div>
+              </div>
+
+              <div id="web-verify-field" class="form-field hidden">
+                <div class="form-label-row">
+                  <label class="form-label" for="web-verify-code">Email verification code</label>
+                  <button type="button" id="web-resend-verify" class="pw-toggle-btn">Resend code</button>
+                </div>
+                <input id="web-verify-code" class="form-input mono" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit code" />
+                <div id="web-verify-hint" class="web-verify-hint"></div>
+              </div>
+
+              <div id="web-auth-alert" class="auth-alert hidden" role="status"></div>
+
+              <button type="submit" id="web-auth-submit" class="btn-primary web-auth-submit">Send verification code</button>
+            </form>
+
+            <p class="web-auth-footnote">
+              Every signup requires email verification. Keys use <code>PBKDF2-HMAC-SHA256</code> (210,000 iterations) and quantum-resistant <code>AES-256-GCM</code> encryption.
+            </p>
+          </div>
+
+          <div id="web-auth-signedin" class="hidden">
+            <div class="account-head">
+              <div class="account-avatar" id="web-account-avatar">BF</div>
+              <div class="account-meta">
+                <div class="account-name-row">
+                  <strong id="web-account-name">Player</strong>
+                  <span class="pill-done-glow" id="web-account-badge">Verified</span>
+                </div>
+                <div id="web-account-email" class="web-account-email mono"></div>
+              </div>
+              <button type="button" id="web-auth-signout" class="btn-ghost btn-sm">Sign out</button>
+            </div>
+            <p class="web-auth-footnote" style="margin-top:16px;">
+              You are signed in on <strong>bareframe.app</strong>. Use the portable encrypted <code>BF1.</code> sync code on the right to move your Target FPS and tweak presets directly into the Windows desktop app.
+            </p>
+          </div>
+        </div>
+
+        <div class="bento-card web-auth-card">
+          <div class="bento-top">
+            <h3>Portable Encrypted Sync</h3>
+            <span class="pill-neutral mono">BF1</span>
+          </div>
+          <p style="margin-bottom:14px;">Transfer your Target FPS and optimization preset between bareframe.app and the Windows desktop app using an AES-256-GCM encrypted code.</p>
+
+          <div class="form-field">
+            <label class="form-label" for="web-sync-pass">Sync passphrase (min 6 chars)</label>
+            <input id="web-sync-pass" class="form-input" type="password" maxlength="128" placeholder="Passphrase to encrypt or decrypt" />
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="web-sync-box">Encrypted <code>BF1.</code> code</label>
+            <textarea id="web-sync-box" class="form-textarea mono" rows="4" placeholder="Generate a code or paste a BF1... code from BareFrame desktop."></textarea>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="web-sync-export" class="btn-secondary btn-sm">Generate &amp; copy code</button>
+            <button type="button" id="web-sync-import" class="btn-primary btn-sm">Decrypt code</button>
+          </div>
+          <div id="web-sync-status" class="auth-alert hidden" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -519,7 +623,7 @@
         <img class="footer-icon" src="assets/favicon-32.png?v=3" alt="" width="22" height="22" />
         <strong>BareFrame</strong>
         <span class="brand-ver" data-bf-version>v0.2.12</span>
-        <span>· Free &amp; Open Source</span>
+        <span>· Free &amp; Open Source · Windows 10 &amp; 11</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/BareFrame/BareFrame" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -529,6 +633,8 @@
     </div>
   </footer>
 
-  <script src="app.js?v=8"></script>
+  <script src="auth-config.js?v=1"></script>
+  <script src="auth.js?v=1"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
