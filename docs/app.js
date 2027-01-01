@@ -137,7 +137,19 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/* 0. Multi-Page Tab Switcher (Home | App preview | Tweaks | FAQ | Sign up) */
+/* 0. Wait until page + fonts are fully loaded before starting entrance animation */
+(function armPageLoaded() {
+  const markLoaded = () => {
+    const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    fontsReady.then(() => {
+      requestAnimationFrame(() => document.body.classList.add('site-loaded'));
+    });
+  };
+  if (document.readyState === 'complete') markLoaded();
+  else window.addEventListener('load', markLoaded, { once: true });
+})();
+
+/* 0b. Multi-Page Tab Switcher (Home | App preview | Tweaks | FAQ | Sign up) */
 function switchSitePage(pageId, pushHash = true) {
   const valid = ['home', 'preview', 'tweaks', 'faq', 'account'];
   const target = valid.includes(pageId) ? pageId : 'home';
@@ -147,7 +159,9 @@ function switchSitePage(pageId, pushHash = true) {
     btn.setAttribute('aria-selected', on ? 'true' : 'false');
   });
   document.querySelectorAll('[data-site-page]').forEach((sec) => {
-    sec.classList.toggle('active', sec.dataset.sitePage === target);
+    const isTarget = sec.dataset.sitePage === target;
+    sec.classList.toggle('active', isTarget);
+    sec.classList.toggle('is-tab-switch', isTarget && pushHash);
   });
   if (pushHash) {
     try { history.replaceState(null, '', `#${target}`); } catch {}
