@@ -107,11 +107,21 @@
             <span>Network</span>
           </button>
 
-          <button class="nav-item" data-tab="throttle" type="button" title="Stress &amp; statistics">
+          <button class="nav-item" data-tab="stats" type="button" title="Statistics">
+            <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="16" x2="16" y2="16" />
+              <rect x="5" y="10" width="2.5" height="6" rx="0.6" />
+              <rect x="8.75" y="6" width="2.5" height="10" rx="0.6" />
+              <rect x="12.5" y="3.5" width="2.5" height="12.5" rx="0.6" />
+            </svg>
+            <span>Statistics</span>
+          </button>
+
+          <button class="nav-item" data-tab="throttle" type="button" title="Stress test">
             <svg class="nav-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="2.5 12 6 12 8.5 5 11.5 15 14 10 17.5 10" />
             </svg>
-            <span>Stress &amp; statistics</span>
+            <span>Stress test</span>
           </button>
 
           <button class="nav-item" data-tab="gpu3d" type="button" title="3D graphics">
@@ -737,20 +747,70 @@
         </details>
       </section>
 
-      <!-- STRESS TESTS & STATISTICS TAB -->
+      <!-- STATISTICS TAB -->
+      <section id="tab-stats" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h1>Statistics</h1>
+            <p id="telemetry-subtitle" class="subtitle">VALORANT ability-mode FPS history, Target FPS hit rate, and bottleneck detection</p>
+          </div>
+          <div class="header-actions">
+            <button id="btn-refresh-telemetry" class="btn-secondary" type="button">Refresh</button>
+          </div>
+        </div>
+
+        <div id="ss-view-stats" class="ss-stats-stack">
+          <div id="telemetry-game-notice" class="card telemetry-notice hidden"></div>
+
+          <div id="telemetry-kpis" class="kpi-row"></div>
+          <div id="telemetry-tip-banner" class="tip-banner hidden">
+            <div>
+              <strong id="telemetry-tip-headline">Higher average frame rate recorded across local sessions.</strong>
+              <span class="tip-banner-sub">BareFrame is MIT open-source with no paywalls. Optional Ko-fi tips help cover code signing and maintenance.</span>
+            </div>
+            <button id="btn-tip-banner" class="btn-tip btn-sm" type="button">Support on Ko-fi</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div id="telemetry-chart-title" class="card-title">Session frame rate &amp; Target FPS goal</div>
+              <span id="telemetry-bottleneck-pill" class="pill-neutral">—</span>
+            </div>
+            <div id="telemetry-chart-wrap" class="chart-wrap"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title card-title-spaced">Recorded ability-mode sessions</div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Session</th>
+                    <th>Mode</th>
+                    <th>Avg FPS</th>
+                    <th>Frame time</th>
+                    <th id="telemetry-goal-col">Target FPS</th>
+                    <th>Render lat.</th>
+                    <th>GPU time</th>
+                    <th>Bottleneck</th>
+                  </tr>
+                </thead>
+                <tbody id="telemetry-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STRESS TEST TAB -->
       <section id="tab-throttle" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h1>Stress tests &amp; statistics</h1>
-            <p id="telemetry-subtitle" class="subtitle">Test CPU, GPU, RAM, latency, and view your session FPS history</p>
+            <h1>Stress test</h1>
+            <p class="subtitle">Test CPU sustained clocks, GPU render pacing, RAM stability, and system latency</p>
           </div>
           <div class="header-actions">
-            <div class="gpu3d-vendor-tabs" id="stress-stats-tabs" role="tablist" aria-label="Stress tests or statistics">
-              <button type="button" class="vendor-tab active" data-ss-view="stress">Stress tests</button>
-              <button type="button" class="vendor-tab" data-ss-view="stats">Statistics</button>
-            </div>
             <button id="btn-run-all-stress" class="btn-primary" type="button">Run all tests</button>
-            <button id="btn-refresh-telemetry" class="btn-secondary hidden" type="button">Refresh</button>
           </div>
         </div>
 
@@ -830,50 +890,6 @@
             <div id="latency-stress-summary" class="throttle-summary"></div>
           </div>
         </div>
-
-        <div id="ss-view-stats" class="ss-stats-stack hidden">
-          <div id="telemetry-game-notice" class="card telemetry-notice hidden"></div>
-
-          <div id="telemetry-kpis" class="kpi-row"></div>
-          <div id="telemetry-tip-banner" class="tip-banner hidden">
-            <div>
-              <strong id="telemetry-tip-headline">Higher average frame rate recorded across local sessions.</strong>
-              <span class="tip-banner-sub">BareFrame is MIT open-source with no paywalls. Optional Ko-fi tips help cover code signing and maintenance.</span>
-            </div>
-            <button id="btn-tip-banner" class="btn-tip btn-sm" type="button">Support on Ko-fi</button>
-          </div>
-
-          <div class="card">
-            <div class="card-header-row">
-              <div class="card-title">Session frame rate &amp; 240 Hz compliance</div>
-              <span id="telemetry-bottleneck-pill" class="pill-neutral">—</span>
-            </div>
-            <div id="telemetry-chart-wrap" class="chart-wrap"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-title card-title-spaced">Recorded sessions</div>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Session</th>
-                    <th>Mode</th>
-                    <th>Avg FPS</th>
-                    <th>Frame time</th>
-                    <th>&lt;240 FPS</th>
-                    <th>&gt;240 FPS</th>
-                    <th>&gt;480 frames</th>
-                    <th>Render lat.</th>
-                    <th>GPU time</th>
-                    <th>Limiter</th>
-                  </tr>
-                </thead>
-                <tbody id="telemetry-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
       </section>
 
       <!-- BACKGROUND APPS TAB -->
@@ -885,11 +901,14 @@
           </div>
           <div class="header-actions">
             <button id="btn-scan-hogs" class="btn-secondary" type="button">Refresh</button>
-            <button id="btn-boost-standby" class="btn-ghost" type="button">Purge standby RAM</button>
-            <button id="btn-boost-shaders" class="btn-ghost" type="button">Clean shader caches</button>
             <button id="btn-purge-hogs" class="btn-primary" type="button">Close selected</button>
-            <button id="btn-launch-val" class="btn-secondary" type="button">Launch game</button>
           </div>
+        </div>
+
+        <div class="boost-quick-bar">
+          <button id="btn-launch-val" class="btn-secondary btn-sm" type="button">Launch game</button>
+          <button id="btn-boost-standby" class="btn-ghost btn-sm" type="button">Purge standby RAM</button>
+          <button id="btn-boost-shaders" class="btn-ghost btn-sm" type="button">Clean shader caches</button>
         </div>
 
         <!-- LIVE GAME MODE & GPU CONTENTION DETECTOR -->
@@ -971,7 +990,7 @@
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Memory in use</div>
-            <div class="kpi-val accent-orange" id="boost-reclaim-mb">-- MB</div>
+            <div class="kpi-val accent-orange" id="boost-reclaim-mb">-- GB</div>
           </div>
         </div>
 
@@ -1084,9 +1103,9 @@
             <div class="card-header-row">
               <div>
                 <div class="card-title">Saved PC &amp; game profiles</div>
-                <div class="subtitle">Save your tweaks, Target FPS, and active game setup for 1-click switching</div>
+                <div class="subtitle">Save up to 5 custom tweak, Target FPS, and game setups for 1-click switching</div>
               </div>
-              <span id="profile-configs-count" class="pill-neutral mono">0 saved</span>
+              <span id="profile-configs-count" class="pill-neutral mono">0 / 5 saved</span>
             </div>
             <div class="profile-save-bar">
               <input id="profile-config-name" class="form-input" type="text" maxlength="42" placeholder="Name this setup (e.g. VALORANT 480Hz)" />
@@ -1143,6 +1162,15 @@
                     </div>
                     <span id="auth-pw-label" class="pw-meter-label">Enter a password</span>
                   </div>
+                </div>
+
+                <div id="auth-verify-field" class="form-field hidden">
+                  <div class="form-label-row">
+                    <label class="form-label" for="auth-verify-code">Email verification code</label>
+                    <button id="btn-resend-verify" class="pw-toggle-btn" type="button">Resend code</button>
+                  </div>
+                  <input id="auth-verify-code" class="form-input mono" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit code" />
+                  <div id="auth-verify-hint" class="subtitle" style="margin-top:4px;"></div>
                 </div>
 
                 <div id="auth-status-banner" class="auth-alert hidden" role="status"></div>

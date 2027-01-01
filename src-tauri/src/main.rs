@@ -478,6 +478,21 @@ async fn system_relaunch_admin(app: AppHandle) -> Result<RelaunchAdminResponse, 
 }
 
 #[tauri::command]
+fn get_local_owner_hint() -> Option<serde_json::Value> {
+    let appdata = std::env::var("APPDATA").ok()?;
+    let path = std::path::PathBuf::from(appdata)
+        .join("BareFrame")
+        .join("owner_profile.json");
+    let raw = std::fs::read_to_string(path).ok()?;
+    let parsed: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let email = parsed.get("email")?.as_str()?.trim().to_ascii_lowercase();
+    if email != "bareframeapp@gmail.com" && email != "makafk34@gmail.com" {
+        return None;
+    }
+    Some(parsed)
+}
+
+#[tauri::command]
 async fn updater_check() -> Result<updater::UpdateCheckResponse, String> {
     updater::check_for_update(APP_VERSION).await
 }
@@ -539,6 +554,7 @@ fn main() {
             support_config,
             external_open,
             app_version,
+            get_local_owner_hint,
             system_relaunch_admin,
             updater_check,
             updater_install,

@@ -16,9 +16,13 @@ pub struct SessionBlock {
     pub total_time_sec: u64,
     pub avg_frametime_ms: f64,
     pub avg_fps: u64,
+    pub pct_over60: f64,
+    pub pct_over120: f64,
+    pub pct_over144: f64,
     pub pct_under240: f64,
     pub pct_over240: f64,
     pub pct_over360: f64,
+    pub pct_over480: f64,
     pub frames_over480: u64,
     pub avg_engine_latency_ms: f64,
     pub avg_work_ms: f64,
@@ -67,6 +71,64 @@ fn extract_after(chunk: &str, prefix: &str) -> f64 {
     }
 }
 
+fn detect_valorant_ability_mode(context_before: &str, round_num: u32, total_time: f64) -> Option<String> {
+    let lower = context_before.to_ascii_lowercase();
+
+    // Check most recent mode marker in the preceding log window
+    let markers: &[(&str, Option<&str>)] = &[
+        // Excluded non-ability modes (Range, FFA Deathmatch, Escalation)
+        ("shootingrange", None),
+        ("/range/", None),
+        ("newplayerexperience", None),
+        ("deathmatchgamemode", None),
+        ("/gamemodes/deathmatch/", None),
+        ("gungamegamemode", None),
+        ("escalation", None),
+        // Included ability modes
+        ("hurmgamemode", Some("Team Deathmatch (TDM)")),
+        ("teamdeathmatch", Some("Team Deathmatch (TDM)")),
+        ("team_deathmatch", Some("Team Deathmatch (TDM)")),
+        ("swiftplay", Some("Swiftplay")),
+        ("quickbombgamemode", Some("Spike Rush")),
+        ("spikerush", Some("Spike Rush")),
+        ("spike_rush", Some("Spike Rush")),
+        ("premier", Some("Premier")),
+        ("competitive", Some("Competitive")),
+        ("unrated", Some("Unrated / Casual")),
+    ];
+
+    let mut best_pos: Option<usize> = None;
+    let mut best_label: Option<Option<&str>> = None;
+    for (needle, label) in markers {
+        if let Some(pos) = lower.rfind(needle) {
+            if best_pos.map_or(true, |cur| pos > cur) {
+                best_pos = Some(pos);
+                best_label = Some(*label);
+            }
+        }
+    }
+
+    if let Some(matched) = best_label {
+        return matched.map(|name| {
+            if round_num > 0 && name != "Team Deathmatch (TDM)" {
+                format!("{} (Rd {})", name, round_num)
+            } else {
+                name.to_string()
+            }
+        });
+    }
+
+    // No explicit mode marker in log window (e.g. partial log or unit test):
+    // Standard ability matches have Round >= 1; long round-0 sessions are TDM.
+    if round_num > 0 {
+        Some(format!("Competitive / Unrated (Rd {})", round_num))
+    } else if total_time >= 150.0 {
+        Some("Team Deathmatch (TDM)".to_string())
+    } else {
+        None
+    }
+}
+
 pub fn parse_val_log_content(raw: &str, file_name: &str, timestamp_iso: &str, date_label: &str) -> Vec<SessionBlock> {
     let mut blocks = Vec::new();
     let marker = "End of Round Perf statistics";
@@ -98,34 +160,44 @@ pub fn parse_val_log_content(raw: &str, file_name: &str, timestamp_iso: &str, da
         let avg_frametime = extract_after(chunk, "Avg.Frametime (ms):");
 
         if total_frames >= 3000 && total_time >= 25.0 && avg_frametime > 0.0 {
-            let gt144 = extract_after(chunk, "Game Thread Frames Over 144 fps:");
-            let gt240 = extract_after(chunk, "Game Thread Frames Over 240 fps:");
-            let gt360 = extract_after(chunk, "Game Thread Frames Over 360 fps:");
-            let gt480 = extract_after(chunk, "Game Thread Frames Over 480 fps:");
-            let gt_under144 = extract_after(chunk, "Game Thread Frames Under 1 fps:")
-                + extract_after(chunk, "Game Thread Frames Over 1 fps:")
-                + extract_after(chunk, "Game Thread Frames Over 10 fps:")
-                + extract_after(chunk, "Game Thread Frames Over 15 fps:")
-                + extract_after(chunk, "Game Thread Frames Over 30 fps:")
-                + extract_after(chunk, "Game Thread Frames Over 60 fps:")
-                + extract_after(chunk, "Game Thread Frames Over 120 fps:");
-
-            let over240 = gt240 + gt360 + gt480;
-            let over360 = gt360 + gt480;
-            let under240 = gt144 + gt_under144;
-            let gpu_time = extract_after(chunk, "GPU Time(mean):");
-            let avg_fps = (1000.0 / avg_frametime).round() as u64;
-
             let round_num = round_re
                 .as_ref()
                 .and_then(|re| re.captures(chunk))
                 .and_then(|c| c[1].parse::<u32>().ok())
                 .unwrap_or(0);
-            let mode = if round_num == 0 && total_time >= 150.0 {
-                "TDM / Continuous".to_string()
-            } else {
-                format!("5v5 (Rd {})", round_num)
+
+            let ctx_start_raw = idx.saturating_sub(150_000);
+            let mut ctx_start = ctx_start_raw;
+            while ctx_start < idx && !raw.is_char_boundary(ctx_start) {
+                ctx_start += 1;
+            }
+            let Some(mode) = detect_valorant_ability_mode(&raw[ctx_start..idx], round_num, total_time) else {
+                search_from = idx + marker.len();
+                continue;
             };
+
+            let gt60 = extract_after(chunk, "Game Thread Frames Over 60 fps:");
+            let gt120 = extract_after(chunk, "Game Thread Frames Over 120 fps:");
+            let gt144 = extract_after(chunk, "Game Thread Frames Over 144 fps:");
+            let gt240 = extract_after(chunk, "Game Thread Frames Over 240 fps:");
+            let gt360 = extract_after(chunk, "Game Thread Frames Over 360 fps:");
+            let gt480 = extract_after(chunk, "Game Thread Frames Over 480 fps:");
+            let gt_under60 = extract_after(chunk, "Game Thread Frames Under 1 fps:")
+                + extract_after(chunk, "Game Thread Frames Over 1 fps:")
+                + extract_after(chunk, "Game Thread Frames Over 10 fps:")
+                + extract_after(chunk, "Game Thread Frames Over 15 fps:")
+                + extract_after(chunk, "Game Thread Frames Over 30 fps:");
+            let gt_under144 = gt_under60 + gt60 + gt120;
+
+            let over480 = gt480;
+            let over360 = gt360 + gt480;
+            let over240 = gt240 + over360;
+            let over144 = gt144 + over240;
+            let over120 = gt120 + over144;
+            let over60 = gt60 + over120;
+            let under240 = gt144 + gt_under144;
+            let gpu_time = extract_after(chunk, "GPU Time(mean):");
+            let avg_fps = (1000.0 / avg_frametime).round() as u64;
 
             let bottleneck = if gpu_time > 0.0 && avg_frametime > gpu_time * 1.45 {
                 "CPU-Bound"
@@ -145,9 +217,13 @@ pub fn parse_val_log_content(raw: &str, file_name: &str, timestamp_iso: &str, da
                 total_time_sec: total_time.round() as u64,
                 avg_frametime_ms: round2(avg_frametime),
                 avg_fps,
+                pct_over60: round1(((over60 / tf) * 100.0).min(100.0)),
+                pct_over120: round1(((over120 / tf) * 100.0).min(100.0)),
+                pct_over144: round1(((over144 / tf) * 100.0).min(100.0)),
                 pct_under240: round1((under240 / tf) * 100.0),
                 pct_over240: round1((over240 / tf) * 100.0),
                 pct_over360: round2((over360 / tf) * 100.0),
+                pct_over480: round2(((over480 / tf) * 100.0).min(100.0)),
                 frames_over480: gt480 as u64,
                 avg_engine_latency_ms: round2(extract_after(chunk, "Avg. Engine Latency (ms):")),
                 avg_work_ms: round2(extract_after(chunk, "Avg. Work (ms):")),

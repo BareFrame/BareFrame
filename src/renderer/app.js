@@ -327,31 +327,11 @@ function moveNavPill(btn, immediate = false) {
   else navPillY.animateTo(targetY);
 }
 
-const TAB_ORDER = ['overview', 'tweaks', 'gamesettings', 'boost', 'network', 'throttle', 'gpu3d', 'devlab', 'safety', 'account'];
+const TAB_ORDER = ['overview', 'tweaks', 'gamesettings', 'boost', 'network', 'stats', 'throttle', 'gpu3d', 'account', 'devlab', 'safety'];
 let currentTabId = 'overview';
 
-function switchStressStatsView(view) {
-  const isStats = view === 'stats';
-  document.querySelectorAll('#stress-stats-tabs .vendor-tab').forEach((b) => {
-    b.classList.toggle('active', b.dataset.ssView === view);
-  });
-  $('ss-view-stress')?.classList.toggle('hidden', isStats);
-  $('ss-view-stats')?.classList.toggle('hidden', !isStats);
-  $('btn-run-all-stress')?.classList.toggle('hidden', isStats);
-  $('btn-refresh-telemetry')?.classList.toggle('hidden', !isStats);
-  if (isStats && !state.telemetry) loadTelemetry();
-}
-
-document.querySelectorAll('#stress-stats-tabs .vendor-tab').forEach((b) => {
-  b.addEventListener('click', () => switchStressStatsView(b.dataset.ssView));
-});
-
 function switchTab(tabId) {
-  if (tabId === 'telemetry') {
-    switchTab('throttle');
-    switchStressStatsView('stats');
-    return;
-  }
+  if (tabId === 'telemetry') tabId = 'stats';
   if (!TAB_ORDER.includes(tabId) || tabId === currentTabId) return;
   const prevIdx = TAB_ORDER.indexOf(currentTabId);
   const nextIdx = TAB_ORDER.indexOf(tabId);
@@ -381,6 +361,7 @@ function switchTab(tabId) {
     loadCleanerStatus();
     if (!dnsState.loaded) runDnsBench(true);
   }
+  if (tabId === 'stats' && !state.telemetry) loadTelemetry();
   if (tabId === 'gpu3d') loadGpu3d();
   if (tabId === 'gamesettings') loadGameSettings();
   if (tabId === 'network') loadNetworkTab();
@@ -2406,19 +2387,65 @@ async function loadTelemetry() {
   }
 }
 
+function formatMbToGb(mb) {
+  return `${((Number(mb) || 0) / 1024).toFixed(2)} GB`;
+}
+
+function getTargetFpsGoal() {
+  const saved = Number(localStorage.getItem('bf_target_fps_val'));
+  return Number.isFinite(saved) && saved >= 60 ? Math.round(saved) : 240;
+}
+
+function estimateTargetHitRate(m, targetFps) {
+  const goal = Math.max(60, Number(targetFps) || 240);
+  const pts = [
+    [60, Number(m.pctOver60 ?? 100)],
+    [120, Number(m.pctOver120 ?? m.pctOver240 ?? 0)],
+    [144, Number(m.pctOver144 ?? m.pctOver240 ?? 0)],
+    [240, Number(m.pctOver240 ?? 0)],
+    [360, Number(m.pctOver360 ?? 0)],
+    [480, Number(m.pctOver480 ?? 0)],
+  ];
+  if (goal <= pts[0][0]) return Number(Math.max(0, Math.min(100, pts[0][1])).toFixed(1));
+  if (goal >= pts[pts.length - 1][0]) {
+    const scale = Math.max(0, 1 - (goal - 480) / 240);
+    return Number(Math.max(0, Math.min(100, pts[pts.length - 1][1] * scale)).toFixed(1));
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    if (goal >= x0 && goal <= x1) {
+      const t = (goal - x0) / (x1 - x0);
+      return Number(Math.max(0, Math.min(100, y0 + (y1 - y0) * t)).toFixed(1));
+    }
+  }
+  return Number(Number(m.pctOver240 || 0).toFixed(1));
+}
+
 function renderTelemetry(data) {
   const kpis = $('telemetry-kpis');
   const chartWrap = $('telemetry-chart-wrap');
   const tbody = $('telemetry-tbody');
+  const targetFps = getTargetFpsGoal();
+
+  const chartTitle = $('telemetry-chart-title');
+  if (chartTitle) chartTitle.textContent = `Session frame rate & ${targetFps} FPS goal`;
+  const goalCol = $('telemetry-goal-col');
+  if (goalCol) goalCol.textContent = `≥${targetFps} FPS`;
 
   if (!data.installed || !data.sessions.length) {
     kpis.innerHTML = '';
-    chartWrap.innerHTML = `<div class="empty-state">No completed VALORANT match logs found in %LOCALAPPDATA%\\VALORANT\\Saved\\Logs\\. Complete a match and click Refresh.</div>`;
+    chartWrap.innerHTML = `<div class="empty-state">No completed VALORANT ability-mode matches found (Competitive, Unrated, Swiftplay, Spike Rush, Premier, or TDM). Finish a match and click Refresh.</div>`;
     tbody.innerHTML = '';
     return;
   }
 
   const s = data.summary;
+  const latestSession = data.sessions[data.sessions.length - 1];
+  const latestHitPct = estimateTargetHitRate(latestSession, targetFps);
+  const latestDipPct = Number(Math.max(0, 100 - latestHitPct).toFixed(1));
+  const bottleneckAccent = s.latestBottleneck === 'CPU-Bound' ? 'accent-orange' : s.latestBottleneck === 'GPU-Bound' ? 'accent-red' : 'accent-blue';
+
   kpis.innerHTML = `
     <div class="kpi-card">
       <div class="kpi-label">Latest Match Avg FPS</div>
@@ -2428,21 +2455,21 @@ function renderTelemetry(data) {
     <div class="kpi-card">
       <div class="kpi-label">Session Progression</div>
       <div class="kpi-val ${s.fpsGainPct >= 0 ? 'accent-blue' : 'accent-red'}">${s.fpsGainPct >= 0 ? '+' : ''}${escapeHtml(s.fpsGainPct)}%</div>
-      <div class="kpi-sub">Across ${escapeHtml(s.sessionCount)} parsed logs</div>
+      <div class="kpi-sub">Across ${escapeHtml(s.sessionCount)} ability-mode log${s.sessionCount === 1 ? '' : 's'}</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Time Above 240 FPS</div>
-      <div class="kpi-val">${escapeHtml(s.latestPctOver240)}%</div>
-      <div class="kpi-sub">${escapeHtml(s.latestPctUnder240)}% dipped under 240</div>
+      <div class="kpi-label">Target FPS Hit Rate (${targetFps} FPS)</div>
+      <div class="kpi-val">${escapeHtml(latestHitPct)}%</div>
+      <div class="kpi-sub">${escapeHtml(latestDipPct)}% below your ${targetFps} FPS goal</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">GPU Headroom</div>
-      <div class="kpi-val">${escapeHtml(s.latestGpuCapacityFps)} FPS</div>
-      <div class="kpi-sub">Verdict: ${escapeHtml(s.latestBottleneck)}</div>
+      <div class="kpi-label">System Bottleneck</div>
+      <div class="kpi-val ${bottleneckAccent}">${escapeHtml(s.latestBottleneck)}</div>
+      <div class="kpi-sub">GPU capacity: ${escapeHtml(s.latestGpuCapacityFps)} FPS</div>
     </div>`;
 
   const bp = $('telemetry-bottleneck-pill');
-  bp.textContent = `Bottleneck: ${s.latestBottleneck}`;
+  bp.textContent = `System Bottleneck: ${s.latestBottleneck}`;
   bp.className = s.latestBottleneck === 'CPU-Bound' ? 'pill-red' : 'pill-ok';
 
   const tipBanner = $('telemetry-tip-banner');
@@ -2455,54 +2482,56 @@ function renderTelemetry(data) {
 
   const sessions = data.sessions;
   const W = 860, H = 210, padL = 46, padR = 24, padT = 24, padB = 34;
-  const maxFps = Math.max(...sessions.map((x) => Number(x.avgFps) || 0), 320) + 40;
+  const maxFps = Math.max(...sessions.map((x) => Number(x.avgFps) || 0), targetFps + 40, 320) + 40;
   const slotW = (W - padL - padR) / Math.max(sessions.length, 1);
   const barW = Math.min(46, slotW * 0.5);
   const yFps = (f) => padT + ((maxFps - Number(f)) / maxFps) * (H - padT - padB);
+  const gridTicks = [0, 120, 240, 360, 480, 600].filter((v) => v <= maxFps);
 
   chartWrap.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="210">
-      ${[0, 120, 240, 360]
-        .filter((v) => v <= maxFps)
+      ${gridTicks
         .map(
           (v) => `
         <line x1="${padL}" y1="${yFps(v)}" x2="${W - padR}" y2="${yFps(v)}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3"/>
         <text x="${padL - 8}" y="${yFps(v) + 4}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="10" text-anchor="end">${v}</text>`
         )
         .join('')}
+      <line x1="${padL}" y1="${yFps(targetFps)}" x2="${W - padR}" y2="${yFps(targetFps)}" stroke="rgba(212,105,58,0.72)" stroke-width="1.35" stroke-dasharray="5,4"/>
+      <text x="${W - padR}" y="${Math.max(padT + 10, yFps(targetFps) - 5)}" fill="#d4693a" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="end">Goal: ${targetFps} FPS</text>
       ${sessions
         .map((m, i) => {
           const cx = padL + i * slotW + slotW / 2;
           const top = yFps(m.avgFps);
           const h = H - padB - top;
           const isLast = i === sessions.length - 1;
+          const hitPct = estimateTargetHitRate(m, targetFps);
           return `
             <rect class="chart-bar-anim" x="${cx - barW / 2}" y="${top}" width="${barW}" height="${Math.max(2, h)}" rx="5"
-                  fill="${isLast ? '#10B981' : 'rgba(249,106,27,0.82)'}" />
+                  fill="${isLast ? '#10B981' : 'rgba(212,105,58,0.84)'}" />
             <text x="${cx}" y="${top - 7}" fill="${isLast ? '#6EE7B7' : '#F3F6FB'}" font-family="'JetBrains Mono',Consolas,monospace" font-size="10.5" font-weight="600" text-anchor="middle">${Number(m.avgFps)}</text>
             <text x="${cx}" y="${H - 15}" fill="#73839C" font-family="'JetBrains Mono',Consolas,monospace" font-size="9.5" text-anchor="middle">${escapeHtml(m.dateLabel)}</text>
-            <text x="${cx}" y="${H - 3}" fill="#A4B3C9" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${Number(m.pctUnder240)}% &lt;240</text>`;
+            <text x="${cx}" y="${H - 3}" fill="#A4B3C9" font-family="'JetBrains Mono',Consolas,monospace" font-size="9" text-anchor="middle">${hitPct}% ≥${targetFps}</text>`;
         })
         .join('')}
     </svg>`;
 
   tbody.innerHTML = [...sessions]
     .reverse()
-    .map(
-      (m, idx) => `
+    .map((m, idx) => {
+      const hitPct = estimateTargetHitRate(m, targetFps);
+      return `
     <tr class="${idx === 0 ? 'latest-row' : ''}">
       <td>${escapeHtml(m.dateLabel)}</td>
       <td>${escapeHtml(m.mode)}</td>
       <td><strong class="${idx === 0 ? 'telemetry-fps-latest' : 'telemetry-fps-std'}">${escapeHtml(m.avgFps)}</strong></td>
       <td>${escapeHtml(m.avgFrametimeMs)} ms</td>
-      <td>${escapeHtml(m.pctUnder240)}%</td>
-      <td>${escapeHtml(m.pctOver240)}%</td>
-      <td>${escapeHtml(m.framesOver480)}</td>
+      <td>${escapeHtml(hitPct)}%</td>
       <td>${escapeHtml(m.avgEngineLatencyMs)} ms</td>
       <td>${escapeHtml(m.gpuTimeMs)} ms (${escapeHtml(m.gpuCapacityFps)})</td>
       <td><span class="${m.bottleneck === 'CPU-Bound' ? 'pill-red' : 'pill-ok'}">${escapeHtml(m.bottleneck)}</span></td>
-    </tr>`
-    )
+    </tr>`;
+    })
     .join('');
 }
 
@@ -2517,7 +2546,7 @@ async function loadHogs() {
     $('boost-free-ram').textContent = `${res.freeRamGB} / ${res.totalRamGB} GB`;
     $('boost-hog-count').textContent = state.hogs.length;
     const totalMB = state.hogs.reduce((s, h) => s + h.mb, 0);
-    $('boost-reclaim-mb').textContent = `${Math.round(totalMB)} MB`;
+    $('boost-reclaim-mb').textContent = formatMbToGb(totalMB);
 
     const list = $('boost-list');
     if (!state.hogs.length) {
@@ -2544,7 +2573,7 @@ async function loadHogs() {
 
     list.innerHTML = grouped
       .map((g) => {
-        const subMB = Math.round(g.items.reduce((s, h) => s + h.mb, 0));
+        const subMB = g.items.reduce((s, h) => s + h.mb, 0);
         const rows = g.items
           .map((h) => {
             const isSafe = !h.keepForGame && !h.isOverlay;
@@ -2552,9 +2581,13 @@ async function loadHogs() {
             return `
           <label class="boost-row">
             <div class="boost-left">
-              <span class="apple-switch">
+              <span class="bf-checkbox">
                 <input type="checkbox" class="hog-check" data-name="${escapeHtml(h.name)}" data-safe="${isSafe ? '1' : '0'}" ${h.defaultCheck && isSafe ? 'checked' : ''} />
-                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span class="bf-checkbox-box" aria-hidden="true">
+                  <svg class="bf-checkbox-tick" viewBox="0 0 14 14" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="2.5 7.2 5.6 10.3 11.5 3.7" />
+                  </svg>
+                </span>
               </span>
               <div>
                 <div class="hog-title">${escapeHtml(h.label || h.name)} ${recBadge}${h.isOverlay ? '<span class="pill-red">Overlay (turn off in app)</span>' : ''}${h.keepForGame ? `<span class="pill-done-glow">Needed for ${escapeHtml(activeGame.shortName)}</span>` : ''}${h.needsAdmin ? '<span class="pill-opt">Needs admin</span>' : ''}</div>
@@ -2562,7 +2595,7 @@ async function loadHogs() {
               </div>
             </div>
             <div class="boost-meta">
-              <span>${escapeHtml(h.mb)} MB</span>
+              <span>${escapeHtml(formatMbToGb(h.mb))}</span>
               <span>${escapeHtml(h.cpuSec)}s CPU</span>
             </div>
           </label>`;
@@ -2572,7 +2605,7 @@ async function loadHogs() {
         <div class="boost-group">
           <div class="boost-group-head">
             <span class="boost-group-title">${escapeHtml(g.title)}</span>
-            <span class="boost-group-meta mono tabular">${g.items.length} · ${subMB} MB</span>
+            <span class="boost-group-meta mono tabular">${g.items.length} · ${formatMbToGb(subMB)}</span>
           </div>
           ${rows}
         </div>`;
@@ -2642,9 +2675,9 @@ $('btn-purge-hogs').onclick = async () => {
       return;
     }
     if (still.length > 0) {
-      showToast(`Closed ${res.closedCount} process(es), freed ${res.freedMB} MB. Still active: ${still.join(', ')}.`, 4500);
+      showToast(`Closed ${res.closedCount} process(es), freed ${formatMbToGb(res.freedMB)}. Still active: ${still.join(', ')}.`, 4500);
     } else if (res.closedCount > 0) {
-      showToast(`Closed ${res.closedCount} process(es), freed ~${res.freedMB} MB memory.`);
+      showToast(`Closed ${res.closedCount} process(es), freed ~${formatMbToGb(res.freedMB)} memory.`);
     } else {
       showToast('Selected apps were already closed.');
     }
@@ -2714,9 +2747,19 @@ function setAuthAlert(msg, isOk = false) {
   el.className = `auth-alert ${isOk ? 'is-ok' : ''}`.trim();
 }
 
+let authPendingVerification = false;
+
+function resetAuthVerifyUi() {
+  authPendingVerification = false;
+  $('auth-verify-field')?.classList.add('hidden');
+  if ($('auth-verify-code')) $('auth-verify-code').value = '';
+  if ($('auth-verify-hint')) $('auth-verify-hint').textContent = '';
+}
+
 function setAuthMode(mode) {
   authMode = mode === 'signup' ? 'signup' : 'signin';
   const isSignup = authMode === 'signup';
+  resetAuthVerifyUi();
   $('tab-btn-signin').classList.toggle('active', !isSignup);
   $('tab-btn-signin').setAttribute('aria-selected', String(!isSignup));
   $('tab-btn-signup').classList.toggle('active', isSignup);
@@ -2724,7 +2767,7 @@ function setAuthMode(mode) {
   $('auth-name-field').classList.toggle('hidden', !isSignup);
   $('auth-pw-meter').classList.toggle('hidden', !isSignup);
   $('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
-  $('btn-auth-submit').textContent = isSignup ? 'Create encrypted account' : 'Sign in';
+  $('btn-auth-submit').textContent = isSignup ? 'Send verification code' : 'Sign in';
   setAuthAlert('');
 }
 
@@ -2808,6 +2851,22 @@ $('btn-toggle-pw').onclick = () => {
   $('btn-toggle-pw').textContent = show ? 'Hide' : 'Show';
 };
 
+if ($('btn-resend-verify')) {
+  $('btn-resend-verify').onclick = () => {
+    if (!window.BareFrameAuth) return;
+    try {
+      const email = $('auth-email').value;
+      const v = window.BareFrameAuth.requestEmailVerification(email);
+      if ($('auth-verify-hint')) {
+        $('auth-verify-hint').textContent = `Verification code for ${v.email}: ${v.code} (valid 10 min)`;
+      }
+      setAuthAlert(`Fresh 6-digit verification code issued for ${v.email}.`, true);
+    } catch (err) {
+      setAuthAlert(err.message || 'Enter a valid email first.');
+    }
+  };
+}
+
 $('app-auth-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!window.BareFrameAuth) return;
@@ -2818,6 +2877,24 @@ $('app-auth-form').addEventListener('submit', async (e) => {
     const email = $('auth-email').value;
     const password = $('auth-password').value;
     if (authMode === 'signup') {
+      const isCloud = window.BareFrameAuth.isSupabaseConfigured();
+      if (!isCloud && !authPendingVerification) {
+        const pwCheck = window.BareFrameAuth.evaluatePassword(password);
+        if (!pwCheck.valid) throw new Error(pwCheck.reason);
+        const v = window.BareFrameAuth.requestEmailVerification(email);
+        authPendingVerification = true;
+        $('auth-verify-field')?.classList.remove('hidden');
+        if ($('auth-verify-hint')) {
+          $('auth-verify-hint').textContent = `Verification code for ${v.email}: ${v.code} (valid 10 min)`;
+        }
+        submitBtn.textContent = 'Verify email & create account';
+        setAuthAlert('Enter the 6-digit verification code below to finish creating your account.', true);
+        $('auth-verify-code')?.focus();
+        return;
+      }
+      if (!isCloud && authPendingVerification) {
+        window.BareFrameAuth.verifyEmailCode(email, $('auth-verify-code')?.value || '');
+      }
       const res = await window.BareFrameAuth.signUp({
         email,
         password,
@@ -2825,18 +2902,21 @@ $('app-auth-form').addEventListener('submit', async (e) => {
         preset: buildCurrentPresetPayload(),
       });
       $('auth-password').value = '';
+      resetAuthVerifyUi();
       if (res.confirmationRequired) {
         setAuthAlert(res.message, true);
         setAuthMode('signin');
       } else {
-        showToast('Account created & current preset encrypted.');
+        showToast('Email verified! Account created & encrypted.');
         renderAuthUi();
+        renderProfileDashboard();
       }
     } else {
       await window.BareFrameAuth.signIn({ email, password });
       $('auth-password').value = '';
       showToast('Signed in — scanning this PC’s hardware…');
       renderAuthUi();
+      renderProfileDashboard();
       loadAudit();
       loadGpu3d(true);
     }
@@ -3704,9 +3784,11 @@ function loadSavedProfileConfigs() {
   }
 }
 
+const MAX_SAVED_PROFILES = 5;
+
 function saveProfileConfigs(arr) {
   const key = `bf_saved_configs_${getProfileAccountKey()}`;
-  try { localStorage.setItem(key, JSON.stringify(arr.slice(0, 16))); } catch {}
+  try { localStorage.setItem(key, JSON.stringify(arr.slice(0, MAX_SAVED_PROFILES))); } catch {}
 }
 
 function renderProfileDashboard() {
@@ -3714,8 +3796,8 @@ function renderProfileDashboard() {
   const cfgWrap = $('profile-configs-list');
   const cfgCount = $('profile-configs-count');
   if (cfgWrap) {
-    const configs = loadSavedProfileConfigs();
-    if (cfgCount) cfgCount.textContent = `${configs.length} saved`;
+    const configs = loadSavedProfileConfigs().slice(0, MAX_SAVED_PROFILES);
+    if (cfgCount) cfgCount.textContent = `${configs.length} / ${MAX_SAVED_PROFILES} saved`;
     if (!configs.length) {
       cfgWrap.innerHTML = '<div class="empty-state">No custom setups saved yet. Name your current PC + game setup above and click Save setup.</div>';
     } else {
@@ -3799,6 +3881,10 @@ if ($('btn-profile-save-config')) {
     const fps = Number($('overview-fps-slider')?.value) || 240;
     const name = (input?.value || '').trim() || `${game.shortName} ${fps} FPS`;
     const configs = loadSavedProfileConfigs();
+    if (configs.length >= MAX_SAVED_PROFILES) {
+      showToast(`Maximum ${MAX_SAVED_PROFILES} profiles saved. Delete one first to save a new setup.`, 4200);
+      return;
+    }
     configs.unshift({
       id: `cfg-${Date.now()}`,
       name,
@@ -3811,7 +3897,7 @@ if ($('btn-profile-save-config')) {
     saveProfileConfigs(configs);
     if (input) input.value = '';
     renderProfileDashboard();
-    showToast(`Saved "${name}" to your Profile.`);
+    showToast(`Saved "${name}" (${configs.length}/${MAX_SAVED_PROFILES}) to your Profile.`);
   };
 }
 renderProfileDashboard();
@@ -4099,7 +4185,7 @@ function applyGameUi() {
 // ---------------- HOME CUSTOMIZABLE SQUARE WIDGETS ----------------
 const HOME_WIDGET_TABS = {
   boost: 'boost',
-  stats: 'telemetry',
+  stats: 'stats',
   network: 'network',
   sysinfo: 'tweaks',
   opportunities: 'tweaks',
@@ -4148,7 +4234,7 @@ function renderSingleHomeWidget(slotIdx, kind) {
   if (kind === 'boost') {
     const hogs = state.hogs || [];
     const safeHogs = hogs.filter((h) => !h.keepForGame && !h.isOverlay);
-    const totalMb = Math.round(safeHogs.reduce((s, h) => s + (Number(h.mb) || 0), 0));
+    const totalMb = safeHogs.reduce((s, h) => s + (Number(h.mb) || 0), 0);
     const top3 = safeHogs.slice(0, 3);
     const pill = safeHogs.length === 0
       ? '<span class="pill-done-glow">All clean</span>'
@@ -4157,7 +4243,7 @@ function renderSingleHomeWidget(slotIdx, kind) {
       <div>
         <div class="hw-widget-metric-row">
           <div>
-            <div class="hw-widget-big">${totalMb} MB</div>
+            <div class="hw-widget-big">${formatMbToGb(totalMb)}</div>
             <div class="hw-widget-sub">${hogs.length} background app${hogs.length === 1 ? '' : 's'} running</div>
           </div>
           ${pill}
@@ -4165,7 +4251,7 @@ function renderSingleHomeWidget(slotIdx, kind) {
       </div>
       <div class="hw-widget-list">
         ${top3.length
-          ? top3.map((h) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(h.label || h.name)}</span><span class="hw-widget-row-val">${Math.round(h.mb)} MB</span></div>`).join('')
+          ? top3.map((h) => `<div class="hw-widget-row"><span class="hw-widget-row-name">${escapeHtml(h.label || h.name)}</span><span class="hw-widget-row-val">${formatMbToGb(h.mb)}</span></div>`).join('')
           : '<div class="hw-widget-row"><span class="hw-widget-row-name">No heavy background apps detected</span><span class="pill-done-glow">Good</span></div>'}
       </div>
       <div class="hw-widget-footer">
@@ -4178,7 +4264,7 @@ function renderSingleHomeWidget(slotIdx, kind) {
       if (!names.length) return;
       try {
         const res = await window.frameforge.purgeHogs(names);
-        showToast(res.closedCount > 0 ? `Closed ${res.closedCount} process(es), freed ~${res.freedMB} MB.` : 'Safe apps already closed.');
+        showToast(res.closedCount > 0 ? `Closed ${res.closedCount} process(es), freed ~${formatMbToGb(res.freedMB)}.` : 'Safe apps already closed.');
         await loadHogs();
       } catch (err) {
         showToast(`Close failed: ${err.message}`);
@@ -4437,6 +4523,7 @@ function applyTargetFpsUi(rawVal) {
   }
   if ($('overview-fps-value')) $('overview-fps-value').textContent = `${fps} FPS`;
   if ($('picker-fps-value')) $('picker-fps-value').textContent = `${fps} FPS`;
+  if (state.telemetry) renderTelemetry(state.telemetry);
   const capBtn = $('btn-apply-fps-cap');
   if (capBtn) {
     capBtn.textContent = `Set ${fps} FPS cap`;
@@ -4555,7 +4642,14 @@ $('btn-game-picker-confirm').onclick = confirmGameSelection;
 
 async function bootApp() {
   initSupport();
+  try {
+    const ownerHint = await window.frameforge.getLocalOwnerHint?.().catch(() => null);
+    if (ownerHint && window.BareFrameAuth?.ensureOwnerLocalSession) {
+      await window.BareFrameAuth.ensureOwnerLocalSession(ownerHint);
+    }
+  } catch {}
   renderAuthUi();
+  renderProfileDashboard();
 
   const [ver, games, installed] = await Promise.all([
     window.frameforge.getAppVersion().catch(() => '0.2.4'),

@@ -133,6 +133,7 @@
     openExternal: (url) => call('external_open', { url }),
 
     getAppVersion: () => call('app_version'),
+    getLocalOwnerHint: () => call('get_local_owner_hint'),
     relaunchAsAdmin: () => call('system_relaunch_admin'),
     checkForUpdate: () => call('updater_check'),
     installUpdate: (info) => call('updater_install', { info: info || {} }),

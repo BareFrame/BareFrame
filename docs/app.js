@@ -3,7 +3,7 @@
    Synced with src-tauri/src/tweaks.rs (45 total: 40 recommended + 5 opt-in)
    ========================================================================== */
 
-const APP_VERSION = '0.2.11';
+const APP_VERSION = '0.2.12';
 
 const TWEAK_GROUPS = [
   'ALL',

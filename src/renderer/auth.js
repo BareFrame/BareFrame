@@ -11,6 +11,8 @@
   const SESSION_STORAGE_KEY = 'bf_auth_session_v1';
   const SUPABASE_SESSION_KEY = 'bf_sb_session_v1';
   const LOCKOUT_STORAGE_KEY = 'bf_auth_lockout_v1';
+  const PENDING_VERIFY_KEY = 'bf_pending_verify_v1';
+  const EXPLICIT_SIGNOUT_KEY = 'bf_explicit_signout_v1';
 
   const PBKDF2_ITERATIONS = 210000;
   const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -728,6 +730,7 @@
       }
     }
     localStorage.removeItem(SESSION_STORAGE_KEY);
+    try { localStorage.setItem(EXPLICIT_SIGNOUT_KEY, '1'); } catch (_) { /* ignore */ }
     notifyListeners();
   }
 
@@ -858,6 +861,76 @@
     return sanitizePreset(decoded);
   }
 
+  function generateVerificationCode() {
+    const c = ensureWebCrypto();
+    const arr = new Uint32Array(1);
+    c.getRandomValues(arr);
+    return String(100000 + (arr[0] % 900000));
+  }
+
+  function requestEmailVerification(email) {
+    const norm = normalizeEmail(email);
+    if (!isValidEmail(norm)) throw new Error('Enter a valid email address.');
+    const code = generateVerificationCode();
+    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 min
+    try {
+      sessionStorage.setItem(PENDING_VERIFY_KEY, JSON.stringify({ email: norm, code, expiresAt }));
+    } catch (_) { /* ignore */ }
+    return { email: norm, code, expiresAt };
+  }
+
+  function verifyEmailCode(email, enteredCode) {
+    const norm = normalizeEmail(email);
+    const cleaned = String(enteredCode || '').trim();
+    if (!/^\d{6}$/.test(cleaned)) {
+      throw new Error('Enter the 6-digit verification code.');
+    }
+    let pending = null;
+    try {
+      pending = JSON.parse(sessionStorage.getItem(PENDING_VERIFY_KEY) || 'null');
+    } catch (_) { pending = null; }
+    if (!pending || pending.email !== norm) {
+      throw new Error('No verification code pending for this email. Click Resend code.');
+    }
+    if (Date.now() > Number(pending.expiresAt || 0)) {
+      throw new Error('Verification code expired. Click Resend code.');
+    }
+    if (pending.code !== cleaned) {
+      throw new Error('Incorrect verification code. Please check and try again.');
+    }
+    try { sessionStorage.removeItem(PENDING_VERIFY_KEY); } catch (_) { /* ignore */ }
+    return true;
+  }
+
+  async function ensureOwnerLocalSession(hint) {
+    if (!hint || !hint.email) return false;
+    try {
+      if (localStorage.getItem(EXPLICIT_SIGNOUT_KEY) === '1') return false;
+    } catch (_) { /* ignore */ }
+    const cur = getSessionSummary();
+    if (cur.signedIn) return false;
+    const email = normalizeEmail(hint.email);
+    if (!isOwnerEmail(email)) return false;
+    const displayName = sanitizeDisplayName(hint.displayName || 'BareFrame Owner', email);
+    const c = ensureWebCrypto();
+    const rawKey = c.getRandomValues(new Uint8Array(32));
+    const createdAt = new Date().toISOString();
+    localStorage.setItem(
+      SESSION_STORAGE_KEY,
+      JSON.stringify({
+        mode: 'vault',
+        email,
+        displayName,
+        createdAt,
+        key: bytesToB64Url(rawKey),
+        cachedPreset: null,
+        expiresAt: Date.now() + SESSION_TTL_MS,
+      })
+    );
+    notifyListeners();
+    return true;
+  }
+
   function onChange(cb) {
     if (typeof cb === 'function') listeners.add(cb);
     return function unsubscribe() {
@@ -871,6 +944,9 @@
     evaluatePassword,
     sanitizePreset,
     getSessionSummary,
+    requestEmailVerification,
+    verifyEmailCode,
+    ensureOwnerLocalSession,
     signUp,
     signIn,
     signInWithOAuth,
