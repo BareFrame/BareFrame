@@ -361,7 +361,7 @@ function switchTab(tabId) {
     loadCleanerStatus();
     if (!dnsState.loaded) runDnsBench(true);
   }
-  if (tabId === 'stats' && !state.telemetry) loadTelemetry();
+  if (tabId === 'stats') loadTelemetry();
   if (tabId === 'gpu3d') loadGpu3d();
   if (tabId === 'gamesettings') loadGameSettings();
   if (tabId === 'network') loadNetworkTab();

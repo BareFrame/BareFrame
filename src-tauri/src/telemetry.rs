@@ -71,57 +71,59 @@ fn extract_after(chunk: &str, prefix: &str) -> f64 {
     }
 }
 
-fn detect_valorant_ability_mode(context_before: &str, round_num: u32, total_time: f64) -> Option<String> {
-    let lower = context_before.to_ascii_lowercase();
-
-    // Check most recent mode marker in the preceding log window
-    let markers: &[(&str, Option<&str>)] = &[
-        // Excluded non-ability modes (Range, FFA Deathmatch, Escalation)
-        ("shootingrange", None),
-        ("/range/", None),
-        ("newplayerexperience", None),
-        ("deathmatchgamemode", None),
-        ("/gamemodes/deathmatch/", None),
-        ("gungamegamemode", None),
-        ("escalation", None),
-        // Included ability modes
-        ("hurmgamemode", Some("Team Deathmatch (TDM)")),
-        ("teamdeathmatch", Some("Team Deathmatch (TDM)")),
-        ("team_deathmatch", Some("Team Deathmatch (TDM)")),
-        ("swiftplay", Some("Swiftplay")),
-        ("quickbombgamemode", Some("Spike Rush")),
-        ("spikerush", Some("Spike Rush")),
-        ("spike_rush", Some("Spike Rush")),
-        ("premier", Some("Premier")),
-        ("competitive", Some("Competitive")),
-        ("unrated", Some("Unrated / Casual")),
-    ];
-
-    let mut best_pos: Option<usize> = None;
-    let mut best_label: Option<Option<&str>> = None;
-    for (needle, label) in markers {
-        if let Some(pos) = lower.rfind(needle) {
-            if best_pos.map_or(true, |cur| pos > cur) {
-                best_pos = Some(pos);
-                best_label = Some(*label);
-            }
+fn detect_valorant_ability_mode(raw_before: &str, round_num: u32, total_time: f64) -> Option<String> {
+    // Authoritative Unreal Engine GameMode URL in VALORANT's LogMapLoadModel lines:
+    // e.g. "?game=/Game/GameModes/HURM/HURMGameMode.HURMGameMode_C"
+    // Searching for "?game=/game/gamemodes/" ignores settings JSON dumps like "ShootingRangeSkillTest".
+    let lower = raw_before.to_ascii_lowercase();
+    if let Some(pos) = lower.rfind("?game=/game/gamemodes/") {
+        let end = (pos + 160).min(lower.len());
+        let url_slice = &lower[pos..end];
+        if url_slice.contains("shootingrange")
+            || url_slice.contains("newplayerexperience")
+            || url_slice.contains("/deathmatch/")
+            || url_slice.contains("deathmatchgamemode")
+            || url_slice.contains("gungame")
+            || url_slice.contains("escalation")
+        {
+            return None;
         }
-    }
-
-    if let Some(matched) = best_label {
-        return matched.map(|name| {
-            if round_num > 0 && name != "Team Deathmatch (TDM)" {
-                format!("{} (Rd {})", name, round_num)
+        let mode_name = if url_slice.contains("hurm") || url_slice.contains("teamdeathmatch") {
+            "Team Deathmatch (TDM)"
+        } else if url_slice.contains("swiftplay") {
+            "Swiftplay"
+        } else if url_slice.contains("quickbomb") || url_slice.contains("spikerush") {
+            "Spike Rush"
+        } else if url_slice.contains("premier") {
+            "Premier"
+        } else if url_slice.contains("competitive") {
+            "Competitive"
+        } else if url_slice.contains("bomb") {
+            // Check nearby queue/matchmaking label for Competitive vs Swiftplay vs Premier vs Unrated
+            let q_start = pos.saturating_sub(2000);
+            let near = &lower[q_start..pos];
+            if near.contains("swiftplay") {
+                "Swiftplay"
+            } else if near.contains("premier") {
+                "Premier"
+            } else if near.contains("competitive") {
+                "Competitive"
             } else {
-                name.to_string()
+                "Unrated / Competitive"
             }
+        } else {
+            "Unrated / Competitive"
+        };
+        return Some(if round_num > 0 && mode_name != "Team Deathmatch (TDM)" {
+            format!("{} (Rd {})", mode_name, round_num)
+        } else {
+            mode_name.to_string()
         });
     }
 
-    // No explicit mode marker in log window (e.g. partial log or unit test):
-    // Standard ability matches have Round >= 1; long round-0 sessions are TDM.
+    // Fallback when no ?game= URL is present (e.g. partial log or unit test):
     if round_num > 0 {
-        Some(format!("Competitive / Unrated (Rd {})", round_num))
+        Some(format!("Unrated / Competitive (Rd {})", round_num))
     } else if total_time >= 150.0 {
         Some("Team Deathmatch (TDM)".to_string())
     } else {
@@ -166,12 +168,7 @@ pub fn parse_val_log_content(raw: &str, file_name: &str, timestamp_iso: &str, da
                 .and_then(|c| c[1].parse::<u32>().ok())
                 .unwrap_or(0);
 
-            let ctx_start_raw = idx.saturating_sub(150_000);
-            let mut ctx_start = ctx_start_raw;
-            while ctx_start < idx && !raw.is_char_boundary(ctx_start) {
-                ctx_start += 1;
-            }
-            let Some(mode) = detect_valorant_ability_mode(&raw[ctx_start..idx], round_num, total_time) else {
+            let Some(mode) = detect_valorant_ability_mode(&raw[..idx], round_num, total_time) else {
                 search_from = idx + marker.len();
                 continue;
             };
