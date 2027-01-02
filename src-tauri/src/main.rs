@@ -451,6 +451,14 @@ fn app_version() -> &'static str {
 }
 
 fn pending_admin_action_path() -> Option<std::path::PathBuf> {
+    // 1. If launched with --pending-action-file <path>, always read from that exact file
+    //    (works even across split Standard/Admin Windows accounts where %APPDATA% differs).
+    let args: Vec<String> = std::env::args().collect();
+    for pair in args.windows(2) {
+        if pair[0] == "--pending-action-file" && !pair[1].trim().is_empty() {
+            return Some(std::path::PathBuf::from(&pair[1]));
+        }
+    }
     let appdata = std::env::var("APPDATA").ok()?;
     Some(std::path::PathBuf::from(appdata).join("BareFrame").join("pending_admin_action.json"))
 }
@@ -472,18 +480,32 @@ async fn system_relaunch_admin(
     app: AppHandle,
     pending_action: Option<String>,
 ) -> Result<RelaunchAdminResponse, String> {
+    let mut written_path: Option<std::path::PathBuf> = None;
     if let Some(raw) = pending_action.as_ref().filter(|s| !s.trim().is_empty()) {
-        if let Some(path) = pending_admin_action_path() {
+        if let Some(appdata) = std::env::var("APPDATA").ok() {
+            let path = std::path::PathBuf::from(appdata)
+                .join("BareFrame")
+                .join("pending_admin_action.json");
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let _ = std::fs::write(&path, raw);
+            if std::fs::write(&path, raw).is_ok() {
+                written_path = Some(path);
+            }
         }
     }
 
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let escaped = exe.to_string_lossy().replace('\'', "''");
-    let script = format!("Start-Process -FilePath '{}' -Verb RunAs", escaped);
+    let escaped_exe = exe.to_string_lossy().replace('\'', "''");
+    let script = if let Some(ref p) = written_path {
+        let escaped_p = p.to_string_lossy().replace('\'', "''");
+        format!(
+            "Start-Process -FilePath '{}' -ArgumentList @('--pending-action-file', '{}') -Verb RunAs",
+            escaped_exe, escaped_p
+        )
+    } else {
+        format!("Start-Process -FilePath '{}' -Verb RunAs", escaped_exe)
+    };
     let res = tokio::task::spawn_blocking(move || run_ps(&script))
         .await
         .map_err(|e| e.to_string())?;
@@ -495,7 +517,7 @@ async fn system_relaunch_admin(
         });
         Ok(RelaunchAdminResponse { ok: true, error: None })
     } else {
-        if let Some(path) = pending_admin_action_path() {
+        if let Some(path) = written_path {
             let _ = std::fs::remove_file(path);
         }
         Ok(RelaunchAdminResponse {

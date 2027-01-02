@@ -916,11 +916,7 @@ const PENDING_ADMIN_KEY = 'bf_pending_admin_action';
 
 async function ensureAdmin(actionLabel, pendingAction = null) {
   if (state.audit?.isAdmin) return true;
-  const ok = await confirmModal(
-    'Administrator permission needed',
-    `BareFrame launches in standard mode so Statistics and Background apps open without prompts. "${actionLabel}" changes Windows system settings — approve Windows User Account Control once and BareFrame will automatically continue.`
-  );
-  if (!ok) return false;
+  // Save the exact requested action BEFORE requesting UAC so elevating is a single seamless step
   let payloadStr = null;
   if (pendingAction) {
     try {
@@ -929,11 +925,11 @@ async function ensureAdmin(actionLabel, pendingAction = null) {
       localStorage.setItem(PENDING_ADMIN_KEY, payloadStr);
     } catch {}
   }
-  showToast('Requesting Administrator permission…');
+  showToast(`Requesting Administrator access for "${actionLabel}"…`);
   const res = await window.frameforge.relaunchAsAdmin(payloadStr);
   if (!res.ok) {
     try { localStorage.removeItem(PENDING_ADMIN_KEY); } catch {}
-    showToast('Permission canceled.');
+    showToast('Administrator permission canceled.');
   }
   return false;
 }
@@ -954,72 +950,77 @@ async function resumePendingAdminAction() {
   if (!raw) return;
   let action = null;
   try { action = JSON.parse(raw); } catch { return; }
-  if (!action || !action.type || Date.now() - (action.ts || 0) > 180_000) return;
+  if (!action || !action.type || Date.now() - (action.ts || 0) > 300_000) return;
 
   if (action.tab) {
     const navBtn = document.querySelector(`.nav-item[data-tab="${action.tab}"]`);
     if (navBtn) navBtn.click();
   }
 
-  showToast('Administrator access granted — continuing your action…');
+  state.resumingAdminAction = true;
+  showToast('Administrator access granted — applying your queued changes…');
 
-  switch (action.type) {
-    case 'hero_optimize': {
-      const chk = $('chk-hero-vbs');
-      if (chk && typeof action.includeVbs === 'boolean') chk.checked = action.includeVbs;
-      $('btn-hero-optimize')?.click();
-      break;
-    }
-    case 'apply_tweaks': {
-      if (Array.isArray(action.selectedIds) && action.selectedIds.length > 0) {
-        state.selectedTweaks = new Set(action.selectedIds);
-        renderTweaks();
+  try {
+    switch (action.type) {
+      case 'hero_optimize': {
+        const chk = $('chk-hero-vbs');
+        if (chk && typeof action.includeVbs === 'boolean') chk.checked = action.includeVbs;
+        await $('btn-hero-optimize')?.onclick?.();
+        break;
       }
-      $('btn-apply-tweaks')?.click();
-      break;
-    }
-    case 'revert_all':
-      $('btn-revert-all')?.click();
-      break;
-    case 'cleaner':
-      executeCleaner(Boolean(action.purgeStandby), Boolean(action.cleanCaches));
-      break;
-    case 'dns':
-      if (action.providerId) applyDnsChoice(action.providerId);
-      break;
-    case 'net_route_flush':
-      $('btn-net-route-flush')?.click();
-      break;
-    case 'net_route_opt':
-      $('btn-net-route-opt')?.click();
-      break;
-    case 'mtu_apply':
-      if (action.mtu) {
-        netSuiteState.optimalMtu = action.mtu;
-        $('btn-mtu-apply')?.click();
-      }
-      break;
-    case 'reboot_bios':
-      $('btn-reboot-bios')?.click();
-      break;
-    case 'gpu3d_apply':
-      $('btn-gpu3d-apply')?.click();
-      break;
-    case 'purge_hogs':
-      if (Array.isArray(action.names) && action.names.length > 0) {
-        try {
-          const res = await window.frameforge.purgeHogs(action.names);
-          if (res.closedCount > 0) {
-            showToast(`Closed ${res.closedCount} elevated process(es), freed ~${formatMbToGb(res.freedMB)}.`);
-          }
-          await loadHogs();
-        } catch (err) {
-          showToast(`Close failed: ${err.message}`);
+      case 'apply_tweaks': {
+        if (Array.isArray(action.selectedIds) && action.selectedIds.length > 0) {
+          state.selectedTweaks = new Set(action.selectedIds);
+          renderTweaks();
         }
+        await $('btn-apply-tweaks')?.onclick?.();
+        break;
       }
-      break;
-    default:
-      break;
+      case 'revert_all':
+        await $('btn-revert-all')?.onclick?.();
+        break;
+      case 'cleaner':
+        await executeCleaner(Boolean(action.purgeStandby), Boolean(action.cleanCaches));
+        break;
+      case 'dns':
+        if (action.providerId) await applyDnsChoice(action.providerId);
+        break;
+      case 'net_route_flush':
+        await $('btn-net-route-flush')?.onclick?.();
+        break;
+      case 'net_route_opt':
+        await $('btn-net-route-opt')?.onclick?.();
+        break;
+      case 'mtu_apply':
+        if (action.mtu) {
+          netSuiteState.optimalMtu = action.mtu;
+          await $('btn-mtu-apply')?.onclick?.();
+        }
+        break;
+      case 'reboot_bios':
+        await $('btn-reboot-bios')?.onclick?.();
+        break;
+      case 'gpu3d_apply':
+        await $('btn-gpu3d-apply')?.onclick?.();
+        break;
+      case 'purge_hogs':
+        if (Array.isArray(action.names) && action.names.length > 0) {
+          try {
+            const res = await window.frameforge.purgeHogs(action.names);
+            if (res.closedCount > 0) {
+              showToast(`Closed ${res.closedCount} elevated process(es), freed ~${formatMbToGb(res.freedMB)}.`);
+            }
+            await loadHogs();
+          } catch (err) {
+            showToast(`Close failed: ${err.message}`);
+          }
+        }
+        break;
+      default:
+        break;
+    }
+  } finally {
+    state.resumingAdminAction = false;
   }
 }
 
@@ -1038,7 +1039,7 @@ $('btn-hero-optimize').onclick = async () => {
     return;
   }
 
-  if (includeVbs && ids.includes('baremetal_vbs')) {
+  if (!state.resumingAdminAction && includeVbs && ids.includes('baremetal_vbs')) {
     const ok = await confirmModal(
       'Apply recommended settings and turn off VBS?',
       `BareFrame will create a System Restore Point and backups first, then apply ${ids.length} remaining setting(s)${skippedCount ? ` (${skippedCount} already applied — skipped)` : ''} including turning off Memory Integrity (VBS). WSL2 and Hyper-V will pause until restored; TPM 2.0 and Secure Boot stay on.`
@@ -1105,7 +1106,7 @@ $('btn-apply-tweaks').onclick = async () => {
   if (ids.length === 0) {
     return showToast(`All ${selectedIds.length} selected settings are already applied!`);
   }
-  if (ids.includes('baremetal_vbs')) {
+  if (!state.resumingAdminAction && ids.includes('baremetal_vbs')) {
     const ok = await confirmModal(
       'Turn off Memory Integrity (VBS)?',
       'Turning off VBS and Hyper-V reduces hypervisor overhead on supported CPUs, but pauses WSL2 and Docker Desktop until restored. TPM 2.0 and Secure Boot stay on.'
