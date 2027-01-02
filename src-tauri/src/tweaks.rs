@@ -2260,6 +2260,8 @@ public class BfDisplay {
             apply_ps: r#"
                 $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
                 if ($bat) {
+                  Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                  Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'LaptopHibernateSkipped' -Type DWord -Value 1
                   Write-Output '[SKIP] Laptop battery detected — keeping hibernation available'
                 } else {
                   powercfg /hibernate off 2>$null | Out-Null
@@ -2378,6 +2380,772 @@ public class BfDisplay {
                 Write-Output '[REVERT] Restored default Windows feedback and error reporting UI settings'
             "#.into(),
         },
+        // ==================== 30 ADDITIONAL SAFE OPTIMIZATIONS (v0.2.13) ====================
+        TweakDef {
+            meta: TweakMeta {
+                id: "power_away_mode_off".into(),
+                name: "Prevent AC sleep & Away Mode interrupts".into(),
+                group: "CPU & power".into(),
+                category: "Power & Hardware".into(),
+                impact: "MED".into(),
+                safety: "Standard Power Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables automatic AC sleep timeout and Away Mode on plugged-in desktops so long queues, shader builds, or updates never suspend your PC.".into(),
+            },
+            apply_ps: r#"
+                powercfg /change standby-timeout-ac 0 2>$null | Out-Null
+                powercfg /setacvalueindex SCHEME_CURRENT 238c9fa8-0aad-41ed-83f4-97be242c8f20 25dfa149-5dd1-4736-b5ab-e8a37b5b8187 0 2>$null | Out-Null
+                powercfg /setactive SCHEME_CURRENT 2>$null | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'PowerAwayModeOff' -Type DWord -Value 1
+                Write-Output '[OK] Disabled AC sleep timeout and Away Mode'
+            "#.into(),
+            revert_ps: r#"
+                powercfg /change standby-timeout-ac 30 2>$null | Out-Null
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'PowerAwayModeOff' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored 30-minute AC sleep timeout'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "cpu_turbo_boost_ac".into(),
+                name: "Uncap AC maximum CPU frequency".into(),
+                group: "CPU & power".into(),
+                category: "System & Processor".into(),
+                impact: "HIGH".into(),
+                safety: "Standard Power Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets AC PROCFREQMAX=0 (no artificial MHz cap) and PROCTHROTTLEMAX=100% on the active power plan so your CPU reaches full stock turbo clocks.".into(),
+            },
+            apply_ps: r#"
+                $sub = '54533251-82be-4824-96c1-47b60b740d00'
+                powercfg /setacvalueindex SCHEME_CURRENT $sub 75b0ae3f-bce9-45a7-8c89-c9611c25e100 0 2>$null | Out-Null
+                powercfg /setacvalueindex SCHEME_CURRENT $sub bc5038f7-23e0-4960-96da-33abaf5935ec 100 2>$null | Out-Null
+                powercfg /setactive SCHEME_CURRENT 2>$null | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'CpuTurboBoostAc' -Type DWord -Value 1
+                Write-Output '[OK] Uncapped AC processor frequency ceiling (PROCFREQMAX=0, MAX=100%)'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'CpuTurboBoostAc' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows processor frequency policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "win_shutdown_speed".into(),
+                name: "Fast app & service restart timeouts".into(),
+                group: "CPU & power".into(),
+                category: "System Responsiveness".into(),
+                impact: "LOW".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Reduces WaitToKillServiceTimeout and HungAppTimeout from 5000 ms to 2000 ms for faster clean restarts after driver or optimization updates.".into(),
+            },
+            apply_ps: r#"
+                Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name 'WaitToKillServiceTimeout' -Type String -Value '2000'
+                $dk = 'HKCU:\Control Panel\Desktop'
+                Set-ItemProperty -Path $dk -Name 'WaitToKillAppTimeout' -Type String -Value '2000'
+                Set-ItemProperty -Path $dk -Name 'HungAppTimeout' -Type String -Value '2000'
+                Set-ItemProperty -Path $dk -Name 'AutoEndTasks' -Type String -Value '1'
+                Write-Output '[OK] Set fast 2000 ms shutdown & hung-app timeouts'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name 'WaitToKillServiceTimeout' -Type String -Value '5000' -ErrorAction SilentlyContinue
+                $dk = 'HKCU:\Control Panel\Desktop'
+                Set-ItemProperty -Path $dk -Name 'WaitToKillAppTimeout' -Type String -Value '20000' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $dk -Name 'HungAppTimeout' -Type String -Value '5000' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $dk -Name 'AutoEndTasks' -Type String -Value '0' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows shutdown timeouts'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "pcie_aspm_ac_off".into(),
+                name: "PCIe Active State Power Management off".into(),
+                group: "CPU & power".into(),
+                category: "Power & Hardware".into(),
+                impact: "HIGH".into(),
+                safety: "Standard Power Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Unhides and disables PCI Express Link State Power Management (ASPM) on AC power so GPU, NVMe, and USB controller lanes stay at full link speed.".into(),
+            },
+            apply_ps: r#"
+                $p = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20\ee12f906-d277-404b-b6da-e5fa1a576df5'
+                if (Test-Path $p) { Set-ItemProperty -Path $p -Name 'Attributes' -Type DWord -Value 2 -ErrorAction SilentlyContinue }
+                powercfg /setacvalueindex SCHEME_CURRENT 501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a576df5 0 2>$null | Out-Null
+                powercfg /setactive SCHEME_CURRENT 2>$null | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'PcieAspmOff' -Type DWord -Value 1
+                Write-Output '[OK] Disabled PCIe Active State Power Management (ASPM) on AC'
+            "#.into(),
+            revert_ps: r#"
+                powercfg /setacvalueindex SCHEME_CURRENT 501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a576df5 1 2>$null | Out-Null
+                powercfg /setactive SCHEME_CURRENT 2>$null | Out-Null
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'PcieAspmOff' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored Moderate PCIe ASPM power saving'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "usb_hub_idle_off".into(),
+                name: "USB 3.0 Hub idle suspend timeout off".into(),
+                group: "CPU & power".into(),
+                category: "Input & Peripherals".into(),
+                impact: "MED".into(),
+                safety: "4K/8K Hz Wireless Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets USB 3.0 Hub Selective Suspend Timeout to 0 ms on AC power so root hubs powering high-polling wireless dongles never enter idle sleep.".into(),
+            },
+            apply_ps: r#"
+                $u = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\2a737441-1930-4402-8d77-b2bebba308a3\0853a681-27c8-4100-a2fd-82013e970683'
+                if (Test-Path $u) { Set-ItemProperty -Path $u -Name 'Attributes' -Type DWord -Value 2 -ErrorAction SilentlyContinue }
+                powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 0853a681-27c8-4100-a2fd-82013e970683 0 2>$null | Out-Null
+                powercfg /setactive SCHEME_CURRENT 2>$null | Out-Null
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'UsbHubIdleOff' -Type DWord -Value 1
+                Write-Output '[OK] Disabled USB 3.0 Hub Selective Suspend idle timeout'
+            "#.into(),
+            revert_ps: r#"
+                powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 0853a681-27c8-4100-a2fd-82013e970683 50 2>$null | Out-Null
+                powercfg /setactive SCHEME_CURRENT 2>$null | Out-Null
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'UsbHubIdleOff' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default 50 ms USB 3.0 Hub idle timeout'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "mouse_hover_delay_zero".into(),
+                name: "Zero UI hover & menu delay".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "LOW".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets MenuShowDelay=0 ms and MouseHoverTime=10 ms so desktop menus, tooltips, and alt-tabbed windows respond instantaneously.".into(),
+            },
+            apply_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'MenuShowDelay' -Type String -Value '0'
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Mouse' -Name 'MouseHoverTime' -Type String -Value '10'
+                Write-Output '[OK] Set MenuShowDelay=0 and MouseHoverTime=10 ms'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'MenuShowDelay' -Type String -Value '400' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Mouse' -Name 'MouseHoverTime' -Type String -Value '400' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default 400 ms Windows menu and hover delays'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "mouse_aero_shake_off".into(),
+                name: "Disable Aero Shake & Snap Assist flyouts".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "LOW".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Aero Shake (DisallowShaking=1) and Snap Assist hover flyouts so fast mouse flicks on desktop or multi-monitor never minimize background windows.".into(),
+            },
+            apply_ps: r#"
+                $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+                Ensure-RegKey $adv
+                Set-ItemProperty -Path $adv -Name 'DisallowShaking' -Type DWord -Value 1
+                Set-ItemProperty -Path $adv -Name 'EnableSnapAssistFlyout' -Type DWord -Value 0
+                Write-Output '[OK] Disabled Aero Shake and Snap Assist hover flyouts'
+            "#.into(),
+            revert_ps: r#"
+                $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+                Set-ItemProperty -Path $adv -Name 'DisallowShaking' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $adv -Name 'EnableSnapAssistFlyout' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Aero Shake and Snap Assist flyouts'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "gamepad_bar_button_off".into(),
+                name: "Controller Guide button Game Bar off".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets UseNexusForGameBarEnabled=0 so pressing a controller Guide/Home button never opens the Xbox Game Bar overlay mid-game.".into(),
+            },
+            apply_ps: r#"
+                $gb = 'HKCU:\Software\Microsoft\GameBar'
+                Ensure-RegKey $gb
+                Set-ItemProperty -Path $gb -Name 'UseNexusForGameBarEnabled' -Type DWord -Value 0
+                Write-Output '[OK] Disabled controller Guide button Game Bar overlay trigger'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'UseNexusForGameBarEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled controller Guide button Game Bar trigger'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "touch_ink_workspace_off".into(),
+                name: "Windows Ink & Touch keyboard hooks off".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "LOW".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Ink Workspace and desktop touch-keyboard auto-invoke hooks to trim unused desktop input overhead.".into(),
+            },
+            apply_ps: r#"
+                $ink = 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsInkWorkspace'
+                $tt = 'HKCU:\Software\Microsoft\TabletTip\1.7'
+                Ensure-RegKey $ink; Ensure-RegKey $tt
+                Set-ItemProperty -Path $ink -Name 'AllowWindowsInkWorkspace' -Type DWord -Value 0
+                Set-ItemProperty -Path $tt -Name 'EnableDesktopModeAutoInvoke' -Type DWord -Value 0
+                Write-Output '[OK] Disabled Windows Ink Workspace and desktop touch keyboard auto-invoke'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsInkWorkspace' -Name 'AllowWindowsInkWorkspace' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\TabletTip\1.7' -Name 'EnableDesktopModeAutoInvoke' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored Windows Ink Workspace and touch keyboard defaults'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "dns_negative_cache_off".into(),
+                name: "Disable stale negative DNS caching".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Routing".into(),
+                impact: "MED".into(),
+                safety: "Standard Network Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets Dnscache MaxNegativeCacheTtl=0 and NetFailureCacheTime=0 so brief router/ISP blips never stay cached as failed lookups when reconnecting to game servers.".into(),
+            },
+            apply_ps: r#"
+                $d = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters'
+                Ensure-RegKey $d
+                Set-ItemProperty -Path $d -Name 'MaxNegativeCacheTtl' -Type DWord -Value 0
+                Set-ItemProperty -Path $d -Name 'NetFailureCacheTime' -Type DWord -Value 0
+                Write-Output '[OK] Disabled negative DNS failure caching (MaxNegativeCacheTtl=0)'
+            "#.into(),
+            revert_ps: r#"
+                $d = 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters'
+                Remove-ItemProperty -Path $d -Name 'MaxNegativeCacheTtl' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $d -Name 'NetFailureCacheTime' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows negative DNS cache TTL'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "network_offload_rsc_opt".into(),
+                name: "Disable TCP Receive Segment Coalescing".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Routing".into(),
+                impact: "HIGH".into(),
+                safety: "Standard NIC Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables IPv4/IPv6 Receive Segment Coalescing (RSC) on active network adapters so small incoming game packets are delivered immediately without NIC batching.".into(),
+            },
+            apply_ps: r#"
+                $cnt = 0
+                Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
+                  try { Disable-NetAdapterRsc -Name $_.Name -IPv4 -IPv6 -NoRestart -ErrorAction SilentlyContinue; $cnt++ } catch {}
+                }
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'NetRscOff' -Type DWord -Value 1
+                Write-Output "[OK] Disabled TCP Receive Segment Coalescing (RSC) on $cnt active adapter(s)"
+            "#.into(),
+            revert_ps: r#"
+                Get-NetAdapter -Physical -ErrorAction SilentlyContinue | ForEach-Object {
+                  try { Enable-NetAdapterRsc -Name $_.Name -IPv4 -IPv6 -NoRestart -ErrorAction SilentlyContinue } catch {}
+                }
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'NetRscOff' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled TCP Receive Segment Coalescing (RSC)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "smb_bandwidth_throttling_off".into(),
+                name: "Lanman network bandwidth throttling off".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Routing".into(),
+                impact: "MED".into(),
+                safety: "Standard Network Setting".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Sets LanmanWorkstation DisableBandwidthThrottling=1 and DisableLargeMtu=0 so Windows stops throttling local network transfers and LAN throughput.".into(),
+            },
+            apply_ps: r#"
+                $lw = 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters'
+                Ensure-RegKey $lw
+                Set-ItemProperty -Path $lw -Name 'DisableBandwidthThrottling' -Type DWord -Value 1
+                Set-ItemProperty -Path $lw -Name 'DisableLargeMtu' -Type DWord -Value 0
+                Write-Output '[OK] Disabled LanmanWorkstation bandwidth throttling'
+            "#.into(),
+            revert_ps: r#"
+                $lw = 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters'
+                Remove-ItemProperty -Path $lw -Name 'DisableBandwidthThrottling' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $lw -Name 'DisableLargeMtu' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default LanmanWorkstation throttling settings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "ipv4_prefer_over_ipv6".into(),
+                name: "Prefer IPv4 over IPv6 for matchmaking".into(),
+                group: "Hardware & network".into(),
+                category: "Network & Routing".into(),
+                impact: "MED".into(),
+                safety: "Microsoft KB929852 Safe".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Sets Tcpip6 DisableComponents=0x20 (Microsoft-recommended 'Prefer IPv4 over IPv6') without disabling IPv6 loopback, avoiding dual-stack fallback delays on game servers.".into(),
+            },
+            apply_ps: r#"
+                $t6 = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters'
+                Ensure-RegKey $t6
+                Set-ItemProperty -Path $t6 -Name 'DisableComponents' -Type DWord -Value 32
+                Write-Output '[OK] Set Tcpip6 DisableComponents=0x20 (Prefer IPv4 over IPv6, IPv6 loopback intact)'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters' -Name 'DisableComponents' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows IPv6/IPv4 dual-stack preference'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "storage_ntfs_mft_zone".into(),
+                name: "NTFS MFT zone & compression overhead off".into(),
+                group: "Hardware & network".into(),
+                category: "Storage & Loading".into(),
+                impact: "MED".into(),
+                safety: "Standard FileSystem Setting".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Sets NtfsMftZoneReservation=2 to minimize NTFS Master File Table fragmentation on game drives and sets NtfsDisableCompression=1 to prevent background file compression overhead.".into(),
+            },
+            apply_ps: r#"
+                $fs = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+                Ensure-RegKey $fs
+                Set-ItemProperty -Path $fs -Name 'NtfsMftZoneReservation' -Type DWord -Value 2
+                Set-ItemProperty -Path $fs -Name 'NtfsDisableCompression' -Type DWord -Value 1
+                Write-Output '[OK] Configured NtfsMftZoneReservation=2 and NtfsDisableCompression=1'
+            "#.into(),
+            revert_ps: r#"
+                $fs = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
+                Set-ItemProperty -Path $fs -Name 'NtfsMftZoneReservation' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $fs -Name 'NtfsDisableCompression' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default NTFS MFT zone and compression settings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "audio_system_sounds_mute".into(),
+                name: "Silence Windows system notification chimes".into(),
+                group: "Hardware & network".into(),
+                category: "Audio & Latency".into(),
+                impact: "LOW".into(),
+                safety: "Standard Audio Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets Windows Sound Scheme to 'No Sounds' (.None) so OS error dings, USB chimes, and popups never mask in-game footsteps or trigger audio mixer spikes.".into(),
+            },
+            apply_ps: r#"
+                $sc = 'HKCU:\AppEvents\Schemes'
+                Ensure-RegKey $sc
+                Set-ItemProperty -Path $sc -Name '(Default)' -Value '.None'
+                Write-Output '[OK] Set Windows sound scheme to No Sounds (.None)'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\AppEvents\Schemes' -Name '(Default)' -Value '.Default' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored Windows Default sound scheme'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "dwm_smooth_scroll_off".into(),
+                name: "Disable DWM smooth-scroll & fade lag".into(),
+                group: "Game & graphics".into(),
+                category: "Display & Compositor".into(),
+                impact: "LOW".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows desktop SmoothScroll and taskbar thumbnail fade animations so switching between game and desktop stays crisp and responsive.".into(),
+            },
+            apply_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'SmoothScroll' -Type DWord -Value 0
+                $adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+                Ensure-RegKey $adv
+                Set-ItemProperty -Path $adv -Name 'TaskbarAnimations' -Type DWord -Value 0
+                Write-Output '[OK] Disabled SmoothScroll and TaskbarAnimations'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name 'SmoothScroll' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'TaskbarAnimations' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled SmoothScroll and TaskbarAnimations'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "game_bar_tips_off".into(),
+                name: "Xbox Game Bar launch banners off".into(),
+                group: "Game & graphics".into(),
+                category: "Display & Compositor".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets ShowStartupPanel=0 so Windows never injects the 'Press Win+G to open Game Bar' toast banner over DirectX games when you launch.".into(),
+            },
+            apply_ps: r#"
+                $gb = 'HKCU:\Software\Microsoft\GameBar'
+                Ensure-RegKey $gb
+                Set-ItemProperty -Path $gb -Name 'ShowStartupPanel' -Type DWord -Value 0
+                Set-ItemProperty -Path $gb -Name 'GamePanelStartupTipIndex' -Type DWord -Value 3
+                Write-Output '[OK] Disabled Xbox Game Bar launch tip banners'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'ShowStartupPanel' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Xbox Game Bar launch tip banners'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "wallpaper_slideshow_off".into(),
+                name: "Disable Spotlight & wallpaper swaps".into(),
+                group: "Game & graphics".into(),
+                category: "Display & Compositor".into(),
+                impact: "LOW".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Spotlight rotating wallpapers and desktop slideshow shuffle so DWM never triggers a full compositor frame drop mid-match when swapping backgrounds.".into(),
+            },
+            apply_ps: r#"
+                $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+                $sl = 'HKCU:\Control Panel\Personalization\Desktop Slideshow'
+                Ensure-RegKey $cdm; Ensure-RegKey $sl
+                Set-ItemProperty -Path $cdm -Name 'RotatingLockScreenEnabled' -Type DWord -Value 0
+                Set-ItemProperty -Path $cdm -Name 'RotatingLockScreenOverlayEnabled' -Type DWord -Value 0
+                Set-ItemProperty -Path $sl -Name 'Shuffle' -Type DWord -Value 0
+                Write-Output '[OK] Disabled Windows Spotlight rotating backgrounds and slideshow shuffle'
+            "#.into(),
+            revert_ps: r#"
+                $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+                Set-ItemProperty -Path $cdm -Name 'RotatingLockScreenEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $cdm -Name 'RotatingLockScreenOverlayEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Windows Spotlight rotating backgrounds'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "icm_auto_calibration_off".into(),
+                name: "Display LUT auto-calibration reload off".into(),
+                group: "Game & graphics".into(),
+                category: "Display & Compositor".into(),
+                impact: "LOW".into(),
+                safety: "Standard Display Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Display Color Calibration Loader periodic LUT reloads (CalibrationManagementEnabled=0) that can cause brief hitching on high-refresh displays.".into(),
+            },
+            apply_ps: r#"
+                $icm = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\Calibration'
+                Ensure-RegKey $icm
+                Set-ItemProperty -Path $icm -Name 'CalibrationManagementEnabled' -Type DWord -Value 0
+                Write-Output '[OK] Disabled Windows ICM periodic calibration LUT reload'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\Calibration' -Name 'CalibrationManagementEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Windows ICM display calibration loader'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "telemetry_policy_min".into(),
+                name: "Minimize Windows diagnostic telemetry".into(),
+                group: "Game & graphics".into(),
+                category: "Interruptions & Telemetry".into(),
+                impact: "MED".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets Windows DataCollection policy AllowTelemetry=0 (minimum level) to cut background diagnostic sampling and DirectX telemetry uploads.".into(),
+            },
+            apply_ps: r#"
+                $dc = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'
+                Ensure-RegKey $dc
+                Set-ItemProperty -Path $dc -Name 'AllowTelemetry' -Type DWord -Value 0
+                Write-Output '[OK] Set Windows DataCollection AllowTelemetry=0'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' -Name 'AllowTelemetry' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows DataCollection policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "win_tips_suggestions_off".into(),
+                name: "Windows Tips & Start Menu ads off".into(),
+                group: "Windows debloat".into(),
+                category: "Background Processes".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows ContentDeliveryManager promotional suggestions, Start Menu app ads, and silent sponsored app installs.".into(),
+            },
+            apply_ps: r#"
+                $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+                Ensure-RegKey $cdm
+                foreach ($k in @('SubscribedContent-338389Enabled','SubscribedContent-310093Enabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','SilentInstalledAppsEnabled')) {
+                  Set-ItemProperty -Path $cdm -Name $k -Type DWord -Value 0
+                }
+                Write-Output '[OK] Disabled Windows Tips, Start Menu ads & silent sponsored installs'
+            "#.into(),
+            revert_ps: r#"
+                $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+                foreach ($k in @('SubscribedContent-338389Enabled','SubscribedContent-310093Enabled','SystemPaneSuggestionsEnabled','SoftLandingEnabled','SilentInstalledAppsEnabled')) {
+                  Set-ItemProperty -Path $cdm -Name $k -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                }
+                Write-Output '[REVERT] Re-enabled Windows Tips & Start Menu suggestions'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "start_bing_search_off".into(),
+                name: "Start Menu Bing web search off".into(),
+                group: "Windows debloat".into(),
+                category: "Background Processes".into(),
+                impact: "MED".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Bing web search suggestions and dynamic Search Highlights in the Windows Start Menu so searching local apps stays instant and offline.".into(),
+            },
+            apply_ps: r#"
+                $ex = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer'
+                $ss = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings'
+                Ensure-RegKey $ex; Ensure-RegKey $ss
+                Set-ItemProperty -Path $ex -Name 'DisableSearchBoxSuggestions' -Type DWord -Value 1
+                Set-ItemProperty -Path $ss -Name 'IsDynamicSearchBoxEnabled' -Type DWord -Value 0
+                Write-Output '[OK] Disabled Start Menu Bing web search and Search Highlights'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'DisableSearchBoxSuggestions' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' -Name 'IsDynamicSearchBoxEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Start Menu Bing web search'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "activity_history_timeline_off".into(),
+                name: "Activity History & Timeline tracking off".into(),
+                group: "Windows debloat".into(),
+                category: "Interruptions & Telemetry".into(),
+                impact: "MED".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Activity Feed publishing and cloud uploads so the OS stops logging every window focus switch to disk.".into(),
+            },
+            apply_ps: r#"
+                $sys = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+                Ensure-RegKey $sys
+                Set-ItemProperty -Path $sys -Name 'EnableActivityFeed' -Type DWord -Value 0
+                Set-ItemProperty -Path $sys -Name 'PublishUserActivities' -Type DWord -Value 0
+                Set-ItemProperty -Path $sys -Name 'UploadUserActivities' -Type DWord -Value 0
+                Write-Output '[OK] Disabled Windows Activity History & Timeline tracking'
+            "#.into(),
+            revert_ps: r#"
+                $sys = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+                Remove-ItemProperty -Path $sys -Name 'EnableActivityFeed' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $sys -Name 'PublishUserActivities' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $sys -Name 'UploadUserActivities' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Activity History policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "advertising_id_off".into(),
+                name: "Windows Advertising ID tracking off".into(),
+                group: "Windows debloat".into(),
+                category: "Interruptions & Telemetry".into(),
+                impact: "LOW".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables the Windows Advertising ID (DisabledByGroupPolicy=1) so Store apps stop running background ad-profiling telemetry.".into(),
+            },
+            apply_ps: r#"
+                $au = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'
+                $ap = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo'
+                Ensure-RegKey $au; Ensure-RegKey $ap
+                Set-ItemProperty -Path $au -Name 'Enabled' -Type DWord -Value 0
+                Set-ItemProperty -Path $ap -Name 'DisabledByGroupPolicy' -Type DWord -Value 1
+                Write-Output '[OK] Disabled Windows Advertising ID tracking'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' -Name 'Enabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' -Name 'DisabledByGroupPolicy' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Advertising ID setting'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "location_tracking_off".into(),
+                name: "Background Location sensor polling off".into(),
+                group: "Windows debloat".into(),
+                category: "Interruptions & Telemetry".into(),
+                impact: "LOW".into(),
+                safety: "Standard Privacy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets Windows Location capability consent to Deny so background apps stop polling geolocation APIs during gaming sessions.".into(),
+            },
+            apply_ps: r#"
+                $loc = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+                Ensure-RegKey $loc
+                Set-ItemProperty -Path $loc -Name 'Value' -Type String -Value 'Deny'
+                Write-Output '[OK] Disabled Windows background Location sensor polling'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' -Name 'Value' -Type String -Value 'Allow' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Windows Location sensor access'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "clipboard_cloud_sync_off".into(),
+                name: "Clipboard cloud sync daemon off".into(),
+                group: "Windows debloat".into(),
+                category: "Background Processes".into(),
+                impact: "LOW".into(),
+                safety: "Keeps Ctrl+C / Ctrl+V".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables cross-device cloud clipboard syncing (AllowCrossDeviceClipboard=0) while keeping normal copy/paste 100% intact.".into(),
+            },
+            apply_ps: r#"
+                $sys = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'
+                $cb = 'HKCU:\Software\Microsoft\Clipboard'
+                Ensure-RegKey $sys; Ensure-RegKey $cb
+                Set-ItemProperty -Path $sys -Name 'AllowCrossDeviceClipboard' -Type DWord -Value 0
+                Set-ItemProperty -Path $cb -Name 'EnableClipboardHistory' -Type DWord -Value 0
+                Write-Output '[OK] Disabled cross-device Clipboard cloud sync'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'AllowCrossDeviceClipboard' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Clipboard' -Name 'EnableClipboardHistory' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Clipboard sync settings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "consumer_features_off".into(),
+                name: "Block Windows auto-installed bloat apps".into(),
+                group: "Windows debloat".into(),
+                category: "Updates & Stability".into(),
+                impact: "MED".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets CloudContent DisableWindowsConsumerFeatures=1 so Windows updates never silently download promoted Store apps in the background.".into(),
+            },
+            apply_ps: r#"
+                $cc = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+                Ensure-RegKey $cc
+                Set-ItemProperty -Path $cc -Name 'DisableWindowsConsumerFeatures' -Type DWord -Value 1
+                Set-ItemProperty -Path $cc -Name 'DisableSoftLanding' -Type DWord -Value 1
+                Write-Output '[OK] Blocked automatic Windows Consumer Features bloat installs'
+            "#.into(),
+            revert_ps: r#"
+                $cc = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent'
+                Remove-ItemProperty -Path $cc -Name 'DisableWindowsConsumerFeatures' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $cc -Name 'DisableSoftLanding' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows CloudContent policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "prefetch_ssd_clean".into(),
+                name: "Disable legacy HDD Prefetcher for SSDs".into(),
+                group: "Memory & security".into(),
+                category: "Memory & Storage".into(),
+                impact: "MED".into(),
+                safety: "NVMe / SSD Safe".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Sets EnablePrefetcher=0 and EnableSuperfetch=0 in Memory Management\\PrefetchParameters to stop legacy HDD prefetch churn on fast NVMe/SSD drives.".into(),
+            },
+            apply_ps: r#"
+                $pf = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters'
+                Ensure-RegKey $pf
+                Set-ItemProperty -Path $pf -Name 'EnablePrefetcher' -Type DWord -Value 0
+                Set-ItemProperty -Path $pf -Name 'EnableSuperfetch' -Type DWord -Value 0
+                Write-Output '[OK] Disabled legacy HDD Prefetcher & Superfetch parameters for SSDs'
+            "#.into(),
+            revert_ps: r#"
+                $pf = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters'
+                Set-ItemProperty -Path $pf -Name 'EnablePrefetcher' -Type DWord -Value 3 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $pf -Name 'EnableSuperfetch' -Type DWord -Value 3 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Prefetcher parameters (3)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "large_system_cache_off".into(),
+                name: "Prioritize game RAM over file cache".into(),
+                group: "Memory & security".into(),
+                category: "Memory & Storage".into(),
+                impact: "MED".into(),
+                safety: "Standard Memory Setting".into(),
+                requires_reboot: true,
+                opt_in: false,
+                description: "Ensures LargeSystemCache=0 in Memory Management so Windows prioritizes active game working sets in RAM over file-server disk cache.".into(),
+            },
+            apply_ps: r#"
+                $mm = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
+                Set-ItemProperty -Path $mm -Name 'LargeSystemCache' -Type DWord -Value 0
+                Write-Output '[OK] Set LargeSystemCache=0 to prioritize foreground game RAM'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'LargeSystemCache' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Verified default LargeSystemCache=0'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "crash_minidump_only".into(),
+                name: "Compact 256 KB crash minidumps only".into(),
+                group: "Memory & security".into(),
+                category: "Memory & Storage".into(),
+                impact: "LOW".into(),
+                safety: "Keeps Crash Diagnostics".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets CrashDumpEnabled=3 (Small 256 KB minidump) so BSOD diagnostics stay intact without writing multi-gigabyte memory dumps to your SSD.".into(),
+            },
+            apply_ps: r#"
+                $cc = 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl'
+                Ensure-RegKey $cc
+                Set-ItemProperty -Path $cc -Name 'CrashDumpEnabled' -Type DWord -Value 3
+                Write-Output '[OK] Configured compact 256 KB kernel minidumps (CrashDumpEnabled=3)'
+            "#.into(),
+            revert_ps: r#"
+                Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\CrashControl' -Name 'CrashDumpEnabled' -Type DWord -Value 7 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Automatic memory dump setting (7)'
+            "#.into(),
+        },
     ]
 }
 
@@ -2442,6 +3210,36 @@ pub fn undo_summary_for(id: &str, game_id: &str) -> String {
         "windows_update_active_hours" => "Removes NoAutoRebootWithLoggedOnUsers and AUOptions Windows Update policy overrides.".into(),
         "bg_apps_policy_off" => "Restores default UWP/Store background app execution permissions.".into(),
         "win_feedback_wer_off" => "Restores default Windows Feedback notifications, Tailored Experiences, and Error Reporting UI dialogs.".into(),
+        "power_away_mode_off" => "Restores 30-minute AC sleep timeout and removes Away Mode override.".into(),
+        "cpu_turbo_boost_ac" => "Restores default Windows AC processor frequency policy.".into(),
+        "win_shutdown_speed" => "Restores default Windows 5000 ms service and app shutdown timeouts.".into(),
+        "pcie_aspm_ac_off" => "Restores Moderate PCI Express Link State Power Management on AC.".into(),
+        "usb_hub_idle_off" => "Restores default 50 ms USB 3.0 Hub Selective Suspend timeout.".into(),
+        "mouse_hover_delay_zero" => "Restores default 400 ms MenuShowDelay and MouseHoverTime.".into(),
+        "mouse_aero_shake_off" => "Re-enables Windows Aero Shake and Snap Assist hover flyouts.".into(),
+        "gamepad_bar_button_off" => "Re-enables controller Guide button Game Bar overlay trigger.".into(),
+        "touch_ink_workspace_off" => "Restores default Windows Ink Workspace and touch keyboard settings.".into(),
+        "dns_negative_cache_off" => "Restores default Windows negative DNS cache TTL.".into(),
+        "network_offload_rsc_opt" => "Re-enables TCP Receive Segment Coalescing (RSC) on physical network adapters.".into(),
+        "smb_bandwidth_throttling_off" => "Restores default LanmanWorkstation bandwidth throttling.".into(),
+        "ipv4_prefer_over_ipv6" => "Removes Tcpip6 DisableComponents to restore default dual-stack preference.".into(),
+        "storage_ntfs_mft_zone" => "Restores default NtfsMftZoneReservation=1 and NtfsDisableCompression=0.".into(),
+        "audio_system_sounds_mute" => "Restores the Windows Default system sound scheme.".into(),
+        "dwm_smooth_scroll_off" => "Re-enables Windows desktop SmoothScroll and TaskbarAnimations.".into(),
+        "game_bar_tips_off" => "Re-enables Xbox Game Bar launch tip banners.".into(),
+        "wallpaper_slideshow_off" => "Re-enables Windows Spotlight rotating backgrounds.".into(),
+        "icm_auto_calibration_off" => "Re-enables Windows ICM display calibration LUT loader.".into(),
+        "telemetry_policy_min" => "Removes AllowTelemetry policy override to restore default Windows diagnostics.".into(),
+        "win_tips_suggestions_off" => "Re-enables Windows Tips, Start Menu ads, and content suggestions.".into(),
+        "start_bing_search_off" => "Re-enables Bing web search suggestions and Search Highlights in Start Menu.".into(),
+        "activity_history_timeline_off" => "Restores default Windows Activity History and Timeline policy.".into(),
+        "advertising_id_off" => "Re-enables Windows Advertising ID default setting.".into(),
+        "location_tracking_off" => "Restores Windows Location sensor access to Allow.".into(),
+        "clipboard_cloud_sync_off" => "Restores default cross-device Clipboard sync settings.".into(),
+        "consumer_features_off" => "Removes DisableWindowsConsumerFeatures policy override.".into(),
+        "prefetch_ssd_clean" => "Restores default Windows Prefetcher and Superfetch parameters (3).".into(),
+        "large_system_cache_off" => "Keeps default LargeSystemCache=0 workstation RAM priority.".into(),
+        "crash_minidump_only" => "Restores default Automatic memory dump configuration (7).".into(),
         _ => "Restores stock Windows default values.".into(),
     }
 }

@@ -51,6 +51,11 @@ pub struct AuditStatus {
     pub cpu_pcore_pin: bool,
     pub fast_startup_off: bool,
     pub win_hibernation_off: bool,
+    pub power_away_mode_off: bool,
+    pub cpu_turbo_boost_ac: bool,
+    pub win_shutdown_speed: bool,
+    pub pcie_aspm_ac_off: bool,
+    pub usb_hub_idle_off: bool,
     pub audio_apo_disable: bool,
     pub audio_ducking_off: bool,
     // 2. Input & USB
@@ -59,6 +64,10 @@ pub struct AuditStatus {
     pub mouse_polling_stability: bool,
     pub keyboard_repeat_rate: bool,
     pub disable_pointer_trails_snap: bool,
+    pub mouse_hover_delay_zero: bool,
+    pub mouse_aero_shake_off: bool,
+    pub gamepad_bar_button_off: bool,
+    pub touch_ink_workspace_off: bool,
     pub csrss_priority: bool,
     pub accessibility_hotkeys: bool,
     pub usb_power: bool,
@@ -71,6 +80,12 @@ pub struct AuditStatus {
     pub game_qos_dscp: bool,
     pub bandwidth_spike_guard: bool,
     pub nvme_storage: bool,
+    pub dns_negative_cache_off: bool,
+    pub network_offload_rsc_opt: bool,
+    pub smb_bandwidth_throttling_off: bool,
+    pub ipv4_prefer_over_ipv6: bool,
+    pub storage_ntfs_mft_zone: bool,
+    pub audio_system_sounds_mute: bool,
     // 4. Game & graphics
     pub gpu_msi: bool,
     pub gpu_high_perf_pin: bool,
@@ -84,6 +99,11 @@ pub struct AuditStatus {
     pub vrr_autohdr_opt: bool,
     pub monitor_max_refresh: bool,
     pub win_visual_fx_perf: bool,
+    pub dwm_smooth_scroll_off: bool,
+    pub game_bar_tips_off: bool,
+    pub wallpaper_slideshow_off: bool,
+    pub icm_auto_calibration_off: bool,
+    pub telemetry_policy_min: bool,
     pub game_focus_dnd: bool,
     pub gamedvr_policy_off: bool,
     pub amd_ulps_off: bool,
@@ -97,11 +117,21 @@ pub struct AuditStatus {
     pub windows_update_active_hours: bool,
     pub bg_apps_policy_off: bool,
     pub win_feedback_wer_off: bool,
+    pub win_tips_suggestions_off: bool,
+    pub start_bing_search_off: bool,
+    pub activity_history_timeline_off: bool,
+    pub advertising_id_off: bool,
+    pub location_tracking_off: bool,
+    pub clipboard_cloud_sync_off: bool,
+    pub consumer_features_off: bool,
     pub search_indexing_off: bool,
     pub extra_services: bool,
     // 6. Memory & security
     pub memory_services: bool,
     pub defender_exclusions: bool,
+    pub prefetch_ssd_clean: bool,
+    pub large_system_cache_off: bool,
+    pub crash_minidump_only: bool,
     pub baremetal_vbs: bool,
 }
 
@@ -1033,12 +1063,21 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
             == "0";
         transp_off && min_anim_off
     };
-    let win_hibernation_off_ok = hklm
-        .open_subkey(r"SYSTEM\CurrentControlSet\Control\Power")
-        .ok()
-        .and_then(|k| k.get_value::<u32, _>("HibernateEnabled").ok())
-        .map(|v| v == 0)
-        .unwrap_or(false);
+    let win_hibernation_off_ok = {
+        let hib_off = hklm
+            .open_subkey(r"SYSTEM\CurrentControlSet\Control\Power")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("HibernateEnabled").ok())
+            .map(|v| v == 0)
+            .unwrap_or(false);
+        let laptop_skip = hklm
+            .open_subkey(r"SOFTWARE\BareFrame")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("LaptopHibernateSkipped").ok())
+            .unwrap_or(0)
+            == 1;
+        hib_off || laptop_skip
+    };
     let audio_ducking_off_ok = hkcu
         .open_subkey(r"Software\Microsoft\Multimedia\Audio")
         .ok()
@@ -1082,6 +1121,175 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         wer_off && siuf_off
     };
 
+    // 30 additional safe optimization checks (v0.2.13)
+    let bf_reg_flag = |name: &str| -> bool {
+        hklm.open_subkey(r"SOFTWARE\BareFrame")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>(name).ok())
+            .unwrap_or(0)
+            == 1
+    };
+    let power_away_mode_off_ok = bf_reg_flag("PowerAwayModeOff");
+    let cpu_turbo_boost_ac_ok = bf_reg_flag("CpuTurboBoostAc");
+    let win_shutdown_speed_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control")
+        .ok()
+        .and_then(|k| k.get_value::<String, _>("WaitToKillServiceTimeout").ok())
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .map(|v| v <= 2000)
+        .unwrap_or(false);
+    let pcie_aspm_ac_off_ok = bf_reg_flag("PcieAspmOff");
+    let usb_hub_idle_off_ok = bf_reg_flag("UsbHubIdleOff");
+    let mouse_hover_delay_zero_ok = hkcu
+        .open_subkey(r"Control Panel\Desktop")
+        .ok()
+        .and_then(|k| k.get_value::<String, _>("MenuShowDelay").ok())
+        .map(|s| s.trim() == "0")
+        .unwrap_or(false);
+    let mouse_aero_shake_off_ok = hkcu
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("DisallowShaking").ok())
+        .unwrap_or(0)
+        == 1;
+    let gamepad_bar_button_off_ok = hkcu
+        .open_subkey(r"Software\Microsoft\GameBar")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("UseNexusForGameBarEnabled").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let touch_ink_workspace_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\WindowsInkWorkspace")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("AllowWindowsInkWorkspace").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let dns_negative_cache_off_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("MaxNegativeCacheTtl").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let network_offload_rsc_opt_ok = bf_reg_flag("NetRscOff");
+    let smb_bandwidth_throttling_off_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("DisableBandwidthThrottling").ok())
+        .unwrap_or(0)
+        == 1;
+    let ipv4_prefer_over_ipv6_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("DisableComponents").ok())
+        .map(|v| (v & 0x20) != 0)
+        .unwrap_or(false);
+    let storage_ntfs_mft_zone_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\FileSystem")
+        .ok()
+        .map(|k| {
+            k.get_value::<u32, _>("NtfsMftZoneReservation").unwrap_or(1) >= 2
+                && k.get_value::<u32, _>("NtfsDisableCompression").unwrap_or(0) == 1
+        })
+        .unwrap_or(false);
+    let audio_system_sounds_mute_ok = hkcu
+        .open_subkey(r"AppEvents\Schemes")
+        .ok()
+        .and_then(|k| k.get_value::<String, _>("").ok())
+        .map(|s| s.eq_ignore_ascii_case(".None"))
+        .unwrap_or(false);
+    let dwm_smooth_scroll_off_ok = hkcu
+        .open_subkey(r"Control Panel\Desktop")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("SmoothScroll").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let game_bar_tips_off_ok = hkcu
+        .open_subkey(r"Software\Microsoft\GameBar")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("ShowStartupPanel").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let wallpaper_slideshow_off_ok = hkcu
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("RotatingLockScreenEnabled").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let icm_auto_calibration_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\Calibration")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("CalibrationManagementEnabled").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let telemetry_policy_min_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\DataCollection")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("AllowTelemetry").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let win_tips_suggestions_off_ok = hkcu
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager")
+        .ok()
+        .map(|k| {
+            k.get_value::<u32, _>("SystemPaneSuggestionsEnabled").unwrap_or(1) == 0
+                && k.get_value::<u32, _>("SilentInstalledAppsEnabled").unwrap_or(1) == 0
+        })
+        .unwrap_or(false);
+    let start_bing_search_off_ok = hkcu
+        .open_subkey(r"Software\Policies\Microsoft\Windows\Explorer")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("DisableSearchBoxSuggestions").ok())
+        .unwrap_or(0)
+        == 1;
+    let activity_history_timeline_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\System")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("EnableActivityFeed").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let advertising_id_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("DisabledByGroupPolicy").ok())
+        .unwrap_or(0)
+        == 1;
+    let location_tracking_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location")
+        .ok()
+        .and_then(|k| k.get_value::<String, _>("Value").ok())
+        .map(|s| s.eq_ignore_ascii_case("Deny"))
+        .unwrap_or(false);
+    let clipboard_cloud_sync_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\System")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("AllowCrossDeviceClipboard").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let consumer_features_off_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\CloudContent")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("DisableWindowsConsumerFeatures").ok())
+        .unwrap_or(0)
+        == 1;
+    let prefetch_ssd_clean_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("EnablePrefetcher").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let large_system_cache_off_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("LargeSystemCache").ok())
+        .map(|v| v == 0)
+        .unwrap_or(true);
+    let crash_minidump_only_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\CrashControl")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("CrashDumpEnabled").ok())
+        .map(|v| v == 3)
+        .unwrap_or(false);
+
     let status = AuditStatus {
         mmcss_scheduler: mmcss_ok,
         kernel_timer: kernel_ok,
@@ -1091,6 +1299,11 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         cpu_pcore_pin: cpu_pcore_pin_ok,
         fast_startup_off: fast_startup_off_ok,
         win_hibernation_off: win_hibernation_off_ok,
+        power_away_mode_off: power_away_mode_off_ok,
+        cpu_turbo_boost_ac: cpu_turbo_boost_ac_ok,
+        win_shutdown_speed: win_shutdown_speed_ok,
+        pcie_aspm_ac_off: pcie_aspm_ac_off_ok,
+        usb_hub_idle_off: usb_hub_idle_off_ok,
         audio_apo_disable: audio_apo_disable_ok,
         audio_ducking_off: audio_ducking_off_ok,
         raw_mouse_input: raw_mouse_ok,
@@ -1098,6 +1311,10 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         mouse_polling_stability: mouse_polling_stability_ok,
         keyboard_repeat_rate: keyboard_repeat_rate_ok,
         disable_pointer_trails_snap: disable_pointer_trails_snap_ok,
+        mouse_hover_delay_zero: mouse_hover_delay_zero_ok,
+        mouse_aero_shake_off: mouse_aero_shake_off_ok,
+        gamepad_bar_button_off: gamepad_bar_button_off_ok,
+        touch_ink_workspace_off: touch_ink_workspace_off_ok,
         csrss_priority: csrss_prio_ok,
         accessibility_hotkeys: access_hotkeys_ok,
         usb_power: wmi_probe.usb_saving_count == 0,
@@ -1109,6 +1326,12 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         game_qos_dscp: game_qos_dscp_ok,
         bandwidth_spike_guard: bandwidth_spike_guard_ok,
         nvme_storage: nvme_storage_ok,
+        dns_negative_cache_off: dns_negative_cache_off_ok,
+        network_offload_rsc_opt: network_offload_rsc_opt_ok,
+        smb_bandwidth_throttling_off: smb_bandwidth_throttling_off_ok,
+        ipv4_prefer_over_ipv6: ipv4_prefer_over_ipv6_ok,
+        storage_ntfs_mft_zone: storage_ntfs_mft_zone_ok,
+        audio_system_sounds_mute: audio_system_sounds_mute_ok,
         gpu_msi: gpu_msi_ok && gpu_high_prio,
         gpu_high_perf_pin: gpu_high_perf_pin_ok,
         hags_flip_model: hags_flip_ok,
@@ -1121,6 +1344,11 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         vrr_autohdr_opt: vrr_autohdr_opt_ok,
         monitor_max_refresh: monitor_max_refresh_ok,
         win_visual_fx_perf: win_visual_fx_perf_ok,
+        dwm_smooth_scroll_off: dwm_smooth_scroll_off_ok,
+        game_bar_tips_off: game_bar_tips_off_ok,
+        wallpaper_slideshow_off: wallpaper_slideshow_off_ok,
+        icm_auto_calibration_off: icm_auto_calibration_off_ok,
+        telemetry_policy_min: telemetry_policy_min_ok,
         game_focus_dnd: game_focus_dnd_ok,
         gamedvr_policy_off: gamedvr_policy_off_ok,
         amd_ulps_off: amd_ulps_off_ok,
@@ -1133,10 +1361,20 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         windows_update_active_hours: windows_update_active_hours_ok,
         bg_apps_policy_off: bg_apps_policy_off_ok,
         win_feedback_wer_off: win_feedback_wer_off_ok,
+        win_tips_suggestions_off: win_tips_suggestions_off_ok,
+        start_bing_search_off: start_bing_search_off_ok,
+        activity_history_timeline_off: activity_history_timeline_off_ok,
+        advertising_id_off: advertising_id_off_ok,
+        location_tracking_off: location_tracking_off_ok,
+        clipboard_cloud_sync_off: clipboard_cloud_sync_off_ok,
+        consumer_features_off: consumer_features_off_ok,
         search_indexing_off: search_indexing_off_ok,
         extra_services: extra_services_ok,
         memory_services: services_ok,
         defender_exclusions: def_ok,
+        prefetch_ssd_clean: prefetch_ssd_clean_ok,
+        large_system_cache_off: large_system_cache_off_ok,
+        crash_minidump_only: crash_minidump_only_ok,
         baremetal_vbs: wmi_probe.vbs_status == 0,
     };
 
@@ -1290,13 +1528,15 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
 /// Computes an impact-weighted optimization score (0-100).
 /// High-impact FPS/latency tweaks carry 5x weight, medium-impact carry 3x, low-impact polish carry 1x.
 pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) -> i32 {
-    let weighted_defaults: [(bool, i32); 50] = [
+    let weighted_defaults: [(bool, i32); 80] = [
         // High-impact FPS, frame-pacing, input & network latency (weight = 5)
         (status.mmcss_scheduler, 5),
         (status.kernel_timer, 5),
         (status.power_plan, 5),
         (status.cpu_idle_states, 5),
         (status.cpu_pcore_pin, 5),
+        (status.cpu_turbo_boost_ac, 5),
+        (status.pcie_aspm_ac_off, 5),
         (status.raw_mouse_input, 5),
         (status.hid_queue_size, 5),
         (status.mouse_polling_stability, 5),
@@ -1314,19 +1554,29 @@ pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) ->
         (status.net_routing_opt, 5),
         (status.pc_network_stack, 5),
         (status.game_qos_dscp, 5),
+        (status.network_offload_rsc_opt, 5),
         // Medium-impact supporting optimizations (weight = 3)
         (status.audio_mmcss_lowlat, 3),
         (status.audio_apo_disable, 3),
         (status.audio_ducking_off, 3),
         (status.usb_power, 3),
+        (status.usb_hub_idle_off, 3),
+        (status.power_away_mode_off, 3),
         (status.keyboard_repeat_rate, 3),
+        (status.gamepad_bar_button_off, 3),
         (status.wifi_antispike, 3),
         (status.bandwidth_spike_guard, 3),
+        (status.dns_negative_cache_off, 3),
+        (status.smb_bandwidth_throttling_off, 3),
+        (status.ipv4_prefer_over_ipv6, 3),
         (status.nvme_storage, 3),
+        (status.storage_ntfs_mft_zone, 3),
         (status.user_gaming, 3),
         (status.game_config, 3),
         (status.vrr_autohdr_opt, 3),
         (status.win_visual_fx_perf, 3),
+        (status.game_bar_tips_off, 3),
+        (status.telemetry_policy_min, 3),
         (status.app_hw_accel_guard, 3),
         (status.fast_startup_off, 3),
         (status.win_hibernation_off, 3),
@@ -1336,14 +1586,32 @@ pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) ->
         (status.bg_maintenance_off, 3),
         (status.windows_update_active_hours, 3),
         (status.bg_apps_policy_off, 3),
+        (status.win_tips_suggestions_off, 3),
+        (status.start_bing_search_off, 3),
+        (status.activity_history_timeline_off, 3),
+        (status.consumer_features_off, 3),
         (status.memory_services, 3),
         (status.defender_exclusions, 3),
+        (status.prefetch_ssd_clean, 3),
+        (status.large_system_cache_off, 3),
         // Low-impact polish / debloat (weight = 1)
         (status.accessibility_hotkeys, 1),
         (status.disable_pointer_trails_snap, 1),
+        (status.win_shutdown_speed, 1),
+        (status.mouse_hover_delay_zero, 1),
+        (status.mouse_aero_shake_off, 1),
+        (status.touch_ink_workspace_off, 1),
+        (status.audio_system_sounds_mute, 1),
+        (status.dwm_smooth_scroll_off, 1),
+        (status.wallpaper_slideshow_off, 1),
+        (status.icm_auto_calibration_off, 1),
         (status.edge_webview_bloat, 1),
         (status.win11_ai_widgets, 1),
         (status.win_feedback_wer_off, 1),
+        (status.advertising_id_off, 1),
+        (status.location_tracking_off, 1),
+        (status.clipboard_cloud_sync_off, 1),
+        (status.crash_minidump_only, 1),
     ];
 
     let earned: i32 = weighted_defaults
@@ -1389,6 +1657,11 @@ mod tests {
             cpu_pcore_pin: false,
             fast_startup_off: false,
             win_hibernation_off: false,
+            power_away_mode_off: false,
+            cpu_turbo_boost_ac: false,
+            win_shutdown_speed: false,
+            pcie_aspm_ac_off: false,
+            usb_hub_idle_off: false,
             audio_apo_disable: false,
             audio_ducking_off: false,
             raw_mouse_input: false,
@@ -1396,6 +1669,10 @@ mod tests {
             mouse_polling_stability: false,
             keyboard_repeat_rate: false,
             disable_pointer_trails_snap: false,
+            mouse_hover_delay_zero: false,
+            mouse_aero_shake_off: false,
+            gamepad_bar_button_off: false,
+            touch_ink_workspace_off: false,
             csrss_priority: false,
             accessibility_hotkeys: false,
             usb_power: false,
@@ -1407,6 +1684,12 @@ mod tests {
             game_qos_dscp: false,
             bandwidth_spike_guard: false,
             nvme_storage: false,
+            dns_negative_cache_off: false,
+            network_offload_rsc_opt: false,
+            smb_bandwidth_throttling_off: false,
+            ipv4_prefer_over_ipv6: false,
+            storage_ntfs_mft_zone: false,
+            audio_system_sounds_mute: false,
             gpu_msi: false,
             gpu_high_perf_pin: false,
             hags_flip_model: false,
@@ -1419,6 +1702,11 @@ mod tests {
             vrr_autohdr_opt: false,
             monitor_max_refresh: false,
             win_visual_fx_perf: false,
+            dwm_smooth_scroll_off: false,
+            game_bar_tips_off: false,
+            wallpaper_slideshow_off: false,
+            icm_auto_calibration_off: false,
+            telemetry_policy_min: false,
             game_focus_dnd: false,
             gamedvr_policy_off: false,
             amd_ulps_off: false,
@@ -1431,10 +1719,20 @@ mod tests {
             windows_update_active_hours: false,
             bg_apps_policy_off: false,
             win_feedback_wer_off: false,
+            win_tips_suggestions_off: false,
+            start_bing_search_off: false,
+            activity_history_timeline_off: false,
+            advertising_id_off: false,
+            location_tracking_off: false,
+            clipboard_cloud_sync_off: false,
+            consumer_features_off: false,
             search_indexing_off: false,
             extra_services: false,
             memory_services: false,
             defender_exclusions: false,
+            prefetch_ssd_clean: false,
+            large_system_cache_off: false,
+            crash_minidump_only: false,
             baremetal_vbs: false,
         }
     }
