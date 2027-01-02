@@ -4737,3 +4737,16 @@ body.sidebar-collapsed .account-pill-btn {
 .boost-stacked-card {
   margin-bottom: 14px;
 }
+
+/* ---- Hero Optimize Button Complete (Fully Optimized) State ---- */
+.btn-hero-big.is-complete {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(52, 211, 153, 0.16));
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+  box-shadow: 0 6px 22px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.btn-hero-big.is-complete:hover {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.30), rgba(52, 211, 153, 0.22));
+  border-color: rgba(52, 211, 153, 0.72);
+  box-shadow: 0 8px 26px rgba(16, 185, 129, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}

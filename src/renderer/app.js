@@ -440,9 +440,32 @@ const heroProgSpring = new Spring1D(0, {
 });
 
 function syncHeroOptimizeLabel() {
-  const safeCount = state.tweaks.length ? state.tweaks.filter((t) => !t.optIn).length : 24;
-  const includeVbs = $('chk-hero-vbs').checked;
-  $('btn-hero-optimize').textContent = includeVbs
+  const btn = $('btn-hero-optimize');
+  if (!btn) return;
+  const safeTweaks = state.tweaks.length ? state.tweaks.filter((t) => !t.optIn) : [];
+  const safeCount = safeTweaks.length || 50;
+  const includeVbs = Boolean($('chk-hero-vbs')?.checked);
+  const auditStatus = state.audit?.status;
+
+  if (auditStatus && safeTweaks.length) {
+    const targetIds = safeTweaks.map((t) => t.id);
+    if (includeVbs) targetIds.push('baremetal_vbs');
+    const remaining = targetIds.filter((id) => !auditStatus[id]).length;
+    if (remaining === 0) {
+      btn.textContent = '✓ Fully optimized';
+      btn.classList.add('is-complete');
+      return;
+    }
+    btn.classList.remove('is-complete');
+    if (remaining < targetIds.length) {
+      btn.textContent = `Apply remaining (${remaining})`;
+      return;
+    }
+  } else {
+    btn.classList.remove('is-complete');
+  }
+
+  btn.textContent = includeVbs
     ? `Apply ${safeCount + 1} (incl. VBS off)`
     : `Apply recommended (${safeCount})`;
 }
@@ -569,6 +592,7 @@ function renderAudit(d) {
     vbsPill.textContent = vbsOff ? 'Already Off' : 'Optional';
     vbsPill.className = vbsOff ? 'pill-done-glow' : 'pill-opt';
   }
+  syncHeroOptimizeLabel();
 
   // Clean, human-friendly Hardware readouts
   const h = d.hardware;
