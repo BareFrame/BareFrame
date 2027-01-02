@@ -4685,3 +4685,55 @@ body.sidebar-collapsed .account-pill-btn {
   gap: 6px;
   flex-shrink: 0;
 }
+
+/* ---- Background Apps Collapsible Dropdown & Stacked Layout ---- */
+.boost-dropdown-card {
+  margin-bottom: 14px;
+  padding: 0;
+  overflow: hidden;
+}
+.boost-dropdown-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 180ms ease;
+}
+.boost-dropdown-summary::-webkit-details-marker {
+  display: none;
+}
+.boost-dropdown-summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.boost-dropdown-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.boost-dropdown-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.boost-dropdown-chevron {
+  font-size: 16px;
+  color: var(--text-sec);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+.boost-dropdown-card[open] > .boost-dropdown-summary .boost-dropdown-chevron {
+  transform: rotate(180deg);
+}
+.boost-dropdown-body {
+  padding: 4px 20px 18px;
+  border-top: 1px solid var(--border);
+}
+.boost-stacked-card {
+  margin-bottom: 14px;
+}

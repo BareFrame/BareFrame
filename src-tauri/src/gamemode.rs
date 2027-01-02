@@ -1,6 +1,7 @@
 use libloading::{Library, Symbol};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -15,6 +16,61 @@ static WATCHER_THREAD_RUNNING: AtomicBool = AtomicBool::new(false);
 static AUTO_CLOSE_HOGS: AtomicBool = AtomicBool::new(false);
 static AUTO_STANDBY_GUARD: AtomicBool = AtomicBool::new(true);
 static WATCHED_GAME_ID: Mutex<Option<String>> = Mutex::new(None);
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct GameModePrefs {
+    timer_active: bool,
+    watcher_active: bool,
+    auto_close_hogs: bool,
+    auto_standby_guard: bool,
+    watched_game_id: String,
+}
+
+fn prefs_path() -> Option<PathBuf> {
+    let appdata = std::env::var("APPDATA").ok()?;
+    Some(PathBuf::from(appdata).join("BareFrame").join("gamemode_prefs.json"))
+}
+
+fn save_prefs() {
+    let Some(path) = prefs_path() else { return };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let watched_game_id = WATCHED_GAME_ID
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .unwrap_or_else(|| "valorant".into());
+    let prefs = GameModePrefs {
+        timer_active: TIMER_ACTIVE.load(Ordering::SeqCst),
+        watcher_active: WATCHER_ACTIVE.load(Ordering::SeqCst),
+        auto_close_hogs: AUTO_CLOSE_HOGS.load(Ordering::SeqCst),
+        auto_standby_guard: AUTO_STANDBY_GUARD.load(Ordering::SeqCst),
+        watched_game_id,
+    };
+    if let Ok(json) = serde_json::to_string_pretty(&prefs) {
+        let _ = std::fs::write(path, json);
+    }
+}
+
+pub fn restore_saved_state(app: AppHandle) {
+    let Some(path) = prefs_path() else { return };
+    let Ok(raw) = std::fs::read_to_string(path) else { return };
+    let Ok(prefs) = serde_json::from_str::<GameModePrefs>(&raw) else { return };
+
+    AUTO_CLOSE_HOGS.store(prefs.auto_close_hogs, Ordering::SeqCst);
+    AUTO_STANDBY_GUARD.store(prefs.auto_standby_guard, Ordering::SeqCst);
+    if let Ok(mut guard) = WATCHED_GAME_ID.lock() {
+        *guard = Some(prefs.watched_game_id.clone());
+    }
+    if prefs.timer_active {
+        let _ = set_precision_timer_internal(true, false);
+    }
+    if prefs.watcher_active {
+        let _ = set_auto_watcher_internal(app, true, &prefs.watched_game_id, false);
+    }
+}
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -79,6 +135,10 @@ fn query_timer_ms() -> (f64, f64, f64) {
 }
 
 pub fn set_precision_timer(enable: bool) -> Result<TimerStatusResponse, String> {
+    set_precision_timer_internal(enable, true)
+}
+
+fn set_precision_timer_internal(enable: bool, persist: bool) -> Result<TimerStatusResponse, String> {
     type NtSetTimerResolutionFn = unsafe extern "system" fn(u32, u8, *mut u32) -> i32;
     let desired_100ns: u32 = 5_000; // 0.50 ms
 
@@ -95,6 +155,9 @@ pub fn set_precision_timer(enable: bool) -> Result<TimerStatusResponse, String> 
     }
 
     TIMER_ACTIVE.store(enable, Ordering::SeqCst);
+    if persist {
+        save_prefs();
+    }
     Ok(get_gamemode_status())
 }
 
@@ -151,14 +214,22 @@ pub fn set_session_options(auto_close_hogs: Option<bool>, auto_standby_guard: Op
     if let Some(v) = auto_standby_guard {
         AUTO_STANDBY_GUARD.store(v, Ordering::SeqCst);
     }
+    save_prefs();
     get_gamemode_status()
 }
 
 pub fn set_auto_watcher(app: AppHandle, enable: bool, game_id: &str) -> TimerStatusResponse {
+    set_auto_watcher_internal(app, enable, game_id, true)
+}
+
+fn set_auto_watcher_internal(app: AppHandle, enable: bool, game_id: &str, persist: bool) -> TimerStatusResponse {
     if let Ok(mut guard) = WATCHED_GAME_ID.lock() {
         *guard = Some(game_id.to_string());
     }
     WATCHER_ACTIVE.store(enable, Ordering::SeqCst);
+    if persist {
+        save_prefs();
+    }
 
     if enable && !WATCHER_THREAD_RUNNING.swap(true, Ordering::SeqCst) {
         std::thread::spawn(move || {

@@ -134,7 +134,9 @@
 
     getAppVersion: () => call('app_version'),
     getLocalOwnerHint: () => call('get_local_owner_hint'),
-    relaunchAsAdmin: () => call('system_relaunch_admin'),
+    takePendingAdminAction: () => call('take_pending_admin_action'),
+    relaunchAsAdmin: (pendingAction) =>
+      call('system_relaunch_admin', { pendingAction: pendingAction || null }),
     checkForUpdate: () => call('updater_check'),
     installUpdate: (info) => call('updater_install', { info: info || {} }),
     onUpdateProgress: (cb) => bindEvent('updater:progress', cb),

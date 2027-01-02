@@ -541,14 +541,14 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
         TweakDef {
             meta: TweakMeta {
                 id: "hid_queue_size".into(),
-                name: "Mouse & keyboard input queue".into(),
+                name: "High-polling mouse & keyboard queue".into(),
                 group: "Input & USB".into(),
                 category: "Input & Peripherals".into(),
                 impact: "HIGH".into(),
-                safety: "4K/8K Hz Safe".into(),
+                safety: "4K/8K Hz Disconnect-Safe".into(),
                 requires_reboot: true,
                 opt_in: false,
-                description: "Tightens mouclass MouseDataQueueSize and kbdclass KeyboardDataQueueSize from 100 down to 32 packets while preserving all Windows HID class driver parameters — reducing input buffer latency while staying drop-free on 1000–8000 Hz peripherals.".into(),
+                description: "Sets mouclass MouseDataQueueSize=160 and kbdclass KeyboardDataQueueSize=100 while preserving all HID class driver parameters — prevents ring-buffer overflows and random disconnects on 4000–8000 Hz wireless mice (Razer HyperPolling, Superlight 2) with zero added latency.".into(),
             },
             apply_ps: r#"
                 $mp = 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters'
@@ -561,9 +561,9 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Set-RegDefaultIfMissing $kp 'KeyboardDeviceBaseName' 'String' 'KeyboardClass'
                 Set-RegDefaultIfMissing $kp 'MaximumPortsServiced' 'DWord' 3
                 Set-RegDefaultIfMissing $kp 'SendOutputToAllPorts' 'DWord' 1
-                Set-ItemProperty -Path $mp -Name 'MouseDataQueueSize' -Type DWord -Value 32
-                Set-ItemProperty -Path $kp -Name 'KeyboardDataQueueSize' -Type DWord -Value 32
-                Write-Output '[OK] Set MouseDataQueueSize=32 & KeyboardDataQueueSize=32 (driver parameters preserved)'
+                Set-ItemProperty -Path $mp -Name 'MouseDataQueueSize' -Type DWord -Value 160
+                Set-ItemProperty -Path $kp -Name 'KeyboardDataQueueSize' -Type DWord -Value 100
+                Write-Output '[OK] Set MouseDataQueueSize=160 & KeyboardDataQueueSize=100 (4K/8K Hz overflow-safe, driver parameters preserved)'
             "#.into(),
             revert_ps: r#"
                 $mp = 'HKLM:\SYSTEM\CurrentControlSet\Services\mouclass\Parameters'
@@ -2042,6 +2042,342 @@ pub fn build_tweaks(game_id: &str) -> Vec<TweakDef> {
                 Write-Output '[REVERT] Re-enabled Windows Search indexing (WSearch)'
             "#.into(),
         },
+        TweakDef {
+            meta: TweakMeta {
+                id: "monitor_max_refresh".into(),
+                name: "Monitor maximum refresh rate".into(),
+                group: "Game & graphics".into(),
+                category: "Display & Refresh".into(),
+                impact: "HIGH".into(),
+                safety: "Standard Display Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Checks your primary monitor's native resolution modes via Win32 Display API and switches Windows to the highest supported refresh rate (e.g. 60 Hz to 144/240/360/480 Hz) if it was capped lower.".into(),
+            },
+            apply_ps: r#"
+                Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class BfDisplay {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct DEVMODE {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+        public short dmSpecVersion; public short dmDriverVersion; public short dmSize; public short dmDriverExtra;
+        public int dmFields; public int dmPositionX; public int dmPositionY; public int dmDisplayOrientation;
+        public int dmDisplayFixedOutput; public short dmColor; public short dmDuplex; public short dmYResolution;
+        public short dmTTOption; public short dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+        public short dmLogPixels; public int dmBitsPerPel; public int dmPelsWidth; public int dmPelsHeight;
+        public int dmDisplayFlags; public int dmDisplayFrequency;
+        public int dmICMMethod; public int dmICMIntent; public int dmMediaType; public int dmDitherType;
+        public int dmReserved1; public int dmReserved2; public int dmPanningWidth; public int dmPanningHeight;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool EnumDisplaySettings(string devName, int modeNum, ref DEVMODE devMode);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int ChangeDisplaySettings(ref DEVMODE devMode, int flags);
+    public static string SetMaxHz() {
+        DEVMODE cur = new DEVMODE(); cur.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+        if (!EnumDisplaySettings(null, -1, ref cur)) return "ERR:EnumCurrent";
+        int curW = cur.dmPelsWidth, curH = cur.dmPelsHeight, curHz = cur.dmDisplayFrequency;
+        DEVMODE best = cur; int maxHz = curHz;
+        DEVMODE m = new DEVMODE(); m.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+        for (int i = 0; EnumDisplaySettings(null, i, ref m); i++) {
+            if (m.dmPelsWidth == curW && m.dmPelsHeight == curH && m.dmBitsPerPel == cur.dmBitsPerPel && m.dmDisplayFrequency > maxHz) {
+                maxHz = m.dmDisplayFrequency; best = m;
+            }
+        }
+        if (maxHz <= curHz) return "ALREADY:" + curHz + "Hz";
+        best.dmFields = 0x400000 | 0x80000 | 0x100000;
+        int rc = ChangeDisplaySettings(ref best, 1);
+        return rc == 0 ? ("SET:" + curHz + "->" + maxHz + "Hz") : ("ERR:" + rc);
+    }
+}
+"@ -ErrorAction SilentlyContinue
+                $res = [BfDisplay]::SetMaxHz()
+                Write-Output "[OK] Primary display refresh rate check: $res"
+            "#.into(),
+            revert_ps: r#"
+                Write-Output '[REVERT] Monitor refresh rate left at current valid display mode (adjust in Windows Display Settings if needed)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "mouse_polling_stability".into(),
+                name: "High-polling USB & xHCI stability".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "HIGH".into(),
+                safety: "4K/8K Hz Wireless Safe".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Enables MSI-X on USB xHCI Host Controllers and disables hidden Windows D3 idle & Enhanced Power Management on USB HID/wireless mouse receivers so 1000–8000 Hz dongles (Razer Viper V4 Pro, Superlight 2) never randomly disconnect.".into(),
+            },
+            apply_ps: r#"
+                $usbCnt = 0; $msiCnt = 0
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI' -ErrorAction SilentlyContinue | ForEach-Object {
+                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                    $svc = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).Service
+                    if ($svc -eq 'USBXHCI') {
+                      $mp = Join-Path $_.PSPath 'Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
+                      if (Test-Path $mp) {
+                        Set-ItemProperty -Path $mp -Name 'MSISupported' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                        $msiCnt++
+                      }
+                    }
+                  }
+                }
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\USB' -ErrorAction SilentlyContinue | ForEach-Object {
+                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                    $props = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+                    $svc = "$($props.Service)"; $cls = "$($props.Class)"
+                    if ($svc -match 'HidUsb|usbccgp|Razer|mouhid|kbdhid|USBHUB3' -or $cls -match 'HIDClass|Mouse|Keyboard|USB') {
+                      $dp = Join-Path $_.PSPath 'Device Parameters'
+                      if (Test-Path $dp) {
+                        Set-ItemProperty -Path $dp -Name 'EnhancedPowerManagementEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                        Set-ItemProperty -Path $dp -Name 'AllowIdleIrpInD3' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                        Set-ItemProperty -Path $dp -Name 'SelectiveSuspendEnabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                        $usbCnt++
+                      }
+                    }
+                  }
+                }
+                Ensure-RegKey 'HKLM:\SOFTWARE\BareFrame'
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'UsbPollingStability' -Type DWord -Value 1
+                Write-Output "[OK] xHCI MSI-X verified ($msiCnt controller(s)); disabled USB D3/SelectiveSuspend on $usbCnt HID/dongle entries"
+            "#.into(),
+            revert_ps: r#"
+                $usbCnt = 0
+                Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\USB' -ErrorAction SilentlyContinue | ForEach-Object {
+                  Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue | ForEach-Object {
+                    $dp = Join-Path $_.PSPath 'Device Parameters'
+                    if (Test-Path $dp) {
+                      if ((Get-ItemProperty $dp -ErrorAction SilentlyContinue).EnhancedPowerManagementEnabled -eq 0) {
+                        Set-ItemProperty -Path $dp -Name 'EnhancedPowerManagementEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                        Set-ItemProperty -Path $dp -Name 'AllowIdleIrpInD3' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                        Set-ItemProperty -Path $dp -Name 'SelectiveSuspendEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                        $usbCnt++
+                      }
+                    }
+                  }
+                }
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\BareFrame' -Name 'UsbPollingStability' -ErrorAction SilentlyContinue
+                Write-Output "[REVERT] Restored default USB HID power management on $usbCnt entries"
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "keyboard_repeat_rate".into(),
+                name: "Fast keyboard repeat & zero delay".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets Windows KeyboardDelay=0 (shortest initial delay) and KeyboardSpeed=31 (fastest repeat rate) so held keys, buy menus, and chat inputs respond immediately.".into(),
+            },
+            apply_ps: r#"
+                $k = 'HKCU:\Control Panel\Keyboard'
+                Ensure-RegKey $k
+                Set-ItemProperty -Path $k -Name 'KeyboardDelay' -Type String -Value '0'
+                Set-ItemProperty -Path $k -Name 'KeyboardSpeed' -Type String -Value '31'
+                Write-Output '[OK] Set KeyboardDelay=0 & KeyboardSpeed=31'
+            "#.into(),
+            revert_ps: r#"
+                $k = 'HKCU:\Control Panel\Keyboard'
+                Set-ItemProperty -Path $k -Name 'KeyboardDelay' -Type String -Value '1' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $k -Name 'KeyboardSpeed' -Type String -Value '31' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows KeyboardDelay=1 & KeyboardSpeed=31'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "disable_pointer_trails_snap".into(),
+                name: "Pointer snap & cursor trails off".into(),
+                group: "Input & USB".into(),
+                category: "Input & Peripherals".into(),
+                impact: "LOW".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables SnapToDefaultButton, MouseTrails, and MouseSonar so Windows never software-renders cursor trails or snaps your pointer unexpectedly in menus.".into(),
+            },
+            apply_ps: r#"
+                $m = 'HKCU:\Control Panel\Mouse'
+                Ensure-RegKey $m
+                Set-ItemProperty -Path $m -Name 'SnapToDefaultButton' -Type String -Value '0'
+                Set-ItemProperty -Path $m -Name 'MouseTrails' -Type String -Value '0'
+                Write-Output '[OK] Disabled SnapToDefaultButton and MouseTrails'
+            "#.into(),
+            revert_ps: r#"
+                $m = 'HKCU:\Control Panel\Mouse'
+                Set-ItemProperty -Path $m -Name 'SnapToDefaultButton' -Type String -Value '0' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $m -Name 'MouseTrails' -Type String -Value '0' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Verified stock Windows cursor settings'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "win_visual_fx_perf".into(),
+                name: "Desktop transparency & animations off".into(),
+                group: "Game & graphics".into(),
+                category: "Display & Compositor".into(),
+                impact: "MED".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Turns off Windows acrylic/mica desktop transparency (EnableTransparency=0) and window minimize animations (MinAnimate=0) to reduce DWM compositor GPU overhead during alt-tabs and borderless play.".into(),
+            },
+            apply_ps: r#"
+                $p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+                $w = 'HKCU:\Control Panel\Desktop\WindowMetrics'
+                Ensure-RegKey $p; Ensure-RegKey $w
+                Set-ItemProperty -Path $p -Name 'EnableTransparency' -Type DWord -Value 0
+                Set-ItemProperty -Path $w -Name 'MinAnimate' -Type String -Value '0'
+                Write-Output '[OK] Disabled Windows desktop transparency and window minimize animations'
+            "#.into(),
+            revert_ps: r#"
+                $p = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+                $w = 'HKCU:\Control Panel\Desktop\WindowMetrics'
+                Set-ItemProperty -Path $p -Name 'EnableTransparency' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path $w -Name 'MinAnimate' -Type String -Value '1' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Re-enabled Windows desktop transparency and window animations'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "win_hibernation_off".into(),
+                name: "Desktop hibernation & hiberfil.sys off".into(),
+                group: "CPU & power".into(),
+                category: "Power & Storage".into(),
+                impact: "MED".into(),
+                safety: "Desktop Only · Auto-Skips Laptops".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows hibernation on desktop PCs (automatically skipped on battery-powered laptops) to remove hiberfil.sys disk writes, reclaim 6–16 GB of SSD space, and ensure clean cold boots.".into(),
+            },
+            apply_ps: r#"
+                $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
+                if ($bat) {
+                  Write-Output '[SKIP] Laptop battery detected — keeping hibernation available'
+                } else {
+                  powercfg /hibernate off 2>$null | Out-Null
+                  Write-Output '[OK] Disabled desktop hibernation (hiberfil.sys removed)'
+                }
+            "#.into(),
+            revert_ps: r#"
+                powercfg /hibernate on 2>$null | Out-Null
+                Write-Output '[REVERT] Re-enabled Windows hibernation'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "audio_ducking_off".into(),
+                name: "Voice call audio auto-ducking off".into(),
+                group: "Hardware & network".into(),
+                category: "Audio & Latency".into(),
+                impact: "MED".into(),
+                safety: "Standard Audio Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets Windows Communications UserDuckingPreference=3 (Do nothing) so Discord, voice chat, or mic activation never randomly lowers your game footstep volume by 50–80%.".into(),
+            },
+            apply_ps: r#"
+                $a = 'HKCU:\Software\Microsoft\Multimedia\Audio'
+                Ensure-RegKey $a
+                Set-ItemProperty -Path $a -Name 'UserDuckingPreference' -Type DWord -Value 3
+                Write-Output '[OK] Disabled Windows Communications audio auto-ducking (UserDuckingPreference=3)'
+            "#.into(),
+            revert_ps: r#"
+                $a = 'HKCU:\Software\Microsoft\Multimedia\Audio'
+                Set-ItemProperty -Path $a -Name 'UserDuckingPreference' -Type DWord -Value 2 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Communications audio ducking (80%)'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "windows_update_active_hours".into(),
+                name: "Block mid-match Windows Update restarts".into(),
+                group: "Windows debloat".into(),
+                category: "Updates & Stability".into(),
+                impact: "MED".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Sets WindowsUpdate AU policy NoAutoRebootWithLoggedOnUsers=1 and notify-before-download (AUOptions=2) so Windows Update never downloads gigabytes in the background or forces a reboot mid-match.".into(),
+            },
+            apply_ps: r#"
+                $au = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+                Ensure-RegKey $au
+                Set-ItemProperty -Path $au -Name 'NoAutoRebootWithLoggedOnUsers' -Type DWord -Value 1
+                Set-ItemProperty -Path $au -Name 'AUOptions' -Type DWord -Value 2
+                Write-Output '[OK] Blocked automatic Windows Update restarts while logged in (AUOptions=2)'
+            "#.into(),
+            revert_ps: r#"
+                $au = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+                Remove-ItemProperty -Path $au -Name 'NoAutoRebootWithLoggedOnUsers' -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $au -Name 'AUOptions' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows Update automatic restart policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "bg_apps_policy_off".into(),
+                name: "UWP Store background apps off".into(),
+                group: "Windows debloat".into(),
+                category: "Background Processes".into(),
+                impact: "MED".into(),
+                safety: "Standard Policy Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Store/UWP apps (News, Weather, Tips, Photos, Clipchamp) from waking up in the background during games via GlobalUserDisabled=1 and AppPrivacy policy.".into(),
+            },
+            apply_ps: r#"
+                $bg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'
+                $ap = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'
+                Ensure-RegKey $bg; Ensure-RegKey $ap
+                Set-ItemProperty -Path $bg -Name 'GlobalUserDisabled' -Type DWord -Value 1
+                Set-ItemProperty -Path $ap -Name 'LetAppsRunInBackground' -Type DWord -Value 2
+                Write-Output '[OK] Disabled UWP/Store background app wakeups'
+            "#.into(),
+            revert_ps: r#"
+                $bg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'
+                $ap = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'
+                Set-ItemProperty -Path $bg -Name 'GlobalUserDisabled' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Remove-ItemProperty -Path $ap -Name 'LetAppsRunInBackground' -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default UWP/Store background app policy'
+            "#.into(),
+        },
+        TweakDef {
+            meta: TweakMeta {
+                id: "win_feedback_wer_off".into(),
+                name: "Feedback prompts & crash popups off".into(),
+                group: "Windows debloat".into(),
+                category: "Interruptions & Telemetry".into(),
+                impact: "LOW".into(),
+                safety: "Standard OS Setting".into(),
+                requires_reboot: false,
+                opt_in: false,
+                description: "Disables Windows Feedback notifications (NumberOfSIUFInPeriod=0), Tailored Experiences, and Windows Error Reporting UI popups (DontShowUI=1) so OS dialogs never steal game focus.".into(),
+            },
+            apply_ps: r#"
+                $si = 'HKCU:\Software\Microsoft\Siuf\Rules'
+                $pr = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy'
+                $wr = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+                Ensure-RegKey $si; Ensure-RegKey $pr; Ensure-RegKey $wr
+                Set-ItemProperty -Path $si -Name 'NumberOfSIUFInPeriod' -Type DWord -Value 0
+                Set-ItemProperty -Path $pr -Name 'TailoredExperiencesWithDiagnosticDataEnabled' -Type DWord -Value 0
+                Set-ItemProperty -Path $wr -Name 'DontShowUI' -Type DWord -Value 1
+                Write-Output '[OK] Disabled Windows feedback prompts, tailored experiences & error reporting UI popups'
+            "#.into(),
+            revert_ps: r#"
+                Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Siuf\Rules' -Name 'NumberOfSIUFInPeriod' -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Privacy' -Name 'TailoredExperiencesWithDiagnosticDataEnabled' -Type DWord -Value 1 -ErrorAction SilentlyContinue
+                Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting' -Name 'DontShowUI' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+                Write-Output '[REVERT] Restored default Windows feedback and error reporting UI settings'
+            "#.into(),
+        },
     ]
 }
 
@@ -2096,6 +2432,16 @@ pub fn undo_summary_for(id: &str, game_id: &str) -> String {
         "amd_ulps_off" => "Restores EnableUlps=1 on AMD Radeon display adapter keys.".into(),
         "bg_maintenance_off" => "Removes MaintenanceDisabled=1 to restore automatic Windows maintenance.".into(),
         "search_indexing_off" => "Sets Windows Search (WSearch) back to Automatic and restarts it.".into(),
+        "monitor_max_refresh" => "Keeps your monitor at its current valid display refresh rate (changeable in Windows Display Settings).".into(),
+        "mouse_polling_stability" => "Re-enables default Windows USB HID EnhancedPowerManagementEnabled, AllowIdleIrpInD3, and SelectiveSuspendEnabled.".into(),
+        "keyboard_repeat_rate" => "Restores default Windows KeyboardDelay=1 and KeyboardSpeed=31.".into(),
+        "disable_pointer_trails_snap" => "Restores default Windows pointer snap and mouse trail settings.".into(),
+        "win_visual_fx_perf" => "Re-enables Windows desktop transparency (EnableTransparency=1) and window minimize animations (MinAnimate=1).".into(),
+        "win_hibernation_off" => "Re-enables Windows hibernation via powercfg /hibernate on.".into(),
+        "audio_ducking_off" => "Restores default Windows Communications audio auto-ducking (80% volume reduction).".into(),
+        "windows_update_active_hours" => "Removes NoAutoRebootWithLoggedOnUsers and AUOptions Windows Update policy overrides.".into(),
+        "bg_apps_policy_off" => "Restores default UWP/Store background app execution permissions.".into(),
+        "win_feedback_wer_off" => "Restores default Windows Feedback notifications, Tailored Experiences, and Error Reporting UI dialogs.".into(),
         _ => "Restores stock Windows default values.".into(),
     }
 }

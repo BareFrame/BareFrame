@@ -20,6 +20,7 @@ pub struct HardwareInfo {
     pub gpu_driver: String,
     pub gpu_temp_c: Option<i64>,
     pub refresh_rate: u32,
+    pub max_refresh_rate: u32,
     pub resolution: String,
     #[serde(rename = "rebarMB")]
     pub rebar_mb: u64,
@@ -49,10 +50,15 @@ pub struct AuditStatus {
     pub audio_mmcss_lowlat: bool,
     pub cpu_pcore_pin: bool,
     pub fast_startup_off: bool,
+    pub win_hibernation_off: bool,
     pub audio_apo_disable: bool,
+    pub audio_ducking_off: bool,
     // 2. Input & USB
     pub raw_mouse_input: bool,
     pub hid_queue_size: bool,
+    pub mouse_polling_stability: bool,
+    pub keyboard_repeat_rate: bool,
+    pub disable_pointer_trails_snap: bool,
     pub csrss_priority: bool,
     pub accessibility_hotkeys: bool,
     pub usb_power: bool,
@@ -76,6 +82,8 @@ pub struct AuditStatus {
     pub nvidia_app_filters: bool,
     pub nvidia_shader_cache: bool,
     pub vrr_autohdr_opt: bool,
+    pub monitor_max_refresh: bool,
+    pub win_visual_fx_perf: bool,
     pub game_focus_dnd: bool,
     pub gamedvr_policy_off: bool,
     pub amd_ulps_off: bool,
@@ -86,6 +94,9 @@ pub struct AuditStatus {
     pub win11_ai_widgets: bool,
     pub app_hw_accel_guard: bool,
     pub bg_maintenance_off: bool,
+    pub windows_update_active_hours: bool,
+    pub bg_apps_policy_off: bool,
+    pub win_feedback_wer_off: bool,
     pub search_indexing_off: bool,
     pub extra_services: bool,
     // 6. Memory & security
@@ -169,7 +180,7 @@ fn detect_laptop_native() -> bool {
     }
 }
 
-fn detect_display_native() -> (String, u32) {
+fn detect_display_native() -> (String, u32, u32) {
     use windows_sys::Win32::Graphics::Gdi::{EnumDisplaySettingsW, DEVMODEW, ENUM_CURRENT_SETTINGS};
     unsafe {
         let mut dm: DEVMODEW = std::mem::zeroed();
@@ -178,12 +189,33 @@ fn detect_display_native() -> (String, u32) {
             && dm.dmPelsWidth > 0
             && dm.dmPelsHeight > 0
         {
-            (
-                format!("{}x{}", dm.dmPelsWidth, dm.dmPelsHeight),
-                dm.dmDisplayFrequency.max(60),
-            )
+            let cur_w = dm.dmPelsWidth;
+            let cur_h = dm.dmPelsHeight;
+            let cur_bpp = dm.dmBitsPerPel;
+            let cur_hz = dm.dmDisplayFrequency.max(60);
+            let mut max_hz = cur_hz;
+            let mut mode_idx: u32 = 0;
+            loop {
+                let mut m: DEVMODEW = std::mem::zeroed();
+                m.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+                if EnumDisplaySettingsW(std::ptr::null(), mode_idx, &mut m) == 0 {
+                    break;
+                }
+                if m.dmPelsWidth == cur_w
+                    && m.dmPelsHeight == cur_h
+                    && (cur_bpp == 0 || m.dmBitsPerPel == cur_bpp)
+                    && m.dmDisplayFrequency > max_hz
+                {
+                    max_hz = m.dmDisplayFrequency;
+                }
+                mode_idx += 1;
+                if mode_idx > 2048 {
+                    break;
+                }
+            }
+            (format!("{}x{}", cur_w, cur_h), cur_hz, max_hz)
         } else {
-            ("1920x1080".into(), 60)
+            ("1920x1080".into(), 60, 60)
         }
     }
 }
@@ -371,7 +403,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
 
     // Native Win32 & registry GPU detection (<1 ms) so non-NVIDIA PCs skip nvidia-smi completely
     let is_laptop = detect_laptop_native();
-    let (resolution, refresh_rate) = detect_display_native();
+    let (resolution, refresh_rate, max_refresh_rate) = detect_display_native();
     let gpu_det = crate::gpu3d::detect_gpu_driver();
     let has_nvidia = gpu_det.detected_vendor == "nvidia"
         || gpu_det.gpus.iter().any(|g| g.vendor == "nvidia");
@@ -591,7 +623,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
                 let mq = k.get_value::<u32, _>("MouseDataQueueSize").unwrap_or(100);
                 let has_cmp = k.get_value::<u32, _>("ConnectMultiplePorts").is_ok();
                 let has_base = k.get_value::<String, _>("MouseDeviceBaseName").is_ok();
-                (16..=50).contains(&mq) && has_cmp && has_base
+                (128..=256).contains(&mq) && has_cmp && has_base
             })
             .unwrap_or(false);
         let kbd_ok = hklm
@@ -601,7 +633,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
                 let kq = k.get_value::<u32, _>("KeyboardDataQueueSize").unwrap_or(100);
                 let has_cmp = k.get_value::<u32, _>("ConnectMultiplePorts").is_ok();
                 let has_base = k.get_value::<String, _>("KeyboardDeviceBaseName").is_ok();
-                (16..=50).contains(&kq) && has_cmp && has_base
+                (100..=160).contains(&kq) && has_cmp && has_base
             })
             .unwrap_or(false);
         mou_ok && kbd_ok
@@ -960,6 +992,96 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         == 1;
     let search_indexing_off_ok = service_start_label(&hklm, "WSearch") == "Disabled";
 
+    // 10 additional safe optimization checks
+    let monitor_max_refresh_ok = refresh_rate >= max_refresh_rate;
+    let mouse_polling_stability_ok = hklm
+        .open_subkey(r"SOFTWARE\BareFrame")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("UsbPollingStability").ok())
+        .unwrap_or(0)
+        == 1;
+    let keyboard_repeat_rate_ok = hkcu
+        .open_subkey(r"Control Panel\Keyboard")
+        .ok()
+        .map(|k| {
+            let d: String = k.get_value("KeyboardDelay").unwrap_or_else(|_| "1".into());
+            let s: String = k.get_value("KeyboardSpeed").unwrap_or_else(|_| "31".into());
+            d == "0" && s == "31"
+        })
+        .unwrap_or(false);
+    let disable_pointer_trails_snap_ok = hkcu
+        .open_subkey(r"Control Panel\Mouse")
+        .ok()
+        .map(|k| {
+            let snap: String = k.get_value("SnapToDefaultButton").unwrap_or_else(|_| "0".into());
+            let trails: String = k.get_value("MouseTrails").unwrap_or_else(|_| "0".into());
+            snap == "0" && trails == "0"
+        })
+        .unwrap_or(true);
+    let win_visual_fx_perf_ok = {
+        let transp_off = hkcu
+            .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("EnableTransparency").ok())
+            .unwrap_or(1)
+            == 0;
+        let min_anim_off = hkcu
+            .open_subkey(r"Control Panel\Desktop\WindowMetrics")
+            .ok()
+            .and_then(|k| k.get_value::<String, _>("MinAnimate").ok())
+            .unwrap_or_else(|| "1".into())
+            == "0";
+        transp_off && min_anim_off
+    };
+    let win_hibernation_off_ok = hklm
+        .open_subkey(r"SYSTEM\CurrentControlSet\Control\Power")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("HibernateEnabled").ok())
+        .map(|v| v == 0)
+        .unwrap_or(false);
+    let audio_ducking_off_ok = hkcu
+        .open_subkey(r"Software\Microsoft\Multimedia\Audio")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("UserDuckingPreference").ok())
+        .unwrap_or(2)
+        == 3;
+    let windows_update_active_hours_ok = hklm
+        .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("NoAutoRebootWithLoggedOnUsers").ok())
+        .unwrap_or(0)
+        == 1;
+    let bg_apps_policy_off_ok = {
+        let user_off = hkcu
+            .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("GlobalUserDisabled").ok())
+            .unwrap_or(0)
+            == 1;
+        let pol_off = hklm
+            .open_subkey(r"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("LetAppsRunInBackground").ok())
+            .unwrap_or(0)
+            == 2;
+        user_off || pol_off
+    };
+    let win_feedback_wer_off_ok = {
+        let wer_off = hklm
+            .open_subkey(r"SOFTWARE\Microsoft\Windows\Windows Error Reporting")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("DontShowUI").ok())
+            .unwrap_or(0)
+            == 1;
+        let siuf_off = hkcu
+            .open_subkey(r"Software\Microsoft\Siuf\Rules")
+            .ok()
+            .and_then(|k| k.get_value::<u32, _>("NumberOfSIUFInPeriod").ok())
+            .map(|v| v == 0)
+            .unwrap_or(false);
+        wer_off && siuf_off
+    };
+
     let status = AuditStatus {
         mmcss_scheduler: mmcss_ok,
         kernel_timer: kernel_ok,
@@ -968,9 +1090,14 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         audio_mmcss_lowlat: audio_mmcss_ok,
         cpu_pcore_pin: cpu_pcore_pin_ok,
         fast_startup_off: fast_startup_off_ok,
+        win_hibernation_off: win_hibernation_off_ok,
         audio_apo_disable: audio_apo_disable_ok,
+        audio_ducking_off: audio_ducking_off_ok,
         raw_mouse_input: raw_mouse_ok,
         hid_queue_size: hid_queue_ok,
+        mouse_polling_stability: mouse_polling_stability_ok,
+        keyboard_repeat_rate: keyboard_repeat_rate_ok,
+        disable_pointer_trails_snap: disable_pointer_trails_snap_ok,
         csrss_priority: csrss_prio_ok,
         accessibility_hotkeys: access_hotkeys_ok,
         usb_power: wmi_probe.usb_saving_count == 0,
@@ -992,6 +1119,8 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         nvidia_app_filters: nvidia_app_filters_ok,
         nvidia_shader_cache: nvidia_shader_cache_ok,
         vrr_autohdr_opt: vrr_autohdr_opt_ok,
+        monitor_max_refresh: monitor_max_refresh_ok,
+        win_visual_fx_perf: win_visual_fx_perf_ok,
         game_focus_dnd: game_focus_dnd_ok,
         gamedvr_policy_off: gamedvr_policy_off_ok,
         amd_ulps_off: amd_ulps_off_ok,
@@ -1001,6 +1130,9 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         win11_ai_widgets: win11_debloat_ok,
         app_hw_accel_guard: app_hw_accel_guard_ok,
         bg_maintenance_off: bg_maintenance_off_ok,
+        windows_update_active_hours: windows_update_active_hours_ok,
+        bg_apps_policy_off: bg_apps_policy_off_ok,
+        win_feedback_wer_off: win_feedback_wer_off_ok,
         search_indexing_off: search_indexing_off_ok,
         extra_services: extra_services_ok,
         memory_services: services_ok,
@@ -1111,6 +1243,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
         gpu_driver: gpu_det.primary.driver_version,
         gpu_temp_c,
         refresh_rate,
+        max_refresh_rate,
         resolution,
         rebar_mb,
         ram_total_gb,
@@ -1157,7 +1290,7 @@ pub fn run_system_audit(game_id: &str) -> Result<SystemAuditResponse, String> {
 /// Computes an impact-weighted optimization score (0-100).
 /// High-impact FPS/latency tweaks carry 5x weight, medium-impact carry 3x, low-impact polish carry 1x.
 pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) -> i32 {
-    let weighted_defaults: [(bool, i32); 40] = [
+    let weighted_defaults: [(bool, i32); 50] = [
         // High-impact FPS, frame-pacing, input & network latency (weight = 5)
         (status.mmcss_scheduler, 5),
         (status.kernel_timer, 5),
@@ -1166,11 +1299,13 @@ pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) ->
         (status.cpu_pcore_pin, 5),
         (status.raw_mouse_input, 5),
         (status.hid_queue_size, 5),
+        (status.mouse_polling_stability, 5),
         (status.csrss_priority, 5),
         (status.gpu_msi, 5),
         (status.gpu_high_perf_pin, 5),
         (status.hags_flip_model, 5),
         (status.dxgkrnl_frame_latency, 5),
+        (status.monitor_max_refresh, 5),
         (status.nvidia_shadowplay, 5),
         (status.nvidia_app_filters, 5),
         (status.nvidia_shader_cache, 5),
@@ -1182,25 +1317,33 @@ pub fn compute_weighted_score(status: &AuditStatus, nv_overlay_running: bool) ->
         // Medium-impact supporting optimizations (weight = 3)
         (status.audio_mmcss_lowlat, 3),
         (status.audio_apo_disable, 3),
+        (status.audio_ducking_off, 3),
         (status.usb_power, 3),
+        (status.keyboard_repeat_rate, 3),
         (status.wifi_antispike, 3),
         (status.bandwidth_spike_guard, 3),
         (status.nvme_storage, 3),
         (status.user_gaming, 3),
         (status.game_config, 3),
         (status.vrr_autohdr_opt, 3),
+        (status.win_visual_fx_perf, 3),
         (status.app_hw_accel_guard, 3),
         (status.fast_startup_off, 3),
+        (status.win_hibernation_off, 3),
         (status.game_focus_dnd, 3),
         (status.gamedvr_policy_off, 5),
         (status.amd_ulps_off, 3),
         (status.bg_maintenance_off, 3),
+        (status.windows_update_active_hours, 3),
+        (status.bg_apps_policy_off, 3),
         (status.memory_services, 3),
         (status.defender_exclusions, 3),
         // Low-impact polish / debloat (weight = 1)
         (status.accessibility_hotkeys, 1),
+        (status.disable_pointer_trails_snap, 1),
         (status.edge_webview_bloat, 1),
         (status.win11_ai_widgets, 1),
+        (status.win_feedback_wer_off, 1),
     ];
 
     let earned: i32 = weighted_defaults
@@ -1245,9 +1388,14 @@ mod tests {
             audio_mmcss_lowlat: false,
             cpu_pcore_pin: false,
             fast_startup_off: false,
+            win_hibernation_off: false,
             audio_apo_disable: false,
+            audio_ducking_off: false,
             raw_mouse_input: false,
             hid_queue_size: false,
+            mouse_polling_stability: false,
+            keyboard_repeat_rate: false,
+            disable_pointer_trails_snap: false,
             csrss_priority: false,
             accessibility_hotkeys: false,
             usb_power: false,
@@ -1269,6 +1417,8 @@ mod tests {
             nvidia_app_filters: false,
             nvidia_shader_cache: false,
             vrr_autohdr_opt: false,
+            monitor_max_refresh: false,
+            win_visual_fx_perf: false,
             game_focus_dnd: false,
             gamedvr_policy_off: false,
             amd_ulps_off: false,
@@ -1278,6 +1428,9 @@ mod tests {
             win11_ai_widgets: false,
             app_hw_accel_guard: false,
             bg_maintenance_off: false,
+            windows_update_active_hours: false,
+            bg_apps_policy_off: false,
+            win_feedback_wer_off: false,
             search_indexing_off: false,
             extra_services: false,
             memory_services: false,

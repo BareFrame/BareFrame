@@ -509,7 +509,12 @@ function renderAudit(d) {
     badge.textContent = 'Standard user';
     badge.className = 'admin-badge no-admin';
     badge.title = 'Relaunch with Administrator privileges to apply system settings';
-    badge.onclick = () => ensureAdmin('Enable Administrator Mode');
+    badge.onclick = () => {
+      const pending = state.selectedTweaks && state.selectedTweaks.size > 0
+        ? { type: 'apply_tweaks', selectedIds: [...state.selectedTweaks] }
+        : null;
+      ensureAdmin('Enable Administrator Mode', pending);
+    };
   }
 
   scoreSpring.animateTo(d.score);
@@ -568,8 +573,14 @@ function renderAudit(d) {
   // Clean, human-friendly Hardware readouts
   const h = d.hardware;
   state.monitorRefreshHz = Number(h.refreshRate) || 0;
+  state.monitorMaxRefreshHz = Number(h.maxRefreshRate) || state.monitorRefreshHz || 0;
   state.monitorRes = h.resolution || '';
-  applyTargetFpsUi(localStorage.getItem('bf_target_fps_val') ?? 240);
+  const savedTargetFps = localStorage.getItem('bf_target_fps_val');
+  if (savedTargetFps == null && state.monitorMaxRefreshHz > 0) {
+    applyTargetFpsUi(state.monitorMaxRefreshHz, true);
+  } else {
+    applyTargetFpsUi(savedTargetFps ?? (state.monitorMaxRefreshHz || 240), false);
+  }
   const cleanCpu = String(h.cpuName || '')
     .replace(/\(R\)|\(TM\)|®|™/gi, '')
     .replace(/\b\d+(?:th|st|nd|rd)\s+Gen\b/gi, '')
@@ -584,7 +595,9 @@ function renderAudit(d) {
   $('hw-gpu').textContent = `${h.gpuName}${h.gpuTempC != null ? ` · ${Math.round(h.gpuTempC)}°C` : ''}`;
   $('hw-ram').textContent = `${ramTotal} GB${ramSpeed}${ramSticks}`;
   $('hw-board').textContent = `${h.boardVendor} ${h.boardModel}`.trim();
-  $('hw-disp').textContent = `${h.resolution} · ${h.refreshRate} Hz`;
+  $('hw-disp').textContent = h.maxRefreshRate && h.maxRefreshRate > h.refreshRate
+    ? `${h.resolution} · ${h.refreshRate} Hz (${h.maxRefreshRate} Hz max)`
+    : `${h.resolution} · ${h.refreshRate} Hz`;
   $('hw-sys').textContent = `${h.activePowerPlan} · VBS ${vbsOff ? 'Off' : 'On'}`;
 
   // System Recommendations
@@ -908,17 +921,16 @@ async function ensureAdmin(actionLabel, pendingAction = null) {
     `BareFrame launches in standard mode so Statistics and Background apps open without prompts. "${actionLabel}" changes Windows system settings — approve Windows User Account Control once and BareFrame will automatically continue.`
   );
   if (!ok) return false;
+  let payloadStr = null;
   if (pendingAction) {
     try {
       const activeTab = document.querySelector('.nav-item.active')?.dataset?.tab || 'overview';
-      localStorage.setItem(
-        PENDING_ADMIN_KEY,
-        JSON.stringify({ ...pendingAction, tab: activeTab, ts: Date.now() })
-      );
+      payloadStr = JSON.stringify({ ...pendingAction, tab: activeTab, ts: Date.now() });
+      localStorage.setItem(PENDING_ADMIN_KEY, payloadStr);
     } catch {}
   }
   showToast('Requesting Administrator permission…');
-  const res = await window.frameforge.relaunchAsAdmin();
+  const res = await window.frameforge.relaunchAsAdmin(payloadStr);
   if (!res.ok) {
     try { localStorage.removeItem(PENDING_ADMIN_KEY); } catch {}
     showToast('Permission canceled.');
@@ -930,15 +942,19 @@ async function resumePendingAdminAction() {
   if (!state.audit?.isAdmin) return;
   let raw = null;
   try {
-    raw = localStorage.getItem(PENDING_ADMIN_KEY);
-    if (!raw) return;
+    if (typeof window.frameforge.takePendingAdminAction === 'function') {
+      raw = await window.frameforge.takePendingAdminAction();
+    }
+  } catch {}
+  try {
+    const lsRaw = localStorage.getItem(PENDING_ADMIN_KEY);
     localStorage.removeItem(PENDING_ADMIN_KEY);
-  } catch {
-    return;
-  }
+    if (!raw && lsRaw) raw = lsRaw;
+  } catch {}
+  if (!raw) return;
   let action = null;
   try { action = JSON.parse(raw); } catch { return; }
-  if (!action || !action.type || Date.now() - (action.ts || 0) > 120_000) return;
+  if (!action || !action.type || Date.now() - (action.ts || 0) > 180_000) return;
 
   if (action.tab) {
     const navBtn = document.querySelector(`.nav-item[data-tab="${action.tab}"]`);
@@ -988,6 +1004,19 @@ async function resumePendingAdminAction() {
       break;
     case 'gpu3d_apply':
       $('btn-gpu3d-apply')?.click();
+      break;
+    case 'purge_hogs':
+      if (Array.isArray(action.names) && action.names.length > 0) {
+        try {
+          const res = await window.frameforge.purgeHogs(action.names);
+          if (res.closedCount > 0) {
+            showToast(`Closed ${res.closedCount} elevated process(es), freed ~${formatMbToGb(res.freedMB)}.`);
+          }
+          await loadHogs();
+        } catch (err) {
+          showToast(`Close failed: ${err.message}`);
+        }
+      }
       break;
     default:
       break;
@@ -2548,6 +2577,21 @@ async function loadHogs() {
     const totalMB = state.hogs.reduce((s, h) => s + h.mb, 0);
     $('boost-reclaim-mb').textContent = formatMbToGb(totalMB);
 
+    const dropCount = $('boost-dropdown-count');
+    const dropTop = $('boost-dropdown-top');
+    if (dropCount) {
+      dropCount.textContent = `${state.hogs.length} running`;
+      dropCount.className = state.hogs.length > 0 ? 'pill-improve-glow' : 'pill-done-glow';
+    }
+    if (dropTop) {
+      if (state.hogs.length > 0) {
+        const largest = [...state.hogs].sort((a, b) => (b.mb || 0) - (a.mb || 0))[0];
+        dropTop.textContent = `Largest: ${largest.label || largest.name} · ${formatMbToGb(largest.mb)} (${state.hogs.length} background app${state.hogs.length === 1 ? '' : 's'} running — click to expand)`;
+      } else {
+        dropTop.textContent = 'No background apps using extra memory right now.';
+      }
+    }
+
     const list = $('boost-list');
     if (!state.hogs.length) {
       list.innerHTML = `<div class="empty-state empty-state-ok">No background apps to close.</div>`;
@@ -2671,7 +2715,7 @@ $('btn-purge-hogs').onclick = async () => {
     if (still.length > 0 && res.needsAdmin) {
       showToast(`${still.join(', ')} is running elevated and needs Administrator permission to close.`, 4500);
       await loadHogs();
-      await ensureAdmin(`Close elevated apps (${still.join(', ')})`);
+      await ensureAdmin(`Close elevated apps (${still.join(', ')})`, { type: 'purge_hogs', names: still });
       return;
     }
     if (still.length > 0) {
@@ -4509,11 +4553,13 @@ function nearestMagneticFps(rawVal) {
   return nearest;
 }
 
-function applyTargetFpsUi(rawVal) {
+function applyTargetFpsUi(rawVal, persist = true) {
   const num = Math.max(60, Math.min(720, Number(rawVal) || 240));
   const fps = Math.round(num);
   const pct = (((num - 60) / (720 - 60)) * 100).toFixed(2);
-  try { localStorage.setItem('bf_target_fps_val', String(fps)); } catch {}
+  if (persist) {
+    try { localStorage.setItem('bf_target_fps_val', String(fps)); } catch {}
+  }
   for (const id of ['overview-fps-slider', 'picker-fps-slider']) {
     const el = $(id);
     if (el) {
@@ -4598,7 +4644,8 @@ for (const id of ['overview-fps-slider', 'picker-fps-slider']) {
   // Smooth magnetic tween ONLY when the user lets go
   el.onchange = (e) => tweenTargetFpsOnRelease(e.target.value);
 }
-applyTargetFpsUi(localStorage.getItem('bf_target_fps_val') ?? 240);
+const _initSavedFps = localStorage.getItem('bf_target_fps_val');
+applyTargetFpsUi(_initSavedFps ?? 240, _initSavedFps != null);
 
 if ($('btn-open-safety-link')) {
   $('btn-open-safety-link').onclick = () => {

@@ -450,8 +450,37 @@ fn app_version() -> &'static str {
     APP_VERSION
 }
 
+fn pending_admin_action_path() -> Option<std::path::PathBuf> {
+    let appdata = std::env::var("APPDATA").ok()?;
+    Some(std::path::PathBuf::from(appdata).join("BareFrame").join("pending_admin_action.json"))
+}
+
 #[tauri::command]
-async fn system_relaunch_admin(app: AppHandle) -> Result<RelaunchAdminResponse, String> {
+fn take_pending_admin_action() -> Option<String> {
+    let path = pending_admin_action_path()?;
+    let raw = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    if raw.trim().is_empty() {
+        None
+    } else {
+        Some(raw)
+    }
+}
+
+#[tauri::command]
+async fn system_relaunch_admin(
+    app: AppHandle,
+    pending_action: Option<String>,
+) -> Result<RelaunchAdminResponse, String> {
+    if let Some(raw) = pending_action.as_ref().filter(|s| !s.trim().is_empty()) {
+        if let Some(path) = pending_admin_action_path() {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&path, raw);
+        }
+    }
+
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let escaped = exe.to_string_lossy().replace('\'', "''");
     let script = format!("Start-Process -FilePath '{}' -Verb RunAs", escaped);
@@ -466,6 +495,9 @@ async fn system_relaunch_admin(app: AppHandle) -> Result<RelaunchAdminResponse, 
         });
         Ok(RelaunchAdminResponse { ok: true, error: None })
     } else {
+        if let Some(path) = pending_admin_action_path() {
+            let _ = std::fs::remove_file(path);
+        }
         Ok(RelaunchAdminResponse {
             ok: false,
             error: Some(if res.stderr.is_empty() {
@@ -507,6 +539,10 @@ async fn updater_install(
 
 fn main() {
     tauri::Builder::default()
+        .setup(|app| {
+            gamemode::restore_saved_state(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             games_list,
             games_detect,
@@ -555,6 +591,7 @@ fn main() {
             external_open,
             app_version,
             get_local_owner_hint,
+            take_pending_admin_action,
             system_relaunch_admin,
             updater_check,
             updater_install,
@@ -638,9 +675,9 @@ mod tests {
         ];
         for g in &games_list {
             let tw = tweaks::get_tweak_list(&g.id);
-            assert_eq!(tw.len(), 45);
+            assert_eq!(tw.len(), 55);
             let safe_count = tw.iter().filter(|t| !t.opt_in).count();
-            assert_eq!(safe_count, 40);
+            assert_eq!(safe_count, 50);
             for t in tw {
                 assert!(valid_groups.contains(&t.group.as_str()), "Invalid group: {}", t.group);
                 assert!(!t.undo.trim().is_empty(), "Missing undo description for {}", t.id);

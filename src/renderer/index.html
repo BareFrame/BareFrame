@@ -902,80 +902,6 @@
           </div>
         </div>
 
-        <div class="boost-quick-bar">
-          <button id="btn-launch-val" class="btn-secondary btn-sm" type="button">Launch game</button>
-          <button id="btn-boost-standby" class="btn-ghost btn-sm" type="button">Purge standby RAM</button>
-          <button id="btn-boost-shaders" class="btn-ghost btn-sm" type="button">Clean shader caches</button>
-        </div>
-
-        <!-- LIVE GAME MODE & GPU CONTENTION DETECTOR -->
-        <div class="toolkit-grid">
-          <div class="card toolkit-card">
-            <div class="card-header-row">
-              <div>
-                <div class="card-title">Live Game Mode &amp; 0.5 ms timer</div>
-                <div class="subtitle">Native Rust precision timer (NtSetTimerResolution) and automatic launch watcher</div>
-              </div>
-              <span id="gm-timer-pill" class="pill-neutral">15.6 ms</span>
-            </div>
-            <div class="gm-toggle-list">
-              <label class="gm-toggle-row" for="chk-gm-timer">
-                <div>
-                  <div class="gm-toggle-title">0.5 ms precision timer</div>
-                  <div id="gm-timer-sub" class="gm-toggle-sub">Tightens Windows OS sleep &amp; frame-pacing jitter while gaming</div>
-                </div>
-                <span class="apple-switch">
-                  <input type="checkbox" id="chk-gm-timer" />
-                  <span class="switch-track"><span class="switch-thumb"></span></span>
-                </span>
-              </label>
-              <label class="gm-toggle-row" for="chk-gm-watcher">
-                <div>
-                  <div class="gm-toggle-title">Auto Game-Launch Mode</div>
-                  <div class="gm-toggle-sub">Automatically enables 0.5 ms timer, High CPU priority &amp; Standby RAM boost when your game starts</div>
-                </div>
-                <span class="apple-switch">
-                  <input type="checkbox" id="chk-gm-watcher" />
-                  <span class="switch-track"><span class="switch-thumb"></span></span>
-                </span>
-              </label>
-              <label class="gm-toggle-row" for="chk-gm-standby-guard">
-                <div>
-                  <div class="gm-toggle-title">Standby RAM Guard (ISLC)</div>
-                  <div class="gm-toggle-sub">Auto-purges Standby RAM mid-session whenever free RAM dips below 4 GB</div>
-                </div>
-                <span class="apple-switch">
-                  <input type="checkbox" id="chk-gm-standby-guard" checked />
-                  <span class="switch-track"><span class="switch-thumb"></span></span>
-                </span>
-              </label>
-              <label class="gm-toggle-row" for="chk-gm-auto-close">
-                <div>
-                  <div class="gm-toggle-title">Auto-close safe apps on launch</div>
-                  <div class="gm-toggle-sub">Automatically closes recommended safe background apps when your game launches</div>
-                </div>
-                <span class="apple-switch">
-                  <input type="checkbox" id="chk-gm-auto-close" />
-                  <span class="switch-track"><span class="switch-thumb"></span></span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div class="card toolkit-card">
-            <div class="card-header-row">
-              <div>
-                <div class="card-title">GPU contention &amp; overlays</div>
-                <div class="subtitle">Detects DirectX overlays and hardware-accelerated apps competing for frame time</div>
-              </div>
-              <span id="overlay-count-pill" class="pill-neutral">Checking…</span>
-            </div>
-            <div id="overlay-list" class="dns-list">
-              <div class="empty-state" style="padding:14px;">Scanning active overlays and GPU compositor apps…</div>
-            </div>
-          </div>
-        </div>
-
         <div class="kpi-row">
           <div class="kpi-card">
             <div class="kpi-label">Available memory</div>
@@ -991,16 +917,99 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="boost-quick-bar">
+          <button id="btn-launch-val" class="btn-secondary btn-sm" type="button">Launch game</button>
+          <button id="btn-boost-standby" class="btn-ghost btn-sm" type="button">Purge standby RAM</button>
+          <button id="btn-boost-shaders" class="btn-ghost btn-sm" type="button">Clean shader caches</button>
+        </div>
+
+        <!-- RUNNING BACKGROUND APPS COLLAPSIBLE DROPDOWN (CLOSED BY DEFAULT) -->
+        <details id="boost-apps-dropdown" class="card boost-dropdown-card">
+          <summary class="boost-dropdown-summary">
+            <div class="boost-dropdown-left">
+              <div class="boost-dropdown-title-row">
+                <span class="card-title">Running background apps</span>
+                <span id="boost-dropdown-count" class="pill-neutral">Checking…</span>
+              </div>
+              <div id="boost-dropdown-top" class="subtitle">Scanning largest background app…</div>
+            </div>
+            <span class="boost-dropdown-chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="boost-dropdown-body">
+            <div class="card-header-row" style="margin-bottom:10px;">
+              <div class="subtitle">Recommended apps are safe to close — your game &amp; Windows stay protected</div>
+              <button id="btn-select-all-hogs" class="btn-secondary btn-sm" type="button">Select all safe</button>
+            </div>
+            <div id="boost-list" class="boost-list">
+              <div class="empty-state">Checking running apps…</div>
+            </div>
+          </div>
+        </details>
+
+        <!-- LIVE GAME MODE -->
+        <div class="card toolkit-card boost-stacked-card">
           <div class="card-header-row">
             <div>
-              <div class="card-title">Running background apps</div>
-              <div class="subtitle">Recommended apps are safe to close — your game &amp; Windows stay protected</div>
+              <div class="card-title">Live Game Mode &amp; 0.5 ms timer</div>
+              <div class="subtitle">Native Rust precision timer (NtSetTimerResolution) and automatic launch watcher</div>
             </div>
-            <button id="btn-select-all-hogs" class="btn-secondary btn-sm" type="button">Select all safe</button>
+            <span id="gm-timer-pill" class="pill-neutral">15.6 ms</span>
           </div>
-          <div id="boost-list" class="boost-list">
-            <div class="empty-state">Checking running apps…</div>
+          <div class="gm-toggle-list">
+            <label class="gm-toggle-row" for="chk-gm-timer">
+              <div>
+                <div class="gm-toggle-title">0.5 ms precision timer</div>
+                <div id="gm-timer-sub" class="gm-toggle-sub">Tightens Windows OS sleep &amp; frame-pacing jitter while gaming</div>
+              </div>
+              <span class="apple-switch">
+                <input type="checkbox" id="chk-gm-timer" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </span>
+            </label>
+            <label class="gm-toggle-row" for="chk-gm-watcher">
+              <div>
+                <div class="gm-toggle-title">Auto Game-Launch Mode</div>
+                <div class="gm-toggle-sub">Automatically enables 0.5 ms timer, High CPU priority &amp; Standby RAM boost when your game starts</div>
+              </div>
+              <span class="apple-switch">
+                <input type="checkbox" id="chk-gm-watcher" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </span>
+            </label>
+            <label class="gm-toggle-row" for="chk-gm-standby-guard">
+              <div>
+                <div class="gm-toggle-title">Standby RAM Guard (ISLC)</div>
+                <div class="gm-toggle-sub">Auto-purges Standby RAM mid-session whenever free RAM dips below 4 GB</div>
+              </div>
+              <span class="apple-switch">
+                <input type="checkbox" id="chk-gm-standby-guard" checked />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </span>
+            </label>
+            <label class="gm-toggle-row" for="chk-gm-auto-close">
+              <div>
+                <div class="gm-toggle-title">Auto-close safe apps on launch</div>
+                <div class="gm-toggle-sub">Automatically closes recommended safe background apps when your game launches</div>
+              </div>
+              <span class="apple-switch">
+                <input type="checkbox" id="chk-gm-auto-close" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- CPU & GPU CONTENTION / OVERLAYS -->
+        <div class="card toolkit-card boost-stacked-card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">CPU &amp; GPU contention overlays</div>
+              <div class="subtitle">Detects DirectX overlays and hardware-accelerated apps competing for CPU &amp; frame time</div>
+            </div>
+            <span id="overlay-count-pill" class="pill-neutral">Checking…</span>
+          </div>
+          <div id="overlay-list" class="dns-list">
+            <div class="empty-state" style="padding:14px;">Scanning active overlays and GPU compositor apps…</div>
           </div>
         </div>
       </section>
