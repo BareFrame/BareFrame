@@ -1076,7 +1076,7 @@ label:active > .apple-switch input:checked + .switch-track .switch-thumb,
 }
 
 .btn-icon-subtle.is-spinning .rescan-icon {
-  animation: rescanSpin 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: rescanSpin 1.15s linear infinite;
 }
 
 @keyframes rescanSpin {
@@ -1994,7 +1994,12 @@ details[open] > summary .expand-symbol { color: var(--blue-text); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .btn-icon-subtle.is-spinning .rescan-icon {
+    animation-duration: 1.15s !important;
+    animation-iteration-count: infinite !important;
   }
   body.modal-active .app-shell {
     transform: none;
