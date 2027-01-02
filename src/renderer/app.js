@@ -526,17 +526,22 @@ function renderAudit(d) {
   const badge = $('admin-badge');
   if (d.isAdmin) {
     badge.textContent = 'Administrator';
-    badge.className = 'admin-badge is-admin';
+    badge.className = 'admin-badge no-admin-off is-admin no-drag';
+    badge.title = 'Running with Administrator privileges';
     badge.onclick = null;
   } else {
-    badge.textContent = 'Standard user';
-    badge.className = 'admin-badge no-admin';
-    badge.title = 'Relaunch with Administrator privileges to apply system settings';
+    badge.textContent = 'Standard user · Switch to Admin';
+    badge.className = 'admin-badge no-admin no-drag';
+    badge.title = 'Click to relaunch BareFrame in Administrator mode';
     badge.onclick = () => {
-      const pending = state.selectedTweaks && state.selectedTweaks.size > 0
-        ? { type: 'apply_tweaks', selectedIds: [...state.selectedTweaks] }
+      const statusMap = state.audit?.status || {};
+      const unapplied = state.selectedTweaks
+        ? [...state.selectedTweaks].filter((id) => !statusMap[id])
+        : [];
+      const pending = unapplied.length > 0
+        ? { type: 'apply_tweaks', selectedIds: unapplied }
         : null;
-      ensureAdmin('Enable Administrator Mode', pending);
+      ensureAdmin('Switch to Administrator Mode', pending);
     };
   }
 
